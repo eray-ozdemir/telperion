@@ -3,45 +3,16 @@
 // Both linkers run at the same time, as projects of their own. Uses ports 10590-10595 and the public npm registry.
 
 import assert from 'node:assert/strict';
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { createFixture } from './fixture.mjs';
+import { CONNECT, docker, exec, image, until } from './harness.mjs';
 
 const TOKEN = 'fixture-token-that-must-not-leak';
-const image = process.env.DEV_CONTAINERS_IMAGE;
-assert.ok(image, 'DEV_CONTAINERS_IMAGE must name the image to test');
-
-/** Runs a command to its end: its output, or a rejection */
-const exec = (command, args, options) => new Promise((resolve, reject) => {
-	execFile(command, args, { timeout: 90_000, ...options }, (error, stdout, stderr) => error ? reject(new Error(`${error.message}\n${stdout}${stderr}`)) : resolve(stdout.trim()));
-});
-const docker = (...args) => exec('docker', args);
-
-async function until(what, check, seconds = 60) {
-	const end = Date.now() + seconds * 1000;
-	let last;
-	while (Date.now() < end) {
-		try {
-			if (await check()) {
-				return;
-			}
-		} catch (error) {
-			last = error;
-		}
-		await delay(200);
-	}
-	throw new Error(`Timed out: ${what}${last ? ` (${last.message})` : ''}`);
-}
-
-/** Opens a connection from a container: "open", or why not */
-const CONNECT = `const [host, port] = process.argv.slice(1);
-const socket = require('net').connect({ host, port, timeout: 3000 });
-const end = (text) => { console.log(text); process.exit(); };
-socket.on('connect', () => end('open')).on('timeout', () => end('timeout')).on('error', (error) => end(error.code));`;
 
 describe('development containers', { concurrency: true }, () => [{ linker: 'isolated', port: 10590 }, { linker: 'hoisted', port: 10593 }].forEach(({ linker, port }) => describe(`node-linker=${linker}`, { concurrency: false }, () => {
 	const name = `dc-fixture-${linker}`;
@@ -72,7 +43,9 @@ describe('development containers', { concurrency: true }, () => [{ linker: 'isol
 		await cli('recreate').catch(() => {});
 		const volumes = (await docker('volume', 'ls', '--quiet', '--filter', `name=^${name}-`)).split('\n').filter(Boolean);
 		await docker('volume', 'rm', ...volumes);
-		await docker('network', 'rm', `${name}-app-web`, `${name}-app-builder`, `${name}-install`);
+		const networks = (await docker('network', 'ls', '--quiet', '--filter', `label=dev.telperion.project=${name}`)).split('\n').filter(Boolean);
+		await docker('network', 'rm', ...networks);
+		await docker('rm', `${name}-main-slot`);
 		rmSync(root, { recursive: true, force: true });
 	});
 
@@ -126,7 +99,7 @@ describe('development containers', { concurrency: true }, () => [{ linker: 'isol
 		const ports = await docker('port', container('web', 'net'));
 		assert.deepEqual(ports.split('\n').map((line) => line.split('-> ')[1]).sort(), [`127.0.0.1:${port}`, `127.0.0.1:${port + 1}`]);
 		assert.ok((await fetch(`http://127.0.0.1:${port + 1}/json/version`)).ok);
-		const neighbour = (to) => docker('run', '--rm', '--network', `${name}-app-web`, image, 'node', '-e', CONNECT, 'web', String(to));
+		const neighbour = (to) => docker('run', '--rm', '--network', `${name}-main-app-web`, image, 'node', '-e', CONNECT, 'web', String(to));
 		assert.equal(await neighbour(3000), 'open');
 		assert.notEqual(await neighbour(9229), 'open');
 	});
@@ -145,6 +118,7 @@ describe('development containers', { concurrency: true }, () => [{ linker: 'isol
 		assert.match(await visit(), /"host":"echo\.shop\.pc\.alice\.dev\.example\.com".*"x-forwarded-proto":"https"/);
 		await cli('tunnel', 'stop');
 		await assert.rejects(visit());
+		assert.equal(await docker('ps', '--quiet', '--filter', `name=${name}-frpc`), '');
 	});
 	test('env writes the addresses of the tunnel, or of localhost without a dev.env', async () => {
 		const path = join(root, 'apps/builder/.env');
