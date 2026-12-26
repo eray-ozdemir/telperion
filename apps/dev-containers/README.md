@@ -124,7 +124,8 @@ are few names and they are used again. A running checkout has one of the `slots`
 
 - **A checkout gets a slot** with `run`, `infra`, `tunnel` or `env`, and keeps it while anything of it runs. After that the slot is
   free. `infra` keeps running until `infra stop`, so it keeps the slot too.
-- **Which one:** the one it holds, else its last one if that is free, else the first free one. Any checkout can have slot 1.
+- **Which one:** the one it holds, else its last one if that is free, else the first free one. Worktrees come to slot 1 last, so the
+  main checkout usually has it; it is not reserved.
 - **When all are taken**, the command fails and names the checkouts that have them. Nobody's environment is stopped for another's.
 - **`env` while nothing runs** picks a slot in the same way and writes its addresses, but does not hold it. If another checkout
   takes it before the next start, that start gets another slot and corrects the `.env` files.
@@ -411,10 +412,29 @@ docker volume create --label com.docker.compose.project=shop --label com.docker.
 docker run --rm -v old_name:/from:ro -v shop_postgres_data:/to alpine cp -a /from/. /to
 ```
 
-**Checkouts that still have 0.3** go on sharing the project `<name>` with the main checkout, its data included, and hold slot 1 while they
-run: a checkout with 0.4 sees them and takes another slot. Do not run `infra` from one while the main checkout has 0.4; it would put
-the services back on the old networks. Merge the update into the branches you still work on. `clean` deletes the old networks when
-nothing uses them.
+**Checkouts that still have 0.3** can run next to those with 0.4. They know no slots: they always have the addresses of slot 1 and share the
+Compose project `<name>`, which is the main checkout's infrastructure. A checkout with 0.4 sees them and takes another slot.
+
+- **0.4 has slot 1, and 0.3 starts the same app:** 0.3 refuses, and names the checkout that runs it.
+- **0.4 has slot 1, and 0.3 starts another app:** 0.3 does not notice, and both are behind one set of addresses. The next `run`, `infra`,
+  `tunnel` or `env` of the checkout with 0.4 stops with the name of the other. Stop one of the two.
+- **0.4 has slot 1, and 0.3 starts `infra`:** Docker reports a port that is taken, unless that infrastructure is the main checkout's (below).
+
+What the commands of 0.3 do to what 0.4 runs:
+
+| 0.3 command | A worktree with 0.4 | The main checkout with 0.4 |
+| --- | --- | --- |
+| `run` | safe | safe |
+| `stop`, `recreate` | safe: only their own checkout's apps, never a database | safe |
+| `clean` | safe: only what no container uses. An image or dependency volume that is unused right now is fetched again. | the same |
+| `infra` | safe, or a taken port in slot 1 | **takes its services over**: the data stays, but they are at slot 1 and on the networks of 0.3, so its apps do not reach them. `infra` in the main checkout takes them back. |
+| `infra stop` | safe | **stops its services** |
+| `infra reset` | safe | **deletes its data** |
+| `tunnel`, `tunnel stop` | safe | **replaces or stops its tunnel** |
+
+So while branches with 0.3 need the infrastructure, leave the main checkout's to them, and work with 0.4 in worktrees. Once the main
+checkout runs its own with 0.4, do not use `infra` and `tunnel` of 0.3 any more, and merge the update into the branches you still work
+on. `clean` of 0.4 deletes the old networks when nothing uses them.
 
 ## Isolation
 
@@ -454,7 +474,7 @@ DEV_CONTAINERS_IMAGE=dev-containers:local node .workspace/dev.mjs run web   # in
 The ports and networks of a service come from `uses` ([forward-ports](image/bin/forward-ports),
 [infrastructure.mjs](cli/infrastructure.mjs)).
 
-The integration tests make projects named `dc-fixture-*`, use the ports 10590-10595 and, for the second slot, 20590-20595, and delete
+The integration tests make projects named `dc-fixture-*` (one plays 0.3 with its labels and lookups), use the ports 10590-10595 and, for the second slot, 20590-20595, and delete
 what they made.
 
 A tag `dev-containers-v<x.y.z>` publishes `ghcr.io/telperiontech/dev-containers`; the summary of that run has the `IMAGE` line
