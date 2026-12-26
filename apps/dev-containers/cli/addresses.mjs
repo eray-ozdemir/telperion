@@ -4,30 +4,34 @@
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 
-import { localFile } from './checkout.mjs';
+import { localFiles } from './checkout.mjs';
 import { DevError } from './errors.mjs';
+import { deviceAt } from './slots.mjs';
 
 const DNS_LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+const PLACEHOLDER = /\$\{(DEV_[A-Z0-9_]+)\}/g;
 const placeholder = (name, kind) => `DEV_${name.toUpperCase().replaceAll('-', '_')}_${kind}`;
 
 /**
- * Who the tunnel is for, from dev.env. The token is checked and never returned.
+ * Who the tunnel is for, from dev.env; the device is that of the config's slot. The token is checked and never returned.
+ * A worktree starts without this file, so the main checkout's stands in: it is the same developer.
  * @returns {{ file: string, user: string, device: string, base: string } | undefined} undefined without a tunnel or a dev.env
  */
-export function readIdentity(root, { tunnel }) {
-	const file = tunnel && localFile(root, tunnel.identity);
+export function readIdentity(root, { tunnel, slot }) {
+	const file = tunnel && localFiles(root, tunnel.identity)[0];
 	if (!file) {
 		return undefined;
 	}
 	const env = parseEnv(readFileSync(file, 'utf8'));
+	const device = env.DEV_DEVICE && deviceAt(env.DEV_DEVICE, slot);
 	const problems = [
-		...['FRP_GATE_USER', 'DEV_DEVICE'].filter((key) => !DNS_LABEL.test(env[key] ?? '')).map((key) => `${key} must be a lowercase DNS label (a-z, 0-9, -)`),
+		...Object.entries({ FRP_GATE_USER: env.FRP_GATE_USER, DEV_DEVICE: device }).filter(([, value]) => !DNS_LABEL.test(value ?? '')).map(([key]) => `${key} must be a lowercase DNS label (a-z, 0-9, -)`),
 		...['FRP_GATE_TOKEN'].filter((key) => !env[key]).map((key) => `${key} is empty`),
 	];
 	if (problems.length) {
 		throw new DevError(`${file}:\n${problems.map((problem) => `  ${problem}`).join('\n')}`);
 	}
-	return { file, user: env.FRP_GATE_USER, device: env.DEV_DEVICE, base: `${env.DEV_DEVICE}.${env.FRP_GATE_USER}.${tunnel.zone}` };
+	return { file, user: env.FRP_GATE_USER, device, base: `${device}.${env.FRP_GATE_USER}.${tunnel.zone}` };
 }
 
 /** Everything with an address: the first subdomain goes by the name of its app or service, each further one by its own, with - for a dot */
@@ -52,3 +56,9 @@ export function placeholdersOf(config, identity) {
 		return [[placeholder(name, 'URL'), url.origin], [placeholder(name, 'HOST'), url.host]];
 	}));
 }
+
+export const hasPlaceholder = (text) => text.search(PLACEHOLDER) >= 0;
+
+/** The text with the addresses in place of its `${DEV_...}` */
+export const fillIn = (text, placeholders) => text.replace(PLACEHOLDER, (_, name) => placeholders.get(name)
+	?? (() => { throw new DevError(`\${${name}} is no address of dev-containers.json. There are: ${[...placeholders.keys()].join(', ')}`); })());

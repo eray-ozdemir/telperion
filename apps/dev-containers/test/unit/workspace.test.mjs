@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
 
+import { composeProjects } from '../../cli/checkout.mjs';
 import { composeDefinition, serialize } from '../../cli/compose.mjs';
 import { readConfig } from '../../cli/config.mjs';
 import { dependencyVolume, installRequest, registryToken } from '../../cli/dependencies.mjs';
@@ -36,7 +37,7 @@ const config = (apps, rest = {}) => ({ 'dev-containers.json': { name: 'shop', ap
 const read = (files) => {
 	const root = checkout(files);
 	const packages = readPackages(root);
-	return { root, packages, config: readConfig(root, packages), image: 'image@sha256:1', checkout: 'main', project: 'shop-main' };
+	return { root, packages, config: readConfig(root, packages), image: 'image@sha256:1', checkout: 'main', projects: composeProjects('shop', 'main') };
 };
 const define = (context, app) => composeDefinition(context, context.config.apps[app], 'serve', 'deps');
 

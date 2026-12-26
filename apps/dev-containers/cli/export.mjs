@@ -4,17 +4,17 @@
 import { spawn } from 'node:child_process';
 
 import { workspaceVolume } from './compose.mjs';
-import { CONFINED_RUN, labelsOf } from './docker.mjs';
+import { CONFINED_RUN, labelOptions, labelsOf } from './docker.mjs';
 import { DevError } from './errors.mjs';
 import { writeBuild } from './export-files.mjs';
 import { readBuilds } from './export-stream.mjs';
 
 /** Receives builds until the container ends; a refused build is reported and the next one is awaited */
 function receive(context, app, args) {
-	const { root, project, image } = context;
+	const { root, projects, image } = context;
 	// Labelled like the app's other containers, so stop and recreate find it: it holds the app's volume
-	const labels = Object.entries(labelsOf(context, app, 'export')).flatMap(([key, value]) => ['--label', `${key}=${value}`]);
-	const child = spawn('docker', [...CONFINED_RUN, '--network', 'none', '--memory', '512m', ...labels, '--volume', `${project}_${workspaceVolume(app.name)}:/workspace:ro`, image, 'export-build', app.export.from, ...args],
+	const labels = labelOptions(labelsOf(context, app, 'export'));
+	const child = spawn('docker', [...CONFINED_RUN, '--network', 'none', '--memory', '512m', ...labels, '--volume', `${projects.apps}_${workspaceVolume(app.name)}:/workspace:ro`, image, 'export-build', app.export.from, ...args],
 		{ stdio: ['pipe', 'pipe', 'ignore'] });
 	child.stdin.on('error', () => {});
 	child.on('error', () => {});

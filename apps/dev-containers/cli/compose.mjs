@@ -9,8 +9,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
 
+import { fillIn, placeholdersOf } from './addresses.mjs';
 import { appNetwork, LABELS, labelsOf } from './docker.mjs';
 import { DevError } from './errors.mjs';
+import { forwardsOf } from './forwards.mjs';
 import { packagesOf, sourcePaths } from './workspace.mjs';
 
 /** The folders in node_modules that tools write to. They are kept in the app's volume; node_modules itself is read-only. */
@@ -26,25 +28,24 @@ export const workspaceVolume = (app) => `${app}-workspace`;
 
 const publish = ({ host, container }) => `127.0.0.1:${host}:${container}`;
 
-function environmentOf(root, { name, envFile, env }) {
+function environmentOf({ root, config, identity }, { name, envFile, env }) {
 	if (envFile && !existsSync(join(root, envFile))) {
 		throw new DevError(`${name} needs ${envFile}, which does not exist. The "env" command writes the files of "envTemplates".`);
 	}
 	// Parsed as Node and dotenv do; Compose's own env_file would expand a $ in a value
-	return { ...(envFile && parseEnv(readFileSync(join(root, envFile), 'utf8'))), ...env };
+	const placeholders = placeholdersOf(config, identity);
+	const filled = Object.fromEntries(Object.entries(env).map(([key, value]) => [key, fillIn(value, placeholders)]));
+	return { ...(envFile && parseEnv(readFileSync(join(root, envFile), 'utf8'))), ...filled };
 }
 
-/** The ports of the services the app uses, as on the developer's machine (image/bin/forward-ports) */
-const forwardsOf = ({ services }, { uses }) => uses.flatMap((name) => services[name].ports.map(({ host, container }) => ({ port: host, host: name, to: container })));
-
 /**
- * @param context what main.mjs knows about the checkout
+ * @param context what main.mjs knows about the checkout, with its slot (environment.mjs)
  * @param app an app of the normalized config
  * @param script the package.json script to start
  * @param dependencies the name of the dependency volume
  */
 export function composeDefinition(context, app, script, dependencies) {
-	const { root, image, project, checkout, config, packages } = context;
+	const { root, image, projects, checkout, config, packages } = context;
 	const { own, all } = packagesOf(app, packages);
 	const [net, source, server] = ['net', 'source', 'app'].map((part) => `${app.name}-${part}`);
 	// The root's node_modules belongs to no package folder but is every package's
@@ -66,7 +67,7 @@ export function composeDefinition(context, app, script, dependencies) {
 	const fromDependencies = (subpath, target) => ({ type: 'volume', source: 'dependencies', target, read_only: true, volume: { subpath } });
 
 	return {
-		name: project,
+		name: projects.apps,
 		services: {
 			[net]: {
 				...container('net'),
@@ -99,7 +100,7 @@ export function composeDefinition(context, app, script, dependencies) {
 				// A terminal, for colours and the dev server's keyboard shortcuts
 				tty: true,
 				stdin_open: true,
-				environment: { HOME: '/tmp/home', npm_config_update_notifier: 'false', NG_CLI_ANALYTICS: 'false', ...environmentOf(root, app), FORWARD_PORTS: JSON.stringify(forwardsOf(config, app)) },
+				environment: { HOME: '/tmp/home', npm_config_update_notifier: 'false', NG_CLI_ANALYTICS: 'false', ...environmentOf(context, app), FORWARD_PORTS: JSON.stringify(forwardsOf(config, app)) },
 				tmpfs: ['/tmp:mode=1777'],
 				mem_limit: app.memory,
 				pids_limit: 1024,
@@ -115,7 +116,7 @@ export function composeDefinition(context, app, script, dependencies) {
 			dependencies: { external: true, name: dependencies },
 			[workspaceVolume(app.name)]: { labels: { [LABELS.project]: config.name, [LABELS.checkout]: checkout, [LABELS.app]: app.name } },
 		},
-		networks: { app: { external: true, name: appNetwork(config.name, app.name) } },
+		networks: { app: { external: true, name: appNetwork(context, app.name) } },
 	};
 }
 

@@ -60,8 +60,9 @@ describe('the files of a checkout', () => {
 		assert.throws(() => writeEnvFiles(root, templates, placeholders), /^Error: idp\/\.env\.template: A: /);
 		assert.equal(readFileSync(join(root, 'api/.env'), 'utf8'), 'KEY=mine\n');
 	});
-	test("a worktree starts with the main checkout's values, and then has its own", () => {
-		const main = folder({ ...files, '.gitignore': '.env\nworktree\n' });
+	test("a worktree starts with what the main checkout has filled in, and with secrets of its own", () => {
+		const templated = { ...files, 'api/.env.example': `${files['api/.env.example']}PAYMENT_KEY=<your key>\nMAIL=<optional>\n` };
+		const main = folder({ ...templated, 'api/.env': 'PAYMENT_KEY=mine\nEXTRA=http://localhost:4000\n', '.gitignore': '.env\nworktree\n' });
 		const git = (...args) => execFileSync('git', ['-c', 'user.name=x', '-c', 'user.email=x@example.com', ...args], { cwd: main, stdio: 'ignore' });
 		git('init');
 		git('add', '.');
@@ -70,9 +71,13 @@ describe('the files of a checkout', () => {
 		writeEnvFiles(main, templates, placeholders);
 		const worktree = join(main, 'worktree');
 		writeEnvFiles(worktree, templates, placeholders);
-		assert.deepEqual(read(worktree, 'api/.env'), read(main, 'api/.env'));
-		write(worktree, { 'api/.env': `KEY=${SECRET}\n` });
+		const [ofMain, own] = [main, worktree].map((root) => read(root, 'api/.env'));
+		assert.deepEqual([own.PAYMENT_KEY, own.EXTRA, ofMain.EXTRA], ['mine', undefined, 'http://localhost:4000']);
+		assert.ok(own.KEY !== ofMain.KEY && own.SECRET !== ofMain.SECRET);
+		assert.equal(own.SECRET, read(worktree, 'idp/.env').CLIENT_SECRET);
+		write(worktree, { 'api/.env': `KEY=${SECRET}\nPAYMENT_KEY=other\n` });
 		writeEnvFiles(worktree, templates, placeholders);
-		assert.equal(read(worktree, 'api/.env').KEY, SECRET);
+		const { KEY, PAYMENT_KEY } = read(worktree, 'api/.env');
+		assert.deepEqual([KEY, PAYMENT_KEY], [SECRET, 'other']);
 	});
 });
