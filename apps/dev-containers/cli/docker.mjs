@@ -26,21 +26,27 @@ export const read = (args, { env } = {}) => new Promise((resolve, reject) => {
 		error ? reject(new DevError(`docker ${args[0]} failed: ${stderr.trim() || error.message}`)) : resolve(stdout));
 });
 
-/** What every container of a project carries (`docker ps --filter label=...`) */
-export const LABELS = { project: 'dev.telperion.project', checkout: 'dev.telperion.checkout', path: 'dev.telperion.checkout-path', slot: 'dev.telperion.slot', app: 'dev.telperion.app', part: 'dev.telperion.part' };
+/**
+ * What says whose a container, volume or network is. `environment` holds the project's name, as `project` does in 0.3 and for what
+ * all checkouts share: the commands of 0.3 look for `project`, and must neither count nor delete what belongs to an environment.
+ */
+export const LABELS = { environment: 'dev.telperion.environment', project: 'dev.telperion.project', checkout: 'dev.telperion.checkout', path: 'dev.telperion.checkout-path', slot: 'dev.telperion.slot', app: 'dev.telperion.app', part: 'dev.telperion.part' };
 
 /** What belongs to a checkout, whichever slot it has */
-export const checkoutLabels = ({ root, config, checkout }) => ({ [LABELS.project]: config.name, [LABELS.checkout]: checkout, [LABELS.path]: root });
+export const checkoutLabels = ({ root, config, checkout }) => ({ [LABELS.environment]: config.name, [LABELS.checkout]: checkout, [LABELS.path]: root });
 
 /** A container that holds the checkout's slot while it runs */
 export const environmentLabels = (context, part) => ({ ...checkoutLabels(context), [LABELS.slot]: String(context.config.slot), [LABELS.part]: part });
 
-/** A container of an app */
-export const labelsOf = (context, app, part) => ({ ...environmentLabels(context, part), [LABELS.app]: app.name });
+/**
+ * A container of an app. In slot 1 it has the addresses of 0.3, so there 0.3 has to see it: it then refuses to start the same app,
+ * and says which checkout runs it.
+ */
+export const labelsOf = (context, app, part) => ({
+	...environmentLabels(context, part), [LABELS.app]: app.name, ...Object.fromEntries([[LABELS.project, context.config.name]].filter(() => context.config.slot === 1)),
+});
 
 export const labelOptions = (labels) => Object.entries(labels).flatMap(([key, value]) => ['--label', `${key}=${value}`]);
-
-export const labelFilters = (labels) => Object.entries(labels).flatMap(([key, value]) => ['--filter', `label=${LABELS[key]}=${value}`]);
 
 /** The options of a container that runs once, next to an app: nothing but what is added to them */
 export const CONFINED_RUN = ['run', '--rm', '--interactive', '--init', '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true', '--user', 'node', '--pull', 'never'];

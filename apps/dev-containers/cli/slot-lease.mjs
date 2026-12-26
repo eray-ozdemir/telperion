@@ -13,7 +13,7 @@ import { isSameFolder } from './checkout.mjs';
 import { CONFINED_RUN, environmentLabels, labelOptions, LABELS, quiet, read } from './docker.mjs';
 import { lastSlot, objectsOf, RECORD } from './environments.mjs';
 import { DevError } from './errors.mjs';
-import { atSlot, chooseSlot } from './slots.mjs';
+import { assertAlone, atSlot, chooseSlot } from './slots.mjs';
 
 const LOCK_SECONDS = 60;
 
@@ -42,7 +42,7 @@ function hold(image, options) {
 
 async function lock({ image, config }, end = Date.now() + LOCK_SECONDS * 1000) {
 	const name = `${config.name}-slot-lock`;
-	const release = await hold(image, ['--name', name, '--label', `${LABELS.project}=${config.name}`]);
+	const release = await hold(image, ['--name', name, '--label', `${LABELS.environment}=${config.name}`]);
 	if (release) {
 		return release;
 	}
@@ -90,7 +90,9 @@ export function placedAt(context, slot) {
 const take = (context) => locked(context, async () => {
 	const containers = await objectsOf(context.config, 'container');
 	assertOwnName(context, containers);
-	const slot = chooseSlot(context.config, context.checkout, containers.filter(({ running }) => running), lastSlot(containers, context.checkout));
+	const holders = containers.filter(({ running }) => running);
+	const slot = chooseSlot(context.config, context.checkout, holders, lastSlot(containers, context.checkout));
+	assertAlone(context.config, context.checkout, slot, holders);
 	const placed = placedAt(context, slot);
 	await remember(placed, containers);
 	return { placed, release: await hold(context.image, labelOptions(environmentLabels(placed, 'lease'))) };

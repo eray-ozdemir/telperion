@@ -28,13 +28,13 @@ async function labelled(kind, label, value) {
 
 /**
  * What the checkouts of a project have of a kind. What 0.3 made is there too, without a slot: it always had the addresses of
- * slot 1, and its infrastructure is the main checkout's now.
+ * slot 1, and its infrastructure is the main checkout's now. Its containers have no `environment`.
  */
 export async function objectsOf({ name }, kind) {
-	const found = (await Promise.all([labelled(kind, LABELS.project, name), labelled(kind, COMPOSE_PROJECT, name)])).flat();
+	const found = (await Promise.all([labelled(kind, LABELS.environment, name), labelled(kind, LABELS.project, name), labelled(kind, COMPOSE_PROJECT, name)])).flat();
 	return [...new Map(found.map((item) => [item.id, item])).values()]
 		// A Compose project of another project can have this one's name: shop's worktree "admin", for a project "shop-admin"
-		.filter(({ project }) => !project || project === name)
+		.filter(({ environment, project }) => [environment || project || name].includes(name))
 		.map((item) => ({ ...item, checkout: item.checkout || (item.composeProject === name ? MAIN : ''), slot: Number(item.slot || 1), running: HOLDING.has(item.state) }))
 		.filter(({ checkout }) => checkout);
 }

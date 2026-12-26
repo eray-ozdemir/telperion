@@ -33,7 +33,7 @@ const read = (changes = {}) => {
 describe('in slot 2', () => {
 	const context = placedAt(read(), 2);
 	const composed = { services: { db: { networks: { default: null } }, job: { networks: { default: null } } }, volumes: { data: { name: 'shop-a-infra_data' }, old: { name: 'shop-a-infra_old' } } };
-	const infrastructure = infrastructureDefinition(context, composed, [{ name: 'shop-a-infra_old', project: 'shop', checkout: 'a', path: '/before' }]);
+	const infrastructure = infrastructureDefinition(context, composed, [{ name: 'shop-a-infra_old', environment: 'shop', checkout: 'a', path: '/before' }]);
 	const { services } = composeDefinition(context, context.config.apps.api, 'serve', 'deps');
 
 	test('ports on this machine move, those in the containers stay', () => {
@@ -51,6 +51,13 @@ describe('in slot 2', () => {
 	test('every container says whose it is and which slot it holds', () => {
 		[infrastructure.services.db, infrastructure.services.job, infrastructure.services.frpc, services['api-app']].forEach(({ labels }) =>
 			assert.deepEqual([labels['dev.telperion.checkout'], labels['dev.telperion.checkout-path'], labels['dev.telperion.slot']], ['a', context.root, '2']));
+	});
+	test('0.3 sees the apps of slot 1, whose ports it uses, and nothing else of an environment', () => {
+		const seen = ({ labels }) => labels['dev.telperion.project'];
+		const first = placedAt(read(), 1);
+		assert.equal(seen(composeDefinition(first, first.config.apps.api, 'serve', 'deps').services['api-app']), 'shop');
+		[services['api-app'], infrastructure.services.db, infrastructureDefinition(first, composed).services.db, infrastructure.volumes.data].forEach((item) => assert.equal(seen(item), undefined));
+		assert.deepEqual(infrastructureDefinition({ ...context, checkout: 'main' }, composed).volumes.data, { labels: {} });
 	});
 	test('a volume that exists keeps its labels, so Compose does not offer to delete it; none has a slot', () => {
 		assert.equal(infrastructure.volumes.data.labels['dev.telperion.checkout-path'], context.root);

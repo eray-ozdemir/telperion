@@ -2,6 +2,7 @@
 // It goes to Compose over stdin, as a second file on top of the project's.
 
 import { endpointsOf, tunnelled } from './addresses.mjs';
+import { MAIN } from './checkout.mjs';
 import { appNetwork, checkoutLabels, environmentLabels, LABELS } from './docker.mjs';
 import { DevError } from './errors.mjs';
 
@@ -59,11 +60,11 @@ export function frpcConfig(config, identity) {
 
 /**
  * The labels of the file's volumes. Compose offers to delete a volume whose definition changed, so one that exists keeps the
- * labels it was made with, whatever they are.
+ * labels it was made with, whatever they are. The main checkout's get none, as 0.3 gave them none and may start the same file.
  */
-const volumeLabels = (context, composed, existing) => Object.fromEntries(Object.entries(composed.volumes ?? {}).map(([key, { name }]) => {
+const volumeLabels = (composed, existing, fresh) => Object.fromEntries(Object.entries(composed.volumes ?? {}).map(([key, { name }]) => {
 	const made = existing.find((volume) => volume.name === name);
-	const labels = made ? { [LABELS.project]: made.project, [LABELS.checkout]: made.checkout, [LABELS.path]: made.path } : checkoutLabels(context);
+	const labels = made ? Object.fromEntries(Object.entries(LABELS).map(([label, id]) => [id, made[label]])) : fresh;
 	return [key, { labels: Object.fromEntries(Object.entries(labels).filter(([, value]) => value)) }];
 }));
 
@@ -109,7 +110,7 @@ export function infrastructureDefinition(context, composed, existing = []) {
 
 	return {
 		services: { ...Object.fromEntries(Object.keys(composed.services).map((name) => [name, { labels, ...owners[name] }])), ...tunnel?.services },
-		volumes: volumeLabels(context, composed, existing),
+		volumes: volumeLabels(composed, existing, context.checkout === MAIN ? {} : checkoutLabels(context)),
 		networks: Object.fromEntries(apps.map(({ name }) => [networkKey(name), { external: true, name: appNetwork(context, name) }])),
 		...(tunnel && { configs: tunnel.configs }),
 	};

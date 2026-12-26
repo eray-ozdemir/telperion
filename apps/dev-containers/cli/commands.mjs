@@ -1,7 +1,8 @@
 import { placeholdersOf } from './addresses.mjs';
-import { docker, labelFilters, LABELS, quiet, words } from './docker.mjs';
+import { docker, LABELS, quiet, words } from './docker.mjs';
 import { writeEnvFiles } from './env-files.mjs';
 import { environmentCommands } from './environment-commands.mjs';
+import { objectsOf } from './environments.mjs';
 import { DevError } from './errors.mjs';
 import { infraCommands } from './infra-commands.mjs';
 import { runApp } from './run.mjs';
@@ -15,14 +16,14 @@ function appOf(config, name) {
 }
 
 /**
- * What the named apps of this checkout have, or all its apps; found by label, so also that of an app that left the config.
+ * What the named apps of this checkout have of a kind, or all its apps; found by label, so also that of an app that left the config.
  * The infrastructure has no app label: its containers and data are never among it.
  */
-const ofApps = async ({ config, checkout }, names, ...list) => (await Promise.all((names.length ? names.map((name) => `=${name}`) : ['']).map((app) =>
-	quiet(...list, '--quiet', ...labelFilters({ project: config.name, checkout }), '--filter', `label=${LABELS.app}${app}`)))).flatMap(words);
+const ofApps = async ({ config, checkout }, names, kind, isWanted = () => true) => (await objectsOf(config, kind))
+	.filter((item) => item.checkout === checkout && (names.length ? names.includes(item.app) : item.app) && isWanted(item)).map(({ id }) => id);
 
 async function stopApps(context, names) {
-	const containers = await ofApps(context, names, 'ps');
+	const containers = await ofApps(context, names, 'container', ({ running }) => running);
 	if (containers.length) {
 		await quiet('stop', ...containers);
 	}
@@ -59,11 +60,11 @@ export const commands = {
 
 	async recreate(context, ...names) {
 		names.forEach((name) => appOf(context.config, name));
-		const containers = await ofApps(context, names, 'ps', '--all');
+		const containers = await ofApps(context, names, 'container');
 		if (containers.length) {
 			await docker(['rm', '--force', ...containers]);
 		}
-		const volumes = await ofApps(context, names, 'volume', 'ls');
+		const volumes = await ofApps(context, names, 'volume');
 		if (volumes.length) {
 			await docker(['volume', 'rm', ...volumes]);
 		}
