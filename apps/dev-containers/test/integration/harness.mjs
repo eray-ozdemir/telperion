@@ -34,3 +34,14 @@ export const CONNECT = `const [host, port] = process.argv.slice(1);
 const socket = require('net').connect({ host, port, timeout: 3000 });
 const end = (text) => { console.log(text); process.exit(); };
 socket.on('connect', () => end('open')).on('timeout', () => end('timeout')).on('error', (error) => end(error.code));`;
+
+/** Deletes what a fixture project made: by its labels, and the Compose projects of its infrastructure */
+export async function removeAll(name, infrastructures = []) {
+	const labels = [`dev.telperion.environment=${name}`, `dev.telperion.project=${name}`, ...[name, ...infrastructures].map((project) => `com.docker.compose.project=${project}`)];
+	for (const [list, remove] of [[['ps', '--all'], ['rm', '--force', '--volumes']], [['volume', 'ls'], ['volume', 'rm']], [['network', 'ls'], ['network', 'rm']]]) {
+		const found = await Promise.all(labels.map((label) => docker(...list, '--quiet', '--filter', `label=${label}`)));
+		const ids = [...new Set(found.flatMap((text) => text.split('\n')).filter(Boolean))];
+		await (ids.length && docker(...remove, ...ids));
+	}
+	await docker('volume', 'rm', `${name}-pnpm-store`).catch(() => {});
+}

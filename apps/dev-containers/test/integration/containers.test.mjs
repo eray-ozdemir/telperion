@@ -43,7 +43,7 @@ describe('development containers', { concurrency: true }, () => [{ linker: 'isol
 		await cli('recreate').catch(() => {});
 		const volumes = (await docker('volume', 'ls', '--quiet', '--filter', `name=^${name}-`)).split('\n').filter(Boolean);
 		await docker('volume', 'rm', ...volumes);
-		const networks = (await docker('network', 'ls', '--quiet', '--filter', `label=dev.telperion.project=${name}`)).split('\n').filter(Boolean);
+		const networks = (await Promise.all(['environment', 'project'].map((label) => docker('network', 'ls', '--quiet', '--filter', `label=dev.telperion.${label}=${name}`)))).flatMap((text) => text.split('\n')).filter(Boolean);
 		await docker('network', 'rm', ...networks);
 		await docker('rm', `${name}-main-slot`);
 		rmSync(root, { recursive: true, force: true });
@@ -77,7 +77,7 @@ describe('development containers', { concurrency: true }, () => [{ linker: 'isol
 		for (const volume of volumes) {
 			assert.equal(await docker('run', '--rm', '--network', 'none', '--volume', `${volume}:/v:ro`, image, 'sh', '-c', `grep -rl ${TOKEN} /v || echo none`), 'none', volume);
 		}
-		const ids = (await docker('ps', '--all', '--quiet', '--filter', `label=dev.telperion.project=${name}`)).split('\n');
+		const ids = (await docker('ps', '--all', '--quiet', '--filter', `label=dev.telperion.environment=${name}`)).split('\n');
 		assert.ok(!(await docker('inspect', ...ids)).includes(TOKEN));
 		assert.ok(!JSON.stringify(output).includes(TOKEN));
 	});
@@ -160,7 +160,7 @@ describe('development containers', { concurrency: true }, () => [{ linker: 'isol
 	test('recreate deletes a running app with its export and its copy of the source', async () => {
 		await cli('recreate', 'builder');
 		await runs.builder;
-		assert.equal(await docker('ps', '--all', '--quiet', '--filter', `label=dev.telperion.project=${name}`, '--filter', 'label=dev.telperion.app=builder'), '');
+		assert.equal(await docker('ps', '--all', '--quiet', '--filter', `label=dev.telperion.environment=${name}`, '--filter', 'label=dev.telperion.app=builder'), '');
 		assert.equal(await docker('volume', 'ls', '--quiet', '--filter', `name=${name}-main_builder`), '');
 	});
 	test('another script can run, and its build is copied when it finished', async () => {

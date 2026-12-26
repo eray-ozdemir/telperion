@@ -18,7 +18,7 @@ docker run --rm --network none --volume "$here/test:/opt/dev-containers/test:ro"
 	node --test '/opt/dev-containers/test/unit/*.test.mjs'
 
 if [ "${SKIP_INTEGRATION:-false}" != true ]; then
-	# One after the other: both use the ports from 10590
+	# The first file uses all ports of the fixtures; the other two share them, and run at the same time
 	DEV_CONTAINERS_IMAGE="$image" node --test test/integration/containers.test.mjs
-	DEV_CONTAINERS_IMAGE="$image" node --test test/integration/environments.test.mjs
+	DEV_CONTAINERS_IMAGE="$image" node --test test/integration/environments.test.mjs test/integration/coexistence.test.mjs
 fi

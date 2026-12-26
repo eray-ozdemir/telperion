@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
 import { createFixture } from './fixture.mjs';
-import { CONNECT, docker, exec, until } from './harness.mjs';
+import { CONNECT, docker, exec, removeAll, until } from './harness.mjs';
 
 const name = 'dc-fixture-slots';
 const PORT = 10590;
@@ -46,8 +46,7 @@ describe('two checkouts of a project', { concurrency: false }, () => {
 	const page = async (port) => (await fetch(`http://localhost:${port}/`)).text();
 	const infos = {};
 	const portOf = (checkoutName, item = 'web') => ({ ...infos[checkoutName].apps, ...infos[checkoutName].services })[item].ports[0].host;
-	const list = async (kind, label, format) => (await docker(...kind, '--filter', `label=${label}`, '--format', format)).split('\n').filter(Boolean).sort();
-	const mine = (kind, format = '{{.Name}}') => list(kind, `dev.telperion.project=${name}`, format);
+	const mine = async (kind, format = '{{.Name}}') => (await docker(...kind, '--filter', `name=${name}`, '--format', format)).split('\n').filter(Boolean).sort();
 
 	before(async () => {
 		writeFileSync(join(task.path, 'libs/shared/src/index.js'), "export const greeting = 'task';\n");
@@ -60,13 +59,7 @@ describe('two checkouts of a project', { concurrency: false }, () => {
 		[infos.main, infos.task] = await Promise.all([main.info(), task.info()]);
 	});
 	after(async () => {
-		// Only this fixture's: by its label, and the Compose projects of its infrastructure
-		const labels = [`dev.telperion.project=${name}`, ...[name, `${name}-${TASK}-infra`, `${name}-${OTHER}-infra`].map((project) => `com.docker.compose.project=${project}`)];
-		for (const [kind, remove] of [[['ps', '--all'], ['rm', '--force', '--volumes']], [['volume', 'ls'], ['volume', 'rm']], [['network', 'ls'], ['network', 'rm']]]) {
-			const found = [...new Set((await Promise.all(labels.map((label) => docker(...kind, '--quiet', '--filter', `label=${label}`)))).flatMap((text) => text.split('\n')).filter(Boolean))];
-			await (found.length && docker(...remove, ...found));
-		}
-		await docker('volume', 'rm', `${name}-pnpm-store`).catch(() => {});
+		await removeAll(name, [`${name}-${TASK}-infra`, `${name}-${OTHER}-infra`]);
 		[root, task.path, other.path].forEach((path) => rmSync(path, { recursive: true, force: true }));
 	});
 
