@@ -157,7 +157,9 @@
     "api token",
     "test database",
     "pglite",
-    "free port"
+    "free port",
+    "dev containers",
+    "docker exec"
   ],
   "homepage": "https://open-source.telperion.tr/node-utils",
   "repository": {
@@ -260,6 +262,10 @@
     "crypto/scrypt-params-password-format",
     "crypto/scrypt-password-hasher",
     "crypto/sha256",
+    "dev-containers/",
+    "dev-containers/dev-containers",
+    "dev-containers/dev-containers-error",
+    "dev-containers/dev-containers-info",
     "env/",
     "env/define-env",
     "env/env-field",

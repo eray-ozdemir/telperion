@@ -9,6 +9,7 @@ import { composeProjects } from '../../cli/checkout.mjs';
 import { composeDefinition } from '../../cli/compose.mjs';
 import { readConfig } from '../../cli/config.mjs';
 import { refreshEnvFiles } from '../../cli/env-refresh.mjs';
+import { readIdentity } from '../../cli/identity.mjs';
 import { infrastructureDefinition } from '../../cli/infrastructure.mjs';
 import { placedAt } from '../../cli/slot-lease.mjs';
 import { atSlot } from '../../cli/slots.mjs';
@@ -44,9 +45,9 @@ describe('in slot 2', () => {
 		JSON.parse(services['api-app'].environment.FORWARD_PORTS), [{ port: 14030, host: 'db', to: 5432 }, { port: 14010, host: '127.0.0.1', to: 3000 }]));
 	test('addresses in the "env" of the config', () => {
 		const { SELF, DB } = services['api-app'].environment;
-		assert.deepEqual([SELF, DB], ['https://api.pc-2.alice.dev.shop.example.com/x', 'localhost:14030']);
+		assert.deepEqual([SELF, DB], ['https://api.a.pc.alice.dev.shop.example.com/x', 'localhost:14030']);
 	});
-	test('the tunnel has names of its own', () => assert.match(infrastructure.configs.frpc.content, /name = "shop-api-pc-2"\ntype = "http"\ncustomDomains = \["api\.pc-2\.alice\.dev\.shop\.example\.com"\]/));
+	test('the tunnel has names of its own', () => assert.match(infrastructure.configs.frpc.content, /name = "shop-api-a\.pc"\ntype = "http"\ncustomDomains = \["api\.a\.pc\.alice\.dev\.shop\.example\.com"\]/));
 	test("the networks are the checkout's", () => assert.equal(infrastructure.networks['app-api'].name, 'shop-a-app-api'));
 	test('every container says whose it is and which slot it holds', () => {
 		[infrastructure.services.db, infrastructure.services.job, infrastructure.services.frpc, services['api-app']].forEach(({ labels }) =>
@@ -70,28 +71,41 @@ describe('in slot 2', () => {
 describe('the .env files of a checkout that got another slot', () => {
 	const { root, config } = read();
 	const file = (text) => write(root, { 'apps/api/.env': text });
+	const refresh = (slot, checkout = 'a') => { const placed = atSlot(config, slot); return refreshEnvFiles(root, placed, readIdentity(root, placed, checkout)); };
+	const OWN = 'https://api.a.pc.alice.dev.shop.example.com';
+	const MAIN = 'https://api.pc.alice.dev.shop.example.com';
 	const now = () => readFileSync(join(root, 'apps/api/.env'), 'utf8');
 	const at = (url, port, rest) => `# api\nURL=${url} # where\nDB=localhost:${port}\nOWN=${rest}`;
 	const FILLED = 'SECRET=mine\nLEVEL=debug\nMINE=1\n';
 
 	test('addresses follow; secrets, changed and added lines stay', () => {
-		file(at('https://api.pc.alice.dev.shop.example.com', 4030, `http://localhost:4030\n${FILLED}`));
-		assert.deepEqual(refreshEnvFiles(root, atSlot(config, 3)), [{ path: 'apps/api/.env', changed: true, foreign: [] }]);
-		assert.equal(now(), at('https://api.pc-3.alice.dev.shop.example.com', 24030, `http://localhost:24030\n${FILLED}`));
+		file(at(OWN, 4030, `http://localhost:4030\n${FILLED}`));
+		assert.deepEqual(refresh(3), [{ path: 'apps/api/.env', changed: true, foreign: [] }]);
+		assert.equal(now(), at(OWN, 24030, `http://localhost:24030\n${FILLED}`));
 	});
 	test('and back; a second time changes nothing', () => {
-		assert.equal(refreshEnvFiles(root, config)[0].changed, true);
-		assert.equal(now(), at('https://api.pc.alice.dev.shop.example.com', 4030, `http://localhost:4030\n${FILLED}`));
-		assert.equal(refreshEnvFiles(root, config)[0].changed, false);
+		assert.equal(refresh(1)[0].changed, true);
+		assert.equal(now(), at(OWN, 4030, `http://localhost:4030\n${FILLED}`));
+		assert.equal(refresh(1)[0].changed, false);
 	});
 	test('from localhost to the tunnel', () => {
 		file(at('http://localhost:14010', 14030, 'http://localhost:14030\n'));
-		refreshEnvFiles(root, config);
-		assert.equal(now(), at('https://api.pc.alice.dev.shop.example.com', 4030, 'http://localhost:4030\n'));
+		refresh(1);
+		assert.equal(now(), at(OWN, 4030, 'http://localhost:4030\n'));
+	});
+	test('from an address of 0.4, whichever slot it had, or of the main checkout', () => ['pc', 'pc-2', 'pc-4'].forEach((device) => {
+		file(at(`https://api.${device}.alice.dev.shop.example.com`, 14030, `http://localhost:14030\n${FILLED}`));
+		assert.deepEqual(refresh(3), [{ path: 'apps/api/.env', changed: true, foreign: [] }]);
+		assert.equal(now(), at(OWN, 24030, `http://localhost:24030\n${FILLED}`));
+	}));
+	test("the main checkout's public address is the same in every slot", () => {
+		file(at('https://api.pc-2.alice.dev.shop.example.com', 14030, 'http://localhost:14030\n'));
+		refresh(2, 'main');
+		assert.equal(now(), at(MAIN, 14030, 'http://localhost:14030\n'));
 	});
 	test('an address that somebody typed stays, and its key is reported', () => {
 		file(at('http://localhost:4010', 4030, 'postgres://staging.example.com\n'));
-		assert.deepEqual(refreshEnvFiles(root, atSlot(config, 2)), [{ path: 'apps/api/.env', changed: true, foreign: ['OWN'] }]);
+		assert.deepEqual(refresh(2), [{ path: 'apps/api/.env', changed: true, foreign: ['OWN'] }]);
 		assert.match(now(), /DB=localhost:14030\nOWN=postgres:\/\/staging/);
 	});
 });

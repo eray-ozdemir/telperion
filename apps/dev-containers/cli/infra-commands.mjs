@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { placeholdersOf, tunnelled } from './addresses.mjs';
 import { serialize } from './compose.mjs';
+import { serializeResets } from './confined-services.mjs';
 import { docker, ensureNetworks, quiet, read, words } from './docker.mjs';
 import { startEnvironment } from './environment.mjs';
 import { infrastructureObjects } from './environments.mjs';
@@ -33,7 +34,7 @@ async function compose(context, ...args) {
 	}
 	const definition = infrastructureDefinition(context, composed, await infrastructureObjects(context.config, context.checkout, 'volume'));
 	await ensureNetworks(context, Object.keys(context.config.apps));
-	await docker([...project, '-f', '-', ...args], { stdin: serialize(definition), env });
+	await docker([...project, '-f', '-', ...args], { stdin: serializeResets(serialize(definition)), env });
 }
 
 /** --remove-orphans: the tunnel is not in the project's file. The apps' networks are external, so Compose leaves them. */

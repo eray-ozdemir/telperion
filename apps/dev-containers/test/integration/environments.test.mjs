@@ -15,6 +15,7 @@ const name = 'dc-fixture-slots';
 const PORT = 10590;
 const TASK = 'dc-task';
 const OTHER = 'dc-other';
+const TAKEN = 'dc-taken';
 
 describe('two checkouts of a project', { concurrency: false }, () => {
 	const root = createFixture({ name, port: PORT, linker: 'isolated' });
@@ -27,7 +28,7 @@ describe('two checkouts of a project', { concurrency: false }, () => {
 		copyFileSync(join(root, 'apps/web/.env'), join(path, 'apps/web/.env'));
 		return path;
 	};
-	[TASK, OTHER].forEach((folder) => rmSync(join(root, '..', folder), { recursive: true, force: true }));
+	[TASK, OTHER, TAKEN].forEach((folder) => rmSync(join(root, '..', folder), { recursive: true, force: true }));
 
 	const checkout = (path) => {
 		const cli = (...args) => exec(process.execPath, ['dev.mjs', ...args], { cwd: path });
@@ -60,7 +61,7 @@ describe('two checkouts of a project', { concurrency: false }, () => {
 	});
 	after(async () => {
 		await removeAll(name, [`${name}-${TASK}-infra`, `${name}-${OTHER}-infra`]);
-		[root, task.path, other.path].forEach((path) => rmSync(path, { recursive: true, force: true }));
+		[root, task.path, other.path, join(root, '..', TAKEN)].forEach((path) => rmSync(path, { recursive: true, force: true }));
 	});
 
 	test('the same app runs in both, each at its own address with its own code', async () => {
@@ -69,10 +70,13 @@ describe('two checkouts of a project', { concurrency: false }, () => {
 		assert.deepEqual([infos.main, infos.task].map(({ apps, slot }) => apps.web.ports[0].host - (slot - 1) * 10_000), [PORT, PORT]);
 	});
 	test('info says where everything is, and nothing secret', async () => {
-		const { slot } = infos.task;
-		assert.equal(infos.task.base, `${['pc', 'pc-2'][slot - 1]}.alice.dev.example.com`);
+		assert.deepEqual([infos.main.base, infos.task.base], ['pc.alice.dev.example.com', `${TASK}.pc.alice.dev.example.com`]);
 		assert.deepEqual(infos.task.composeProjects, { apps: `${name}-${TASK}`, infrastructure: `${name}-${TASK}-infra` });
 		assert.deepEqual([infos.task.apps.web.running, infos.task.apps.builder.running, infos.task.services.echo.running], [true, false, true]);
+		assert.deepEqual(infos.task.endpoints, {
+			web: { target: 'web', url: infos.task.apps.web.url, check: '/', proxy: null },
+			echo: { target: 'echo', url: `https://echo.shop.${infos.task.base}`, check: '/ping', proxy: `${name}-echo-${TASK}.pc` },
+		});
 		assert.ok(!JSON.stringify(infos).includes('fixture-only'));
 	});
 	test('each has its own services, containers and data', async () => {
@@ -82,6 +86,15 @@ describe('two checkouts of a project', { concurrency: false }, () => {
 		assert.deepEqual((await mine(['volume', 'ls'])).filter((volume) => volume.endsWith('_data')), [`${name}-${TASK}-infra_data`, `${name}_data`]);
 		await assert.rejects(main.cli('exec', 'echo', 'sh', '-c', 'exit 3'));
 		await assert.rejects(main.cli('exec', 'nope', 'true'), /nope does not run in this checkout's environment/);
+	});
+	test('a service with "egress": "none" answers, and opens no connection', async () => {
+		const container = infos.task.services.echo.container;
+		const connect = (host, port) => docker('exec', container, 'node', '-e', CONNECT, host, String(port));
+		assert.equal((await fetch(`http://localhost:${portOf('task', 'echo')}/`)).status, 200);
+		assert.notEqual(await connect('1.1.1.1', 443), 'open');
+		const frps = await docker('inspect', '--format', '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}', `${name}-${TASK}-infra-frps-1`);
+		assert.notEqual(await connect(frps, 7000), 'open');
+		assert.equal(await docker('inspect', '--format', '{{.HostConfig.CapAdd}} {{.HostConfig.NetworkMode}}', container).then((text) => text.replace(/[0-9a-f]{64}/, 'id')), '[] container:id');
 	});
 	test("an app reaches its checkout's service at the address of its slot, and not the other checkout's", async () => {
 		runs.builder = start(task, 'builder');
@@ -106,18 +119,55 @@ describe('two checkouts of a project', { concurrency: false }, () => {
 		await Promise.all([[`${name}-frps-1`, infos.main], [`${name}-${TASK}-infra-frps-1`, infos.task]].map(([server, { base }]) =>
 			until(`the tunnel of ${base}`, () => docker('exec', server, 'wget', '-qO-', '--header', `Host: echo.shop.${base}`, 'http://127.0.0.1:8080/'), 30)));
 	});
+	test('status sees what runs, the tunnel and every address, and fails for what is wrong', async () => {
+		const failing = async (...args) => (await assert.rejects(task.cli('status', ...args), (error) => Boolean(failing.text = error.message)), failing.text);
+		// The fixture's domain does not exist, so the one public address has no answer
+		const text = await failing();
+		assert.match(text, /\[ok\] +web +Up/);
+		assert.match(text, /\[warn\] +builder +not running/);
+		['echo', 'echo-net', 'frps'].forEach((service) => assert.match(text, new RegExp(`\\[ok\\] +${service} +Up`)));
+		assert.match(text, /\[ok\] +logged in to frps:7000\n +\[ok\] +dc-fixture-slots-echo-dc-task\.pc is public/);
+		assert.match(text, new RegExp(`\\[ok\\] +web +http://localhost:${portOf('task')}/ -> 200`));
+		assert.match(text, /\[FAIL\] +echo +https:\/\/echo\.shop\.\S+\/ping -> ENOTFOUND/);
+		assert.ok(!text.includes('fixture-only'));
+		assert.match(await failing('builder'), /\[FAIL\] +builder +not running/);
+		await assert.rejects(task.cli('status', 'nope'), /Unknown app "nope"/);
+	});
+	test('status is content with a checkout on localhost, where all that was asked for runs', async () => {
+		const identity = readFileSync(join(root, 'dev.env'));
+		rmSync(join(root, 'dev.env'));
+		await main.cli('tunnel', 'stop');
+		assert.match(await main.cli('status', 'web'), new RegExp(`echo +http://localhost:${portOf('main', 'echo')}/ping -> 200`));
+		writeFileSync(join(root, 'dev.env'), identity);
+	});
+	test('logs has the past, and goes on after the container was made again', async () => {
+		assert.match(await task.cli('logs', 'web', '--follow=false'), /listening/);
+		await assert.rejects(task.cli('logs', 'builderx'), /builderx has no container/);
+		const child = spawn(process.execPath, ['dev.mjs', 'logs', 'frpc'], { cwd: task.path });
+		let text = '';
+		child.stdout.on('data', (chunk) => { text += chunk; });
+		const logins = () => text.match(/login to server success/g)?.length ?? 0;
+		try {
+			await until('the first log', () => logins() === 1, 20);
+			await task.cli('tunnel', 'stop');
+			await task.cli('tunnel');
+			await until('the log of the next container', () => logins() === 2, 30);
+		} finally {
+			execFileSync(...(process.platform === 'win32' ? ['taskkill', ['/T', '/F', '/PID', String(child.pid)]] : ['kill', [String(child.pid)]]), { stdio: 'ignore' });
+		}
+	});
 	test('a third checkout is refused, with who has the slots, until one stopped', async () => {
-		await assert.rejects(other.cli('env'), new RegExp(`All 2 address slots of ${name} are taken:\\n {2}slot 1: .*\\n {2}slot 2: .*`));
-		await assert.rejects(other.cli('info'), /no address slot now/);
+		await assert.rejects(other.cli('env'), new RegExp(`All 2 slots of ${name} are taken:\\n {2}slot 1: .*\\n {2}slot 2: .*`));
+		await assert.rejects(other.cli('info'), /no slot now/);
 		await task.cli('infra', 'stop');
 		await assert.rejects(other.cli('env'), /are taken/);
 		await task.cli('stop');
 		await runs.task;
 		await other.cli('infra');
 		assert.equal((await other.info()).slot, infos.task.slot);
-		await assert.rejects(task.cli('info'), /no address slot now/);
+		await assert.rejects(task.cli('info'), /no slot now/);
 	});
-	test('a checkout that gets another slot has its addresses in its .env, its secrets and its data', async () => {
+	test('a checkout that gets another slot has its ports in its .env, and the same public address, secrets and data', async () => {
 		const env = () => readFileSync(join(task.path, 'apps/builder/.env'), 'utf8');
 		const before = env();
 		await main.cli('infra', 'stop');
@@ -126,7 +176,9 @@ describe('two checkouts of a project', { concurrency: false }, () => {
 		await task.cli('infra');
 		const now = await task.info();
 		assert.equal(now.slot, infos.main.slot);
-		assert.equal(env(), before.replace(infos.task.base, infos.main.base).replace(infos.task.addresses.DEV_WEB_URL, infos.main.addresses.DEV_WEB_URL));
+		assert.equal(now.base, infos.task.base);
+		assert.ok(before.includes(`ECHO_URL=https://echo.shop.${infos.task.base}\n`));
+		assert.equal(env(), before.replace(infos.task.addresses.DEV_WEB_URL, infos.main.addresses.DEV_WEB_URL));
 		assert.notEqual(env(), before);
 		assert.equal(await task.cli('exec', 'echo', 'cat', '/data/who'), 'task');
 	});
@@ -150,6 +202,25 @@ describe('two checkouts of a project', { concurrency: false }, () => {
 		assert.deepEqual(await mine(['volume', 'ls']), volumes.filter((volume) => !volume.startsWith(`${name}-${TASK}`)));
 		assert.ok(volumes.includes(`${name}_data`));
 		assert.equal((await mine(['ps', '--all'], '{{.Names}}')).filter((container) => container.includes(TASK)).length, 0);
+	});
+	test('an .env with an address of 0.4 gets the one of now, with its secret', async () => {
+		const file = join(root, 'apps/builder/.env');
+		const now = readFileSync(file, 'utf8');
+		writeFileSync(file, now.replace('echo.shop.pc.', 'echo.shop.pc-2.'));
+		assert.match(await main.cli('infra'), /apps[\\/]builder[\\/]\.env has the addresses of now: slot \d, https:\/\/pc\.alice\.dev\.example\.com/);
+		assert.equal(readFileSync(file, 'utf8'), now);
+	});
+	test('a worktree with the name of a subdomain is refused, unless it has no tunnel', async () => {
+		const path = join(root, '..', TAKEN);
+		git('worktree', 'add', '--detach', `../${TAKEN}`);
+		const taken = checkout(path);
+		const config = join(path, 'dev-containers.json');
+		writeFileSync(config, readFileSync(config, 'utf8').replace('echo.shop', `echo.${TAKEN}`));
+		await assert.rejects(taken.cli('env'), new RegExp(`The worktree "${TAKEN}" cannot have a domain in the tunnel:\\n {2}the main checkout has its subdomain "echo\\.${TAKEN}" there`));
+		writeFileSync(config, readFileSync(config, 'utf8').replace('"dev.env"', '"none.env"'));
+		await taken.cli('env');
+		git('worktree', 'remove', '--force', `../${TAKEN}`);
+		await main.cli('prune', '--delete');
 	});
 	test('fixed names in the Compose file are refused with what to change', async () => {
 		const file = join(root, 'infrastructure.yml');

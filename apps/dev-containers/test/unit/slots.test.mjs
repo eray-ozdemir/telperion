@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { assertAlone, atSlot, chooseSlot, deviceAt, freeSlot } from '../../cli/slots.mjs';
+import { assertAlone, atSlot, chooseSlot, freeSlot } from '../../cli/slots.mjs';
 
 const config = { name: 'shop', slot: 1, slots: 3, apps: { web: { ports: [{ host: 4000, container: 3000 }], debugPorts: [{ host: 4090, container: 4090 }] } }, services: { db: { ports: [{ host: 4030, container: 5432 }] } } };
 const holder = (checkout, slot) => ({ checkout, slot, path: `/work/${checkout}` });
@@ -26,7 +26,7 @@ describe('choosing a slot', () => {
 	test('names who has them, once each, when all are taken', () => {
 		const holders = [holder('c', 3), holder('main', 1), holder('main', 1), holder('b', 2)];
 		assert.equal(freeSlot(config, 'a', holders), undefined);
-		assert.throws(() => chooseSlot(config, 'a', holders), /All 3 address slots of shop are taken:\n {2}slot 1: main \(\/work\/main\)\n {2}slot 2: b \(\/work\/b\)\n {2}slot 3: c \(\/work\/c\)\n.*"infra stop"/);
+		assert.throws(() => chooseSlot(config, 'a', holders), /All 3 slots of shop are taken:\n {2}slot 1: main \(\/work\/main\)\n {2}slot 2: b \(\/work\/b\)\n {2}slot 3: c \(\/work\/c\)\n.*"infra stop"/);
 	});
 });
 
@@ -40,5 +40,4 @@ describe('the addresses of a slot', () => {
 		assert.deepEqual(atSlot(config, 1), config);
 		assert.deepEqual(atSlot(atSlot(config, 3), 1), config);
 	});
-	test('the device', () => assert.deepEqual([1, 2, 4].map((slot) => deviceAt('pc', slot)), ['pc', 'pc-2', 'pc-4']));
 });

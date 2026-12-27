@@ -31,6 +31,7 @@ Utility functions for Node.js development
 | `@telperion/node-utils/license` | `LicenseKey`, `LicenseWatch`, `LicenseVendor`, `LicenseError`, types `LicenseTerms`, `LicenseVerifyOptions`, `LicenseKeyPair`, `LicenseProblem`, `LicenseStatus`, `LicenseStatusOptions`, `LicenseWatchOptions`, `LicenseIssue` | `rxjs` 7 (optional peer dependency) |
 | `@telperion/node-utils/event-loop` | `eventLoopDelay` | `rxjs` 7 (optional peer dependency) |
 | `@telperion/node-utils/child-process` | `spawnLines`, `runProcess`, `ProcessExitError`, `ProcessTree`, types `ProcessLine`, `ProcessOutput`, `SpawnLinesOptions` | `rxjs` 7 (optional peer dependency) |
+| `@telperion/node-utils/dev-containers` | `DevContainers`, `DevContainersError`, types `DevContainersInfo`, `DevContainersEndpoint`, `DevContainersApp`, `DevContainersItem`, `DevContainersPort`, `DevContainersExecOptions` | Docker, and a project with dev-containers 0.5 or later |
 | `@telperion/node-utils/signals` | `interrupted` | `rxjs` 7 (optional peer dependency) |
 | `@telperion/node-utils/watch` | `watchFiles`, type `WatchFilesOptions` | `rxjs` 7 and `glob-watcher` 6 (optional peer dependencies) |
 | `@telperion/node-utils/terminal` | `terminalSymbols`, `supportsUnicode`, `UNICODE_SYMBOLS`, `ASCII_SYMBOLS`, types `TerminalSymbols`, `TerminalEnvironment` | |
@@ -47,7 +48,7 @@ Utility functions for Node.js development
 | `@telperion/node-utils/testing/static-site` | `StaticSite` | |
 | `@telperion/node-utils/testing/typeorm` | `MemoryRepository`, `MemoryDataSource` | `typeorm` 0.3 or 1.x (optional peer dependency) |
 
-The root entry point does not include `child-process`, `signals`, `watch`, `terminal`, `stdio`, `license`, `event-loop`, `net`, `oidc`, `markdown`, `pg`, `redis` and `testing/*`, so projects without their peer dependencies are not affected.
+The root entry point does not include `child-process`, `dev-containers`, `signals`, `watch`, `terminal`, `stdio`, `license`, `event-loop`, `net`, `oidc`, `markdown`, `pg`, `redis` and `testing/*`, so projects without their peer dependencies are not affected.
 
 ## File System
 
@@ -621,6 +622,33 @@ const changed = await runProcess('git', ['diff', '--quiet']).then(
   () => false,
   (error: unknown) => (error instanceof ProcessExitError && error.exitCode === 1 ? true : Promise.reject(error)),
 );
+```
+
+### Dev Containers
+
+`DevContainers` is the environment of this checkout, for end-to-end tests and scripts of a project that runs in [dev-containers](../../apps/dev-containers) 0.5 or later: its addresses, its containers, and commands in them. Container names and ports differ from checkout to checkout; with this none of them is written down in the project.
+
+```typescript
+import { DevContainers } from '@telperion/node-utils/dev-containers';
+
+const dev = DevContainers.read('.workspace/dev.mjs'); // the project's bootstrap file
+
+await page.goto(dev.url('web')); // https://pc.alice.dev.shop.example.com, or http://localhost:4000
+const count = dev.exec('postgres', ['psql', '-U', 'admin', '-d', 'shop', '-tAc', 'SELECT count(*) FROM orders']);
+```
+
+- `DevContainers.read(bootstrap)`: asks the project's CLI once (`info`), which takes about a second. A checkout without an environment throws with what the CLI says
+- `info`: what it said, typed: `slot`, `endpoints`, `apps`, `services`, `composeProjects`, …
+- `url(name)`: the address of an app or service, or of a further subdomain of one
+- `container(name)`: the name of its running container. It is kept, as a container has the same name after a restart; one that did not run yet is looked up again
+- `exec(name, [program, ...args], { env?, input?, timeout? })`: runs a command there with `docker exec`, without the CLI, and returns its trimmed stdout. `env` does not show on the command line. No shell takes part
+
+Failures are a `DevContainersError` with `exitCode`, `stdout` and `stderr`. The message has the program and its stderr, not the arguments.
+
+Everything is synchronous, so that addresses can be constants of a test's module. For a command that streams its output, or must not block, give `container` to `runProcess` or `spawnLines`:
+
+```typescript
+await runProcess('docker', ['exec', dev.container('api'), 'node', 'dist/cli.js', 'migrate']);
 ```
 
 ### Terminal Symbols
