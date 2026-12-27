@@ -20,7 +20,7 @@ export const bursts = defineScenario({
 	code,
 	run: ({ source }, { dueTime }) => source.pipe(debounceTimeBuffer(dueTime)),
 	expected: [{ marbles: '--------x----------y---(z|)', values: { x: ['a', 'b', 'c'], y: ['d', 'e', 'f'], z: [] } }],
-	expectedSubscriptions: { source: ['^----------------------!', '^----------------------!'] },
+	expectedSubscriptions: { source: ['^----------------------!'] },
 });
 
 export const completion = defineScenario({
