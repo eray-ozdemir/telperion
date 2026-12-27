@@ -6,7 +6,6 @@ import { SessionStorageContextProvider, useSessionStorage } from './session-stor
 
 /** Lets the storage load, and the writes started before reach the components */
 const settle = () => act(async () => await new Promise((resolve) => setTimeout(resolve, 20)));
-
 const VARIANTS = [
   { hook: 'useLocalStorage', useHook: useLocalStorage, Provider: LocalStorageContextProvider, area: localStorage },
   { hook: 'useSessionStorage', useHook: useSessionStorage, Provider: SessionStorageContextProvider, area: sessionStorage },
@@ -95,10 +94,34 @@ describe.each(VARIANTS)('$hook ($mode)', ({ useHook, Provider, area, reactStrict
   it('gives the same default value on every render, also one written inline', async () => {
     const { latest, show } = setup([]);
     await settle();
+
     const [first] = latest.result;
 
     show(true, 'theme', []);
 
     expect(latest.result[0]).toBe(first);
+  });
+
+  it('starts with the stored value when the component comes back', async () => {
+    const { values, show } = setup('light', 'dark');
+    await settle();
+
+    show(false);
+    values.length = 0;
+    show(true);
+    await settle();
+
+    expect(new Set(values)).toEqual(new Set(['dark']));
+  });
+
+  it('never gives the value of the key it read before', async () => {
+    const { values, show } = setup('light', 'dark');
+    await settle();
+
+    values.length = 0;
+    show(true, 'language', 'en');
+    await settle();
+
+    expect(new Set(values)).toEqual(new Set(['en']));
   });
 });

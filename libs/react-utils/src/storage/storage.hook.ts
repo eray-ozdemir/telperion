@@ -1,6 +1,6 @@
 import type { ReactiveWebStorage } from "@telperion/reactive-storage/reactive-web-storage";
-import { Context, useCallback, useContext, useMemo, useState } from "react";
-import { useSubscribe } from "@telperion/react-utils/hooks/subscribe.hook";
+import { Context, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
+import { BehaviorSubject } from "rxjs";
 
 import type { StorageItem } from "./storage.type";
 
@@ -19,9 +19,27 @@ import type { StorageItem } from "./storage.type";
  */
 export function useStorage<T>(context: Context<ReactiveWebStorage>, storeName: string, key: string, defaultValue?: T) {
   const store = useContext(context);
-  const [stored, setStored] = useState<T>();
+  const source = useMemo(() => {
+    const value$ = store.get<T | undefined>(storeName, key);
+
+    return {
+      subscribe: (onChange: () => void) => {
+        const subscription = value$.subscribe(onChange);
+
+        return () => subscription.unsubscribe();
+      },
+      // What the storage answers at once: `undefined` until it has been read
+      read: () => {
+        const latest = new BehaviorSubject<T | undefined>(undefined);
+        value$.subscribe(latest).unsubscribe();
+
+        return latest.value;
+      },
+    };
+  }, [store, storeName, key]);
+  // Read while rendering, so a component that comes back, or changes its key, starts with the stored value
+  const stored = useSyncExternalStore(source.subscribe, source.read, () => undefined);
   // The first one given for a key, so a default written inline (`[]`) is the same value on every render
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const fallback = useMemo(() => defaultValue, [store, storeName, key]);
   // Only a missing key reads `undefined`: `null`, `false`, `0` and `''` are stored values
   const value = stored === undefined ? fallback : stored;
@@ -34,8 +52,6 @@ export function useStorage<T>(context: Context<ReactiveWebStorage>, storeName: s
     drop: (value: StorageItem<T>) => store.drop(storeName, key, value),
     push: (...values: StorageItem<T>[]) => store.push(storeName, key, ...values),
   }), [store, storeName, key]);
-
-  useSubscribe(store.get(storeName, key), value => { setStored(value as T); }, [store, storeName, key]);
 
   return useMemo(() => [value, setter, operations] as const, [value, setter, operations]);
 }
