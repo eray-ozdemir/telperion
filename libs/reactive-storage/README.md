@@ -234,7 +234,7 @@ All methods are available on storage instances:
 
 #### `get<T>(storeName: string, key?: string | Promise<string> | Observable<string>): Observable<T>`
 
-Get an Observable that emits the current value and all future updates.
+Get an Observable that emits the current value and all future updates. Once the storage has been read (after the first value of any `get` or `lookup`, or after a write), a plain key gets its current value synchronously, while subscribing.
 
 **Parameters:**
 - `storeName`: Name of the storage store

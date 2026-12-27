@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { Observable, Subject, combineLatest, distinctUntilChanged, filter, firstValueFrom, from, map, merge, startWith, switchMap } from "rxjs";
+import { Observable, Subject, combineLatest, distinctUntilChanged, filter, firstValueFrom, from, map, merge, of, startWith, switchMap } from "rxjs";
 import { compact } from "@telperion/js-utils/array/compact";
 import { compact as compactObject } from "@telperion/js-utils/object/compact";
 import { deepFreeze } from "@telperion/js-utils/object/deep-freeze";
@@ -97,6 +97,11 @@ export abstract class ReactiveStorage<S extends string = string> {
     return value;
   }
 
+  /** The key path as a stream. A plain one is there at once: `fromMaybeAsync` would give it a microtask late */
+  private static keyPath(key: MaybeAsync<string>): Observable<string> {
+    return fromMaybeAsync(typeof key === 'string' ? of(key) : key);
+  }
+
   static Props = { GET_ALL, GET, CHANGES, SET, REMOVE, LOCK } as const;
 
   /**
@@ -161,6 +166,8 @@ export abstract class ReactiveStorage<S extends string = string> {
    * Observable of a store, or of one value inside it, that emits the current value and then every change.
    *
    * The value is `undefined` while the store or path does not exist. Emitted values are deep-frozen.
+   * Once the storage has been read, a plain key gets its current value synchronously, while subscribing;
+   * before that, the first value comes when the storage has answered.
    * The key can change over time: given as an Observable, the value follows its latest key, and no
    * value of an earlier key is emitted after a new key has arrived.
    *
@@ -177,7 +184,7 @@ export abstract class ReactiveStorage<S extends string = string> {
    * @returns Observable of the value, which never completes
    */
   get<T = Record<string, any>>(storeName: S, key: MaybeAsync<string> = ''): Observable<T> {
-    return combineLatest([this.lookup(storeName), fromMaybeAsync(key)]).pipe(
+    return combineLatest([this.lookup(storeName), ReactiveStorage.keyPath(key)]).pipe(
       map(([read, path]) => read<T>(path)),
       distinctUntilChanged()
     );
