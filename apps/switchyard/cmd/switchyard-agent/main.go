@@ -1,17 +1,20 @@
 // Command switchyard-agent runs on each machine that takes jobs. It tells the
-// Switchyard server what the machine runs on and how many job slots are busy.
+// Switchyard server what the machine runs on, how busy it is and how many job
+// slots are taken.
 package main
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
 
 	"github.com/telperiontech/telperion/apps/switchyard/internal/agent"
+	"github.com/telperiontech/telperion/apps/switchyard/internal/agent/load"
 	"github.com/telperiontech/telperion/apps/switchyard/internal/agent/power"
 )
 
@@ -31,6 +34,7 @@ Settings (environment):
   SWITCHYARD_RUNSCALER_URL       runscaler's /healthz
   SWITCHYARD_GROUPS              optional: a file that says what the machine offers
   SWITCHYARD_STATUS_FILE         optional: also keep the status for runner-route here
+  SWITCHYARD_LOG_FILE            optional: write the log here instead of to stderr
 `
 
 func main() {
@@ -52,19 +56,32 @@ func main() {
 }
 
 func run(checkOnly bool) int {
+	var out io.Writer = os.Stderr
+	if path := os.Getenv("SWITCHYARD_LOG_FILE"); path != "" && !checkOnly {
+		file, err := agent.OpenLog(path)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "switchyard-agent: SWITCHYARD_LOG_FILE: %v\n", err)
+			return 1
+		}
+		defer file.Close()
+		out = file
+	}
+	log := slog.New(slog.NewTextHandler(out, nil))
 	s, err := agent.ReadSettings(os.Getenv, os.ReadFile)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "switchyard-agent: settings:\n%v\n", err)
+		fmt.Fprintf(out, "switchyard-agent: settings:\n%v\n", err)
 		return 1
 	}
-	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	meter := load.NewMeter()
+	go meter.Run(ctx)
 	client := agent.NewHTTPClient()
 	a := &agent.Agent{
 		Power:    power.Read,
 		Capacity: agent.Runscaler{URL: s.RunscalerURL, Client: client},
+		Load:     meter.Read,
 		Send:     agent.Client{URL: s.URL, Token: s.Token, HTTP: client}.Send,
 		Groups:   s.Groups,
 		Version:  version,

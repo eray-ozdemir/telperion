@@ -1,0 +1,62 @@
+name: Switchyard / Check
+
+# The tests of apps/switchyard, before a release tag needs them: the UI build, go vet for the three
+# systems the agent runs on, go test, and the contract test with the real runner-route. The load and
+# the power state are read from the system, so the agent's tests also run on macOS and Windows.
+on:
+  pull_request:
+    paths:
+      - 'apps/switchyard/**'
+      - 'actions/runner-route/**'
+      - 'libs/go-kit/**'
+      - '.github/workflows/switchyard.*.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Unit tests and contract test
+        run: docker build --build-context workspace=. --target test --progress plain apps/switchyard
+
+  rss-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run the RSS check
+        run: bash apps/switchyard/test/rss/run.sh
+
+  agent:
+    name: agent (${{ matrix.system }})
+    runs-on: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-latest, windows-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/switchyard/go.mod
+          cache-dependency-path: apps/switchyard/go.sum
+
+      - name: Tests of the agent
+        working-directory: apps/switchyard
+        run: go test ./cmd/switchyard-agent ./internal/agent/...

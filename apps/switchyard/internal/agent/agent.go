@@ -1,5 +1,5 @@
 // Package agent is the program on each machine: every 15 s it reads the
-// machine's power and free job slots and posts them to the server.
+// machine's power, load and free job slots and posts them to the server.
 package agent
 
 import (
@@ -15,7 +15,9 @@ import (
 type Agent struct {
 	Power    func(context.Context) (machines.Power, error)
 	Capacity CapacitySource
-	Send     func(context.Context, machines.Report) error
+	// Load, if set, reads how busy the machine is (load.Meter.Read).
+	Load func(context.Context) (machines.Load, error)
+	Send func(context.Context, machines.Report) error
 	// Keep, if set, also keeps every report on the machine (StatusFile.Write).
 	Keep    func(at time.Time, rep machines.Report) error
 	Groups  Groups // what the machine offers; none: it does not say
@@ -50,7 +52,20 @@ func (a *Agent) Measure(ctx context.Context) machines.Report {
 	}
 	groups, err := a.Groups.now(slots.Sets)
 	a.note("scale sets", err)
-	return machines.Report{Power: power, Busy: slots.Busy, Capacity: slots.Capacity, Version: a.Version, Groups: groups}
+	return machines.Report{Power: power, Busy: slots.Busy, Capacity: slots.Capacity, Version: a.Version, Load: a.load(ctx), Groups: groups}
+}
+
+// load is nil when it cannot be read: jobs still come, the server just does not know it.
+func (a *Agent) load(ctx context.Context) *machines.Load {
+	if a.Load == nil {
+		return nil
+	}
+	l, err := a.Load(ctx)
+	a.note("load", err)
+	if err != nil {
+		return nil
+	}
+	return &l
 }
 
 // Run reports until ctx ends. A failed report is not repeated but measured

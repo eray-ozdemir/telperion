@@ -12,8 +12,8 @@ There are two programs, released together under one tag:
 - **`switchyard`**, the server: one Go binary with the UI inside, and a SQLite file. It needs
   about 12 MB of memory for the machines alone, and about 20 MB with the jobs of 15 repos.
 - **`switchyard-agent`**, on each machine: reads the busy job slots from
-  [runscaler](https://github.com/ysya/runscaler) and the power state from the operating system, and
-  reports them every 15 s, with [what the machine offers](#what-a-machine-offers). It connects out, so the
+  [runscaler](https://github.com/ysya/runscaler) and the power state and the load (CPU and memory) from the
+  operating system, and reports them every 15 s, with [what the machine offers](#what-a-machine-offers). It connects out, so the
   machine needs no open port.
 
 ## Try it
@@ -163,6 +163,7 @@ Backup, while it runs: `docker exec switchyard switchyard backup - > copy.db`
 | `SWITCHYARD_AGENT_TOKEN` / `_FILE` | This machine's token. It also says which machine is reporting. |
 | `SWITCHYARD_RUNSCALER_URL` | runscaler's health address, e.g. `http://127.0.0.1:8080/healthz` |
 | `SWITCHYARD_GROUPS` | Optional: the file that says [what the machine offers](#what-a-machine-offers) |
+| `SWITCHYARD_LOG_FILE` | Optional: write the log to this file instead of stderr, for a system that keeps no output of a program (Windows' task scheduler). Above 1 MB it becomes `<file>.old` at the next start. |
 | `SWITCHYARD_STATUS_FILE` | Optional: a file the agent also keeps the status in, as the [backup](#while-switchyard-is-down) for `runner-route` |
 
 Download the binary for the machine from the
@@ -171,7 +172,7 @@ Download the binary for the machine from the
 what would be reported, and sends nothing:
 
 ```json
-{"power":"ac","busy":3,"capacity":8,"version":"0.1.0"}
+{"power":"ac","busy":3,"capacity":8,"version":"0.4.0","load":{"cpu":42,"memory":{"used":18253611008,"total":34359738368}}}
 ```
 
 Then let the system start it:
@@ -183,15 +184,40 @@ Then let the system start it:
 | Windows | [`windows-task.ps1`](examples/agent/windows-task.ps1) (scheduled task) |
 | Linux, in a container | [`compose.yml`](examples/agent/compose.yml): the server's image holds the agent too |
 
-On macOS and Windows use the binary: a container there runs in a VM and cannot see the machine's
-power state. The macOS binaries are not signed; if one was downloaded with a browser, clear the
+**On macOS and Windows use the binary, not the container.** Docker Desktop runs containers in a virtual
+machine, so an agent in one sees neither the power state nor the load of the machine: it would report the
+VM's processors and memory, which look idle while the host is full. runscaler itself may stay in a
+container; publish its port on the machine only (`127.0.0.1:8080:8080`), and the agent reads it there.
+The macOS binaries are not signed; if one was downloaded with a browser, clear the
 quarantine flag with `xattr -d com.apple.quarantine switchyard-agent-darwin-arm64`.
 
 - If runscaler does not answer, the agent reports 0 of 0 slots, so nothing is routed to the machine.
 - `power` is `ac`, `battery` or, if it cannot be read, `unknown`. A machine without a battery is on
   `ac`.
+- `load` is that of the whole machine, whatever runs on it. `cpu` is the busy percent of all processors, the
+  mean of the last minute, so a short spike does not show. `memory` is in bytes; what is only a cache does
+  not count as used. On Windows both include the virtual machine of Docker Desktop or WSL. If the load
+  cannot be read it is left out, and jobs still come.
 - If the server does not answer, the agent tries again after 1, 2, 4, 8 and then every 15 s.
 - A machine is offline after 60 s without a report.
+
+#### Windows
+
+[`windows-task.ps1`](examples/agent/windows-task.ps1) registers a scheduled task that starts the agent with the
+machine, before anybody logs in, and starts it again if it ends. Everything is in one folder,
+`C:\ProgramData\switchyard-agent`:
+
+| File | |
+| --- | --- |
+| `switchyard-agent.exe` | The binary |
+| `agent.token` | The token, readable by administrators and the system only |
+| `groups.yaml` | [What the machine offers](#what-a-machine-offers) |
+| `status\status.json` | The [backup status](#while-switchyard-is-down); mount the folder `status` into the web server |
+| `agent.log` | The log, also of a start that failed because of a setting |
+
+To move from a container to the binary: stop the container first, since two agents with one token overwrite
+each other's reports, and copy its `groups.yaml`. To update: `Stop-ScheduledTask switchyard-agent`, replace the
+binary, `Start-ScheduledTask switchyard-agent`.
 
 ### What a machine offers
 
@@ -299,6 +325,8 @@ The queue on the page then shows it below the reason Switchyard itself knows ("d
 | `switchyard_machine_online` | `machine` | 1 while it reports, 0 when it stopped |
 | `switchyard_machine_busy` | `machine` | Busy job slots, while online |
 | `switchyard_machine_capacity` | `machine` | Job slots, while online |
+| `switchyard_machine_cpu_ratio` | `machine` | Busy share of its processors over the last minute, 0 to 1, while online |
+| `switchyard_machine_memory_used_bytes`, `switchyard_machine_memory_total_bytes` | `machine` | Its memory, while online |
 | `switchyard_jobs_queued` | `machine` | Jobs that wait for a runner |
 | `switchyard_oldest_queued_seconds` | `machine` | How long the longest waiting job has waited; 0 when none waits |
 | `switchyard_jobs_total` | `machine`, `conclusion` | Jobs that ended since the server's start, without `runner-route`'s own |
@@ -308,7 +336,7 @@ The queue on the page then shows it below the reason Switchyard itself knows ("d
 For the first minute after a start, a machine that was not heard from yet has no
 `switchyard_machine_online`, so a restart raises no alert.
 
-The job metrics exist only with `github` in the config. Their `machine` can also be `hosted`
+The load metrics exist only for machines whose agent is 0.4 or later. The job metrics exist only with `github` in the config. Their `machine` can also be `hosted`
 (GitHub-hosted) or `unknown`. No metric names a repo.
 
 ```yaml
@@ -336,6 +364,14 @@ groups:
         annotations:
           summary: "Switchyard has not read GitHub for {{ $value | humanizeDuration }}; its jobs are old"
 ```
+
+## Upgrading to 0.4
+
+- **Back up the database first:** 0.3 does not open the database of 0.4.
+- Server and agents can be updated in any order. A server of 0.3 ignores the load in a report; an agent of
+  0.3 sends none, and its machine is shown without.
+- On macOS and Windows, an agent that still runs in a container reports the load of the virtual machine.
+  Move it to the binary before you rely on the numbers ([Agent](#agent)).
 
 ## Upgrading to 0.3
 

@@ -12,7 +12,7 @@ type History interface {
 	Record(ctx context.Context, c Change) error
 	// Extend confirms every current state until at.
 	Extend(ctx context.Context, at time.Time) error
-	// Remember keeps the machines' last reports.
+	// Remember keeps the machines' last reports, and the load in each of them.
 	Remember(ctx context.Context, last map[string]Last) error
 }
 

@@ -74,7 +74,7 @@ report() {
     groups+="${groups:+,}{\"name\":\"group-$i\",\"label\":\"$1-box-$i\",\"offers\":[\"linux\",\"amd64\",\"android\"],\"busy\":$2,\"limit\":8,\"serves\":[{\"scope\":\"acme\",\"ready\":true}]}"
   done
   curl -fsS -H "Authorization: Bearer rss-check-token-of-the-$1" \
-    -d "{\"power\":\"ac\",\"busy\":$2,\"capacity\":8,\"version\":\"rss\",\"groups\":[$groups]}" "http://127.0.0.1:$PORT/agent/v1/report"
+    -d "{\"power\":\"ac\",\"busy\":$2,\"capacity\":8,\"version\":\"rss\",\"load\":{\"cpu\":$((10 * $2)),\"memory\":{\"used\":8000000000,\"total\":16000000000}},\"groups\":[$groups]}" "http://127.0.0.1:$PORT/agent/v1/report"
 }
 # Fills the list of decisions, with as much text as one may have; more than 5 a second are refused.
 decide() {

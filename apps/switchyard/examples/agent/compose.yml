@@ -1,9 +1,9 @@
 # The agent in a container, next to runscaler on a Linux machine. On macOS and
 # Windows run the plain binary instead: a container there runs in a VM and
-# cannot see the machine's power state.
+# sees neither the machine's power state nor its load.
 services:
   switchyard-agent:
-    image: ghcr.io/telperiontech/switchyard:0.3.0
+    image: ghcr.io/telperiontech/switchyard:0.4.0
     entrypoint: ["/usr/local/bin/switchyard-agent"]
     restart: unless-stopped
     environment:

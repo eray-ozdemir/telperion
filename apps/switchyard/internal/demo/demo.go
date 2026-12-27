@@ -78,6 +78,18 @@ func now(name string, rep machines.Report, running []jobs.Placed) []machines.Gro
 	return out
 }
 
+// memory is what the machines have, in GiB. build-box has an older agent, which does not say.
+var memory = map[string]int64{"desktop": 64, "laptop": 32, "attic": 8}
+
+// load goes with the busy slots.
+func load(name string, rep machines.Report) *machines.Load {
+	total := memory[name] << 30
+	if total == 0 {
+		return nil
+	}
+	return &machines.Load{CPU: min(100, 4+17*rep.Busy), Memory: machines.Memory{Used: total * int64(2+rep.Busy) / 10, Total: total}}
+}
+
 // Step is the time between two reports of a demo machine.
 const Step = 5 * time.Second
 
@@ -98,7 +110,7 @@ func Run(ctx context.Context, reg *machines.Registry, d *Jobs, version string, l
 		running := d.Board.Now().Running
 		for _, name := range slices.Sorted(maps.Keys(reports)) {
 			rep := reports[name]
-			rep.Groups = now(name, rep, running)
+			rep.Groups, rep.Load = now(name, rep, running), load(name, rep)
 			reg.Report(name, rep)
 		}
 		select {

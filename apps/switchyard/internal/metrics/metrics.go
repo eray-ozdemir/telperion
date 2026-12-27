@@ -16,6 +16,16 @@ import (
 // for (shortly after its start) has no sample, so a restart raises no alert.
 var online = map[machines.Presence]float64{machines.Online: 1, machines.Offline: 0}
 
+// loads are the metrics of a machine whose agent says how busy it is.
+var loads = []struct {
+	name, help string
+	value      func(machines.Load) float64
+}{
+	{"switchyard_machine_cpu_ratio", "Busy share of an online machine's processors over the last minute.", func(l machines.Load) float64 { return float64(l.CPU) / 100 }},
+	{"switchyard_machine_memory_used_bytes", "Memory in use on an online machine, without caches.", func(l machines.Load) float64 { return float64(l.Memory.Used) }},
+	{"switchyard_machine_memory_total_bytes", "Memory of an online machine.", func(l machines.Load) float64 { return float64(l.Memory.Total) }},
+}
+
 // Handler serves GET /metrics; views reads the machines at scrape time, board
 // is nil without jobs.
 func Handler(version string, views func() []machines.View, board *jobs.Board) http.Handler {
@@ -40,6 +50,14 @@ func Handler(version string, views func() []machines.View, board *jobs.Board) ht
 		for _, m := range all {
 			if m.Presence == machines.Online {
 				promtext.Sample(w, "switchyard_machine_capacity", float64(m.Capacity), "machine", m.Name)
+			}
+		}
+		for _, l := range loads {
+			promtext.Header(w, l.name, "gauge", l.help)
+			for _, m := range all {
+				if m.Load != nil {
+					promtext.Sample(w, l.name, l.value(*m.Load), "machine", m.Name)
+				}
 			}
 		}
 		if board != nil {

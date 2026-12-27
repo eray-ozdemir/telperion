@@ -39,6 +39,9 @@ type declared struct {
 // maxReport is the most a server takes in one report, since the first version.
 const maxReport = 4096
 
+// largestLoad is the longest load a report can have (a pebibyte of memory).
+var largestLoad = machines.Load{CPU: 100, Memory: machines.Memory{Used: 1 << 50, Total: 1 << 50}}
+
 // ParseGroups reads a declaration. Its error holds one line per problem.
 func ParseGroups(b []byte) (Groups, error) {
 	var f groupsFile
@@ -75,7 +78,7 @@ func ParseGroups(b []byte) (Groups, error) {
 	for i := range now {
 		now[i].Busy = 9999
 	}
-	largest, err := json.Marshal(machines.Report{Power: machines.Unknown, Busy: 9999, Capacity: 9999, Version: strings.Repeat("v", 64), Groups: now})
+	largest, err := json.Marshal(machines.Report{Power: machines.Unknown, Busy: 9999, Capacity: 9999, Version: strings.Repeat("v", 64), Load: &largestLoad, Groups: now})
 	if err != nil || len(largest) > maxReport {
 		errs = append(errs, fmt.Errorf("groups: a report would have %d bytes, more than the %d a server takes", len(largest), maxReport))
 	}

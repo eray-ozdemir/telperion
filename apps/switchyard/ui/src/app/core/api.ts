@@ -18,8 +18,17 @@ export interface Machine {
   capacity: number;
   /** The agent's version. */
   version?: string;
+  /** How busy the machine itself is, with everything on it; absent when it is offline or its agent does not say. */
+  load?: MachineLoad;
   /** What it offers, or last offered while it is not online; absent when its agent does not say. */
   groups?: MachineGroup[];
+}
+
+export interface MachineLoad {
+  /** Busy percent of all processors over the last minute. */
+  cpu: number;
+  /** In bytes; caches do not count as used. */
+  memory: { used: number; total: number };
 }
 
 /** Runners with one image and one label. */

@@ -8,7 +8,7 @@ import (
 // Pruned says how many rows Prune deleted.
 type Pruned struct{ States, Jobs int64 }
 
-// Prune deletes what ended before the given time: machine states, jobs, the
+// Prune deletes what ended before the given time: machine states, loads, jobs, the
 // runs they belong to, and repos that are no longer read and have no job left.
 func (s *Store) Prune(ctx context.Context, before time.Time) (Pruned, error) {
 	var p Pruned
@@ -18,6 +18,7 @@ func (s *Store) Prune(ctx context.Context, before time.Time) (Pruned, error) {
 		count *int64
 	}{
 		{"DELETE FROM machine_states WHERE until < ?", &p.States},
+		{"DELETE FROM machine_loads WHERE at < ?", new(int64)},
 		{"DELETE FROM jobs WHERE status = 'completed' AND completed < ?", &p.Jobs},
 		{"DELETE FROM runs WHERE updated < ? AND state <> 0", new(int64)},
 		{"DELETE FROM repos WHERE read_at BETWEEN 1 AND ? - 1 AND NOT EXISTS (SELECT 1 FROM jobs WHERE repo_id = repos.id)", new(int64)},

@@ -67,7 +67,8 @@ built from the same Go module and released under the same tag, so the two always
 it posts one report:
 
 ```json
-{ "power": "ac", "busy": 3, "capacity": 8, "version": "0.1.0" }
+{ "power": "ac", "busy": 3, "capacity": 8, "version": "0.4.0",
+  "load": { "cpu": 42, "memory": { "used": 18253611008, "total": 34359738368 } } }
 ```
 
 | Setting | What |
@@ -82,10 +83,22 @@ it posts one report:
 - **Power** is read from the operating system: `pmset` on macOS, `/sys/class/power_supply` on Linux,
   `GetSystemPowerStatus` on Windows. A machine without a battery reports `ac`. If it cannot be read
   the agent reports `unknown`, which no `.power == "ac"` rule accepts.
+- **Load** is that of the host, whatever runs on it, since other programs slow jobs down too. CPU is the busy
+  percent of all processors, measured in windows of 5 s without a pause, and the mean of the last 12: one spike
+  does not decide, and a report never waits for a measurement except the first, for one second. Memory is what
+  programs could not get; caches count as free.
+
+  | System | CPU | Memory |
+  | --- | --- | --- |
+  | Linux | `/proc/stat`; waiting for a disk is idle | `/proc/meminfo`, total − available |
+  | macOS | `iostat`, as the kernel's counters need cgo | `vm_stat`, what Activity Monitor calls used |
+  | Windows | `GetSystemTimes`; compared with `% Processor Time` on a machine under WSL load: 55% and 57% | `GlobalMemoryStatusEx` |
+
+  A load that cannot be read is left out: unlike an unknown power it does not keep jobs away.
 - **Retry.** After a failed report it waits 1, 2, 4, 8 and then at most 15 s, and measures again, so
   a late report is never an old one.
 - **`switchyard-agent check`** prints the report once and sends nothing, to try the settings.
-- **Packaging.** In a container it cannot see a macOS or Windows host's power state. So a release
+- **Packaging.** In a container it cannot see a macOS or Windows host's power state or load, only those of the VM. So a release
   also has plain agent binaries (macOS, Linux, Windows). The container image holds both programs, for
   machines where the agent may run in a container.
 
@@ -397,6 +410,10 @@ SQLite, one file in `/data`:
   something changed, not one per report. `until` of the current row moves on every minute, so a gap
   between two rows means the server itself was down. A machine's time online survives such a gap of
   up to a minute.
+- `machine_loads`: machine, at, CPU percent, memory used and total. One row a minute, taken from the last
+  report on the recorder's turn; as the CPU is the mean of a minute, the rows cover the time without gaps. It is
+  apart from `machine_states`, which would get a row for every report. A finished job's load is that of its machine
+  between its start and its end.
 - `repos`: id, name, last successful poll, the day back to which its runs were listed.
 
 Rows older than `history_days` are deleted daily. A machine is offline after 60 s without a report.
@@ -441,7 +458,7 @@ SSE. Tailwind v4 with a `@telperion/palette` theme, `@telperion/ng-pack` (`fetch
 `sse-client`), `@telperion/ng-ui/pager`, `@telperion/elements` (`date` for live ages, `icon`,
 `button`).
 
-1. **Now.** A card per machine: online or since when not, power, a slot bar (3 of 8), its running
+1. **Now.** A card per machine: online or since when not, power, a slot bar (3 of 8), the load, its running
    jobs with their age. Below: the queue, longest wait first, with the labels each job waits for.
    Then GitHub-hosted and unknown-machine jobs, if any.
 2. **History.** Finished jobs, filtered by repo, machine and result; each links to GitHub.
@@ -463,8 +480,8 @@ If GitHub cannot be reached, the page says how old the job data is and keeps sho
 
 ## Metrics
 
-`switchyard_machine_online`, `_busy`, `_capacity` (by machine, the last two only while it is
-online); `switchyard_jobs_queued` and `switchyard_oldest_queued_seconds` (by machine, `hosted` or
+`switchyard_machine_online`, `_busy`, `_capacity`, `_cpu_ratio`, `_memory_used_bytes`,
+`_memory_total_bytes` (by machine, all but the first only while it is online); `switchyard_jobs_queued` and `switchyard_oldest_queued_seconds` (by machine, `hosted` or
 `unknown`; 0 when none waits); `switchyard_jobs_total` (by machine and conclusion, since the server's
 start, without the router's); `switchyard_github_last_success_seconds` (of the account where that is
 longest ago). The README has example alert rules: a job waits too long,
@@ -476,7 +493,7 @@ a machine is gone, GitHub data is stale.
 apps/switchyard/
   cmd/switchyard      the server; commands: serve (default), healthcheck, backup
   cmd/switchyard-agent  the agent
-  internal/agent      capacity source, power per OS, report loop
+  internal/agent      capacity source, power and load per OS, report loop
   internal/machines   last report per machine, online rule, status JSON
   internal/github     one account's repos, runs and jobs; githubtest is a made-up GitHub
   internal/collect    poll schedule, wake-up, first read

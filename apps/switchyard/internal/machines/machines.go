@@ -27,8 +27,37 @@ type Report struct {
 	Busy     int    `json:"busy"`
 	Capacity int    `json:"capacity"`
 	Version  string `json:"version"`
+	// Load is how busy the machine itself is; nil when its agent does not say.
+	Load *Load `json:"load,omitempty"`
 	// Groups are what the machine offers; nil when its agent does not say.
 	Groups []Group `json:"groups,omitempty"`
+}
+
+// Load is how busy a machine is, with everything that runs on it.
+type Load struct {
+	CPU    int    `json:"cpu"` // busy percent of all processors, over the last minute
+	Memory Memory `json:"memory"`
+}
+
+// Memory is in bytes. Used is what programs could not get: caches are free.
+type Memory struct {
+	Used  int64 `json:"used"`
+	Total int64 `json:"total"`
+}
+
+// maxMemory bounds what a report may claim: a pebibyte.
+const maxMemory = 1 << 50
+
+// Validate names every problem of a load.
+func (l Load) Validate() error {
+	var errs []error
+	if l.CPU < 0 || l.CPU > 100 {
+		errs = append(errs, errors.New("load.cpu: 0 to 100"))
+	}
+	if l.Memory.Total < 1 || l.Memory.Total > maxMemory || l.Memory.Used < 0 || l.Memory.Used > l.Memory.Total {
+		errs = append(errs, errors.New("load.memory: used of total, in bytes"))
+	}
+	return errors.Join(errs...)
 }
 
 // maxSlots and maxVersion bound what a report may claim.
@@ -51,6 +80,9 @@ func (r Report) Validate() error {
 	}
 	if len(r.Version) > maxVersion {
 		errs = append(errs, fmt.Errorf("version: at most %d bytes", maxVersion))
+	}
+	if r.Load != nil {
+		errs = append(errs, r.Load.Validate())
 	}
 	errs = append(errs, ValidateGroups(r.Groups))
 	return errors.Join(errs...)
@@ -84,6 +116,7 @@ type View struct {
 	Busy     int    `json:"busy"`
 	Capacity int    `json:"capacity"`
 	Version  string `json:"version,omitempty"`
+	Load     *Load  `json:"load,omitempty"` // nil too when its agent does not say
 	// Groups are what it offers, or last offered when it is not online: then
 	// nothing about them is busy or ready.
 	Groups []GroupView `json:"groups,omitempty"`

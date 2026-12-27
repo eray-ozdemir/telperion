@@ -72,6 +72,17 @@ Value: how well the machines are used, and one status path less to maintain.
 
 Value: a job lands on a machine that can build it, or waits for one.
 
+## Phase 5 (0.4): load
+
+**Built,** not released.
+
+- Agent: CPU and memory of the host on Linux, macOS and Windows, and a log file for the scheduled task on Windows.
+- Server: the load is checked, shown on the card and in the metrics, and kept once a minute.
+- **Order of the move:** server and agents in any order. An agent in a container on Docker Desktop has to become
+  the plain binary first, or it reports the load of a virtual machine.
+
+Value: whether a machine with free slots really has room, and the data for an estimate of when a job would be done.
+
 ## Later, if wanted
 
 - Webhooks that wake a poll.

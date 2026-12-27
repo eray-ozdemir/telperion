@@ -2,7 +2,7 @@ package store
 
 // migrations are applied in order (go-kit sqlitex, PRAGMA user_version).
 // Never edit a released migration: append a new one.
-var migrations = []string{schemaV1, schemaV2, schemaV3}
+var migrations = []string{schemaV1, schemaV2, schemaV3, schemaV4}
 
 // A machine_states row is one unchanged state of a machine, from since to
 // until (unix seconds). until of the newest row is moved on while the server
@@ -88,4 +88,19 @@ CREATE TABLE machine_reports (
 	received INTEGER NOT NULL,
 	report   TEXT NOT NULL
 );
+`
+
+// How busy each machine was (machines.Load), once a minute: cpu is the busy
+// percent of the minute before at, memory is in bytes. A minute without a row
+// is one in which the machine or the server was off, or its agent did not say.
+const schemaV4 = `
+CREATE TABLE machine_loads (
+	machine      TEXT NOT NULL,
+	at           INTEGER NOT NULL,
+	cpu          INTEGER NOT NULL,
+	memory_used  INTEGER NOT NULL,
+	memory_total INTEGER NOT NULL,
+	PRIMARY KEY (machine, at)
+) WITHOUT ROWID;
+CREATE INDEX machine_loads_by_at ON machine_loads (at);
 `
