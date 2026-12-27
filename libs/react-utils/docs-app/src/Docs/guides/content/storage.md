@@ -14,6 +14,8 @@ const [theme, setTheme] = useLocalStorage<'light' | 'dark'>('settings', 'theme',
 
 Each store is saved as one JSON entry, `<appName>/<storeName>`, so all keys of a store are read and written together. `SessionStorageContextProvider` and `useSessionStorage` do the same over `sessionStorage`, which lasts as long as the tab.
 
+The default value is what the hook returns while the key has no value: until the first write, and again after `delete()`. It is not saved. A stored `null`, `false`, `0` or `''` is a value, and is returned as it is.
+
 ## Every component sees the change
 
 The hook returns `[value, set, operations]`. A change made through any of them reaches every component that reads the same key through the same provider.

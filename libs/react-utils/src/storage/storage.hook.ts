@@ -13,12 +13,18 @@ import type { StorageItem } from "./storage.type";
  * @param context - The context that provides the storage
  * @param storeName - The store: saved as one key, `<appName>/<storeName>`
  * @param key - The key in the store
- * @param defaultValue - The value until the store has one
+ * @param defaultValue - The value while the store has none: until the first write, and again after `delete()`.
+ *   A stored `null`, `false`, `0` or `''` is a value. Read once per key, as `useState` reads its initial value
  * @returns `[value, set, { patch, delete, drop, push }]`
  */
 export function useStorage<T>(context: Context<ReactiveWebStorage>, storeName: string, key: string, defaultValue?: T) {
   const store = useContext(context);
-  const [value, stateSetter] = useState(defaultValue);
+  const [stored, setStored] = useState<T>();
+  // The first one given for a key, so a default written inline (`[]`) is the same value on every render
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const fallback = useMemo(() => defaultValue, [store, storeName, key]);
+  // Only a missing key reads `undefined`: `null`, `false`, `0` and `''` are stored values
+  const value = stored === undefined ? fallback : stored;
   const setter = useCallback((value: T) => {
     store.set(storeName, key, value);
   }, [store, storeName, key]);
@@ -29,7 +35,7 @@ export function useStorage<T>(context: Context<ReactiveWebStorage>, storeName: s
     push: (...values: StorageItem<T>[]) => store.push(storeName, key, ...values),
   }), [store, storeName, key]);
 
-  useSubscribe(store.get(storeName, key), value => { stateSetter(value as T); }, [store, storeName, key]);
+  useSubscribe(store.get(storeName, key), value => { setStored(value as T); }, [store, storeName, key]);
 
   return useMemo(() => [value, setter, operations] as const, [value, setter, operations]);
 }
