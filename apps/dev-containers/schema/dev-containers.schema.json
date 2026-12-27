@@ -39,7 +39,7 @@
 			"type": "integer",
 			"minimum": 1,
 			"maximum": 6,
-			"description": "How many checkouts can run at the same time. Each has the ports below plus 10000 for every slot after the first, and a tunnel device of its own: pc, pc-2, ... Default: 4."
+			"description": "How many checkouts can run at the same time. Each has the ports below plus 10000 for every slot after the first. Default: 4."
 		},
 		"infrastructure": {
 			"$ref": "#/definitions/path",
@@ -107,8 +107,20 @@
 					"items": { "$ref": "#/definitions/port" },
 					"description": "Published on 127.0.0.1; an app that uses the service has them on its own localhost. The first is the service's address."
 				},
-				"subdomain": { "$ref": "#/definitions/subdomain" }
+				"subdomain": { "$ref": "#/definitions/subdomain" },
+				"check": { "$ref": "#/definitions/check" },
+				"egress": {
+					"enum": ["none"],
+					"description": "none: the service answers and opens no connection, for a database that an app signs in to as a superuser. The tool adds a container `<service>-net` with the firewall. Default: as the infrastructure file has it."
+				}
 			}
+		},
+		"check": {
+			"description": "The path that `status` requests, which must answer without an error: \"/health\". With several subdomains, one for each address by its name: { \"api\": \"/health\", \"npm\": \"/-/ping\" }. Default: \"/\" for what has a `subdomain`, and nothing is requested of the rest.",
+			"type": ["string", "object"],
+			"pattern": "^/(?!/)[^\\s]*$",
+			"propertyNames": { "$ref": "#/definitions/name" },
+			"additionalProperties": { "type": "string", "pattern": "^/(?!/)[^\\s]*$" }
 		},
 		"port": {
 			"description": "A port, or \"<host port>:<container port>\" when they differ. Always published on 127.0.0.1 only. The host port is that of slot 1.",
@@ -137,6 +149,7 @@
 				},
 				"ports": { "type": "array", "items": { "$ref": "#/definitions/port" }, "description": "The ports the app listens on, on 0.0.0.0. The first is its address." },
 				"subdomain": { "$ref": "#/definitions/subdomain" },
+				"check": { "$ref": "#/definitions/check" },
 				"uses": {
 					"type": "array",
 					"items": { "$ref": "#/definitions/name" },

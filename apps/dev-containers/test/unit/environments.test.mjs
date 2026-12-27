@@ -78,15 +78,16 @@ describe('environments', () => {
 		const app = { name: 'web', ports: [port], debugPorts: [], subdomains: [''] };
 		const db = { name: 'db', ports: [{ host: 14030, container: 5432 }], subdomains: [] };
 		const context = {
-			root: '/work/a', checkout: 'a', projects: composeProjects('shop', 'a'), identity: { base: 'pc-2.alice.dev.shop.example.com', file: '/dev.env' },
+			root: '/work/a', checkout: 'a', projects: composeProjects('shop', 'a'), identity: { place: 'a.pc', base: 'a.pc.alice.dev.shop.example.com', file: '/dev.env' },
 			config: { name: 'shop', slot: 2, slots: 4, apps: { web: app }, services: { db } },
 		};
 		const running = { checkout: 'a', running: true, composeProject: 'shop-a-infra', service: 'db', name: 'shop-a-infra-db-1' };
 		assert.deepEqual(describeEnvironment(context, [running]), {
-			name: 'shop', checkout: 'a', path: '/work/a', slot: 2, running: true, base: 'pc-2.alice.dev.shop.example.com',
+			name: 'shop', checkout: 'a', path: '/work/a', slot: 2, running: true, base: 'a.pc.alice.dev.shop.example.com',
 			composeProjects: { apps: 'shop-a', infrastructure: 'shop-a-infra' },
-			addresses: { DEV_WEB_URL: 'https://pc-2.alice.dev.shop.example.com', DEV_WEB_HOST: 'pc-2.alice.dev.shop.example.com', DEV_DB_URL: 'http://localhost:14030', DEV_DB_HOST: 'localhost:14030' },
-			apps: { web: { url: 'https://pc-2.alice.dev.shop.example.com', host: 'pc-2.alice.dev.shop.example.com', ports: [port], debugPorts: [], running: false, container: null } },
+			addresses: { DEV_WEB_URL: 'https://a.pc.alice.dev.shop.example.com', DEV_WEB_HOST: 'a.pc.alice.dev.shop.example.com', DEV_DB_URL: 'http://localhost:14030', DEV_DB_HOST: 'localhost:14030' },
+			endpoints: { web: { target: 'web', url: 'https://a.pc.alice.dev.shop.example.com', check: '/', proxy: 'shop-web-a.pc' }, db: { target: 'db', url: 'http://localhost:14030', check: null, proxy: null } },
+			apps: { web: { url: 'https://a.pc.alice.dev.shop.example.com', host: 'a.pc.alice.dev.shop.example.com', ports: [port], debugPorts: [], running: false, container: null } },
 			services: { db: { url: 'http://localhost:14030', host: 'localhost:14030', ports: db.ports, running: true, container: 'shop-a-infra-db-1' } },
 		});
 	});

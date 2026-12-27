@@ -41,8 +41,11 @@ type Policy struct {
 	// SessionTimeout: a session counts as alive if seen this recently
 	// (FRP_GATE_SESSION_TIMEOUT). A proxy name held by a dead session is free.
 	SessionTimeout time.Duration
-	Log            *slog.Logger
-	Now            func() time.Time
+	// Certificates gets one certificate for a client's own domain; nil for
+	// none.
+	Certificates Certificates
+	Log          *slog.Logger
+	Now          func() time.Time
 }
 
 // DefaultSessionTimeout is FRP_GATE_SESSION_TIMEOUT's default.

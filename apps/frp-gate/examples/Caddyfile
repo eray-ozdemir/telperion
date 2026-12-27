@@ -19,6 +19,10 @@ gate.example.com {
 # the one above) always win over this catch-all.
 https:// {
 	tls {
+		# One certificate for each client's own domain, from frp-gate 1.3 with
+		# DNS and certificates set up (README, "One certificate per domain").
+		# With an older frp-gate this line stops all names below.
+		# get_certificate http http://frp-gate:7600/tls/certificate
 		on_demand
 	}
 	reverse_proxy frps:8080

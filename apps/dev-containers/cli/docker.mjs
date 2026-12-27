@@ -1,4 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
+import { stripVTControlCharacters } from 'node:util';
 
 import { DevError } from './errors.mjs';
 
@@ -24,6 +25,12 @@ export function docker(args, { stdin = '', env } = {}) {
 export const read = (args, { env } = {}) => new Promise((resolve, reject) => {
 	execFile('docker', args, { env: { ...process.env, ...env }, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) =>
 		error ? reject(new DevError(`docker ${args[0]} failed: ${stderr.trim() || error.message}`)) : resolve(stdout));
+});
+
+/** What a container logged on both streams, without the colours */
+export const logOf = (container) => new Promise((resolve, reject) => {
+	execFile('docker', ['logs', container], { maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) =>
+		error ? reject(new DevError(`docker logs failed: ${error.message}`)) : resolve(stripVTControlCharacters(`${stdout}${stderr}`)));
 });
 
 /**

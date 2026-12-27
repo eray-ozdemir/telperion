@@ -13,7 +13,9 @@ image, about 6 MB of RAM when idle) that:
    It checks every client's token and every name or port it asks for;
 2. answers **Caddy's on-demand TLS `ask`**, so Caddy gets a certificate per name with no DNS API
    token and no per-client config;
-3. serves a small **admin UI and JSON API**, where you manage clients, zones, groups and grants and
+3. can be the **DNS server of a delegated zone** and get **one certificate for each client's own
+   domain** (`pc.alice.dev.example.com` and `*.pc.alice.dev.example.com`), instead of one per name;
+4. serves a small **admin UI and JSON API**, where you manage clients, zones, groups and grants and
    see who is connected right now.
 
 The setup can also live in git as a **YAML file** that frp-gate applies at every start, so a lost
@@ -49,6 +51,7 @@ flowchart LR
 - [Quick start](#quick-start)
 - [Using your own Caddy](#using-your-own-caddy)
 - [Client setup](#client-setup)
+- [One certificate per domain](#one-certificate-per-domain)
 - [Concepts](#concepts)
 - [Revocation](#revocation)
 - [Declarative config](#declarative-config)
@@ -206,6 +209,89 @@ requestHeaders.set.x-forwarded-proto = "https"
   pass the token as an environment variable as above, so it lives only in the container's
   environment. docker-frp 1.3.0 and later also mask a literal `metadatas.token` (and the frps plugin
   key in `path = "/frps/…"`) in the configuration they print; 1.2.0 printed both.
+
+## One certificate per domain
+
+Certificates on demand are one per name, and Let's Encrypt gives out 50 new ones a week for a
+registered domain (`example.com` with everything below it). Developers with several apps, each at a
+name of its own, use that up. Instead frp-gate can get **one certificate for a domain and `*.` that
+domain** when a tunnel starts, before the first request comes. A wildcard certificate is proved
+through DNS, so frp-gate becomes the DNS server of the zone. It needs no API token of your DNS
+provider, and the records of the rest of your domain are out of its reach.
+
+All of this is off unless configured, and works per zone. frp-gate 1.3 or later.
+
+**1. Delegate the zone.** At the DNS provider of `example.com`:
+
+| Name | Type | Value |
+| --- | --- | --- |
+| `ns.gate.example.com` | `A` | `203.0.113.7` (the gateway) |
+| `dev.example.com` | `NS` | `ns.gate.example.com` |
+
+Remove the `*.dev.example.com` record and any other below `dev.example.com`: from now on frp-gate
+answers for all of it, and **every** name there is the gateway. Do this last, when the server answers
+(`dig @203.0.113.7 x.dev.example.com`). While frp-gate is down, names of the zone do not resolve.
+If `example.com` has `CAA` records, they must allow the CA to issue wildcards.
+
+**2. Configure frp-gate** and publish its DNS port, UDP and TCP:
+
+```yaml
+environment:
+  FRP_GATE_DNS_ZONES: dev.example.com
+  FRP_GATE_DNS_NAMESERVER: ns.gate.example.com
+  FRP_GATE_DNS_IPS: 203.0.113.7               # and the IPv6 address, if the gateway has one
+  FRP_GATE_ACME_DIRECTORY: https://acme-v02.api.letsencrypt.org/directory
+  FRP_GATE_ACME_EMAIL: admin@example.com
+ports:
+  - "203.0.113.7:53:7653/udp"                 # with the address: many systems have a resolver on 127.0.0.53
+  - "203.0.113.7:53:7653/tcp"
+```
+
+With `network_mode: host` there are no `ports`: set `FRP_GATE_DNS_ADDR: 203.0.113.7:53`, and let the container's user, who is not root,
+have that port (on the host, sysctl `net.ipv4.ip_unprivileged_port_start=53`).
+
+Setting the directory accepts the CA's terms of service. Try it with
+`https://acme-staging-v02.api.letsencrypt.org/directory` first; every CA has a folder of its own, so no
+staging certificate is served later. Without a directory only the DNS server runs.
+
+**3. Let Caddy ask for it**, once frp-gate 1.3 runs. An older one has no such endpoint, and Caddy then refuses every name of the
+catch-all instead of getting certificates on demand; so take the line out again before you go back to an older frp-gate. In the
+catch-all:
+
+```caddyfile
+https:// {
+	tls {
+		get_certificate http http://frp-gate:7600/tls/certificate
+		on_demand
+	}
+	reverse_proxy frps:8080
+}
+```
+
+**4. Name the domain in frpc.toml:**
+
+```toml
+metadatas.wildcard_domain = "pc.alice.dev.example.com"
+```
+
+The domain and everything below it must be granted to the client (`*.{client}` does that, for every
+domain of two labels or more in the zone). Otherwise the line has no effect.
+
+What to know:
+
+- **On demand stays the fallback**: for clients without `wildcard_domain`, zones that are not delegated,
+  and when an order failed. frp-gate then tries again after 5 minutes, and later after longer pauses.
+- **Deeper names.** `*.D` covers one label. For a proxy at `calendar.shop.D`, `*.shop.D` goes into the
+  certificate too.
+- **Caddy asks frp-gate on every new TLS connection**, so while frp-gate is down these names do not
+  answer. A request that comes before the certificate waits for it, at most 30 seconds.
+- **Certificates are kept** in `FRP_GATE_CERT_DIR` after a tunnel has gone, and used again when it comes
+  back. They are renewed when the CA says so (ARI, which does not count towards the weekly limit),
+  and only while a tunnel uses them.
+- **Private keys.** `GET /tls/certificate` hands them to whoever can reach `:7600`. Never publish
+  that port. `frp-gate backup` does not contain them; a lost folder means new orders.
+- The DNS server answers `A`, `AAAA`, `NS`, `SOA` and the `TXT` records of its own challenges, for its zones
+  only. It resolves nothing for others.
 
 ## Concepts
 
@@ -380,6 +466,8 @@ the like. The newest 10,000 entries are kept.
 | `frp_gate_sessions_connected` | `client` | Sessions with a heartbeat within `FRP_GATE_SESSION_TIMEOUT`. Every client is listed, `0` when not connected, so `frp_gate_sessions_connected{client="home-pi"} == 0` makes a good alert. |
 | `frp_gate_plugin_ops_total` | `op`, `result`, `reason` | frps plugin calls (`Login`, `NewProxy`, `Ping`, …), `allow` or `reject`, with a short reason code: `bad_token`, `disabled`, `no_grants`, `host_not_granted`, `port_not_granted`, `name_in_use`, `subdomain`, `unknown_instance`, … |
 | `frp_gate_tls_ask_total` | `result`, `reason` | Caddy's TLS asks: `not_granted`, `not_claimed`, `bad_name`, … |
+| `frp_gate_dns_answers_total` | `rcode`, `truncated` | Answers of the DNS server. `truncated="true"`: cut, to be asked again over TCP, which is also what a network above the rate limit gets. |
+| `frp_gate_certificate_orders_total` | `result` | Finished certificate orders, `ok` or `error`. |
 | `frp_gate_build_info` | `version` | Always 1. |
 
 Counters start at zero when frp-gate starts. Scrape it from the gateway itself
@@ -397,15 +485,24 @@ All settings are environment variables.
 | `FRP_GATE_INSTANCE_SERVER_ADDR` | (empty) | `host:port` frpc clients connect to; used in frpc.toml snippets. |
 | `FRP_GATE_CONFIG` | (none) | [Declarative config](#declarative-config) file, applied at every start. An invalid file stops the start. `frp-gate apply` uses it as its default file. |
 | `FRP_GATE_DB` | `/data/frp-gate.db` | SQLite file. Back it up ([`frp-gate backup`](#backup-and-export)). |
-| `FRP_GATE_INTERNAL_ADDR` | `:7600` | Listener for the frps plugin, `/tls/ask`, `/healthz` and `/metrics`. Keep it private. |
+| `FRP_GATE_INTERNAL_ADDR` | `:7600` | Listener for the frps plugin, `/tls/ask`, `/tls/certificate` (private keys), `/healthz` and `/metrics`. Keep it private. |
 | `FRP_GATE_ADMIN_ADDR` | `:7601` | Listener for the admin UI and API. Put HTTPS (Caddy) in front. |
 | `FRP_GATE_PLUGIN_ADDR` | `frp-gate:7600` | How frps reaches frp-gate; used in frps.toml snippets. |
 | `FRP_GATE_ASK_MODE` | `claimed` | `claimed` or `granted`; see [TLS ask modes](#tls-ask-modes). |
 | `FRP_GATE_CLAIM_RETENTION` | `720h` | How long a used name stays approved for the TLS ask. |
 | `FRP_GATE_SESSION_TIMEOUT` | `90s` | A session counts as connected if it sent a heartbeat this recently. |
+| `FRP_GATE_DNS_ZONES` | (none) | Zones that are [delegated to frp-gate](#one-certificate-per-domain), separated by commas. Without it there is no DNS server. |
+| `FRP_GATE_DNS_NAMESERVER` | (none) | The name in the zones' `NS` records, e.g. `ns.gate.example.com`. Needed with zones. |
+| `FRP_GATE_DNS_IPS` | (none) | The gateway's public addresses, IPv4 and IPv6, separated by commas: what every name of the zones resolves to. Needed with zones. |
+| `FRP_GATE_DNS_ADDR` | `:7653` | Listener of the DNS server, UDP and TCP. Publish it as port 53. |
+| `FRP_GATE_ACME_DIRECTORY` | (none) | The CA's ACME directory URL. If set, frp-gate gets certificates for the domains that clients name in `metadatas.wildcard_domain`. |
+| `FRP_GATE_ACME_EMAIL` | (none) | Contact for the account at the CA. |
+| `FRP_GATE_ACME_CA_FILE` | (none) | PEM file with the root of a private CA's own API. |
+| `FRP_GATE_CERT_DIR` | (none) | Where account, certificates and keys are kept. Without it: `certificates` next to the database. |
 | `FRP_GATE_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`. Decisions to refuse are logged at `info`. |
 
-Ports: **7600** (internal: plugin, ask, health) and **7601** (admin). The image has a `HEALTHCHECK`
+Ports: **7600** (internal: plugin, ask, certificates, health), **7601** (admin) and, if configured, **7653**
+(DNS, UDP and TCP). The image has a `HEALTHCHECK`
 (`frp-gate healthcheck`).
 
 ## JSON API
@@ -456,6 +553,7 @@ Go is not needed locally: builds and tests run in Docker.
 pnpm nx run frp-gate:test                          # go vet + unit tests of frp-gate and go-kit (Docker)
 pnpm nx run frp-gate:test-integration              # real frps + frpc + frp-gate (frp 0.72.0)
 pnpm nx run frp-gate:test-integration:frp-0.65     # same against frp 0.65.0
+pnpm nx run frp-gate:test-certificates             # DNS and certificates with Pebble, Caddy and a resolver
 pnpm nx run frp-gate:build                         # image telperiontech/frp-gate:latest
 pnpm nx run frp-gate:run                           # admin UI on http://localhost:7601
 ```
@@ -466,10 +564,13 @@ usually WSL's, which does not see Docker Desktop the same way. It builds frps an
 [`gate.yaml`](test/integration/gate.yaml), and at the end deletes frp-gate's database volume to check
 that the client works again after the rebuild.
 
+The certificate test ([`test/certificates`](test/certificates)) has a test CA (Pebble), Caddy, and a parent zone that
+delegates to frp-gate, found by a recursive resolver. It publishes no port.
+
 Layout: `cmd/frp-gate` (main and CLI commands), `internal/pattern` (host patterns),
 `internal/policy` (all decisions), `internal/frpplugin` (frps plugin protocol, frp's own types),
-`internal/ask`, `internal/admin` (UI, API), `internal/declare` (config file: validate, apply, export),
-`internal/metrics`, `internal/audit`, `internal/store` (SQLite), `test/integration`. Shared
+`internal/ask`, `internal/zonedns` (DNS server), `internal/certs` (certificates), `internal/admin` (UI, API), `internal/declare` (config file: validate, apply, export),
+`internal/metrics`, `internal/audit`, `internal/store` (SQLite), `test/integration`, `test/certificates`. Shared
 pieces (environment, HTTP servers, health check, admin sessions, SQLite, Prometheus text, the audit
 actor) come from [go-kit](../../libs/go-kit), which the Docker build reads from the repo root (the
 `workspace` build context).

@@ -35,7 +35,7 @@ COPY --from=build /out/frp-gate /usr/local/bin/frp-gate
 COPY --from=build --chown=nonroot:nonroot /out/data /data
 ENV FRP_GATE_DB=/data/frp-gate.db
 VOLUME ["/data"]
-EXPOSE 7600 7601
+EXPOSE 7600 7601 7653/udp 7653/tcp
 USER nonroot:nonroot
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s CMD ["/usr/local/bin/frp-gate", "healthcheck"]
 ENTRYPOINT ["/usr/local/bin/frp-gate"]

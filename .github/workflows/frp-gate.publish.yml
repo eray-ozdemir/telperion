@@ -12,7 +12,7 @@ env:
   IMAGE_NAME: telperiontech/frp-gate
 
 jobs:
-  # The three test jobs run in parallel on separate runners (the integration
+  # The test jobs run in parallel on separate runners (the integration
   # stack binds fixed host ports, so they cannot share one); publish waits for
   # all of them to pass.
   unit-test:
@@ -60,8 +60,25 @@ jobs:
         env:
           FRP_VERSION: ${{ matrix.frp-version }}
 
+  # DNS and certificates: a test CA (Pebble), Caddy, and a parent zone that
+  # delegates to frp-gate.
+  certificate-test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Run certificate tests
+        run: bash apps/frp-gate/test/certificates/run.sh
+
   build-and-publish:
-    needs: [unit-test, integration-test]
+    needs: [unit-test, integration-test, certificate-test]
     runs-on: ubuntu-latest
     permissions:
       contents: read

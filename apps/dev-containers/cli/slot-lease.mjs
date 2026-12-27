@@ -8,11 +8,11 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import { readIdentity } from './addresses.mjs';
 import { isSameFolder } from './checkout.mjs';
 import { CONFINED_RUN, environmentLabels, labelOptions, LABELS, quiet, read } from './docker.mjs';
 import { lastSlot, objectsOf, RECORD } from './environments.mjs';
 import { DevError } from './errors.mjs';
+import { readIdentity } from './identity.mjs';
 import { assertAlone, atSlot, chooseSlot } from './slots.mjs';
 
 const LOCK_SECONDS = 60;
@@ -81,10 +81,10 @@ async function remember(context, containers) {
 	await read(['create', '--name', `${projects.apps}-${RECORD}`, '--network', 'none', '--pull', 'never', ...labelOptions(environmentLabels(context, RECORD)), image, 'true']);
 }
 
-/** The context at a slot: its ports in the config, and its tunnel */
+/** The context at a slot: its ports in the config, and whose tunnel it is */
 export function placedAt(context, slot) {
 	const config = atSlot(context.config, slot);
-	return { ...context, config, identity: readIdentity(context.root, config) };
+	return { ...context, config, identity: readIdentity(context.root, config, context.checkout) };
 }
 
 const take = (context) => locked(context, async () => {

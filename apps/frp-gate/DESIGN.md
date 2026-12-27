@@ -3,6 +3,7 @@
 Why frp-gate works the way it does, and what was checked in frp and Caddy before building on it.
 Checked against frp **v0.65.0** (the version docker-frp ships) and **v0.72.0** (latest, Nov 2026),
 and Caddy **v2.10.2**, by reading their source and running them (`test/integration`, `caddy adapt`).
+DNS and certificates: with Pebble 2.10.3 and Caddy 2.10.2 and 2.11.9 (`test/certificates`).
 
 ## Goals and limits
 
@@ -23,6 +24,8 @@ internal/policy      every decision (Login, NewProxy, Ping, NewWorkConn, ClosePr
 internal/pattern     host patterns: literal labels, {client}, leading *
 internal/frpplugin   frps HTTP plugin protocol, decoded with frp's pkg/plugin/server types
 internal/ask         Caddy on-demand TLS permission endpoint
+internal/zonedns     authoritative DNS server for delegated zones (off unless configured)
+internal/certs       one certificate per client domain: orders, files, Caddy's endpoint
 internal/admin       html/template UI (plain forms, no JS build) + JSON API, shared Service
 internal/declare     the YAML config: parse, validate, apply (one transaction), export
 internal/metrics     counters + Prometheus text, no client library
@@ -32,9 +35,12 @@ internal/store       SQLite (modernc.org/sqlite, no cgo), schema migrations by u
 
 Two listeners keep the trust boundaries apart:
 
-- **:7600, internal.** `/frps/{key}` (plugin), `/tls/ask`, `/healthz` and `/metrics`. Only frps,
+- **:7600, internal.** `/frps/{key}` (plugin), `/tls/ask`, `/tls/certificate`, `/healthz` and `/metrics`. Only frps,
   Caddy and a local Prometheus need it. It is never published.
 - **:7601, admin.** UI and API, password-protected, meant to sit behind Caddy.
+
+The DNS server (`:7653`, UDP and TCP) is the only one for the outside. It shares nothing with the other
+two but the challenge values that `internal/certs` puts into it.
 
 ## Authentication: the plugin is the authority
 
@@ -183,6 +189,49 @@ case):
   TLS-ALPN is used. Verified in the adapted JSON. The README shows the snippet.
 - `on_demand_tls { ask … }` is still accepted and adapts to `on_demand.permission` with module
   `http`.
+
+## One certificate per domain
+
+**Why.** On demand means one certificate per name, and Let's Encrypt counts new ones by registered
+domain: 50 a week, one back every 202 minutes. A checkout with five names cost five of them. `D` and `*.D`
+in one certificate cost one, however many names there are. Wildcards need DNS-01.
+
+**Why frp-gate is the DNS server.** The alternative was a token of the DNS provider. Such tokens
+usually reach a whole zone, production records included, and would lie on the machine where all
+tunnels end. With the zone delegated (`NS`), who takes over the gateway gets the development names, which
+it serves anyway. The price: port 53 is open, and the names do not resolve while frp-gate is down.
+
+**The server** (`miekg/dns`) is authoritative only. A name outside the zones is `REFUSED`, as are `ANY` and
+transfers. Every name of a zone exists, like with a wildcard record at its top, so a missing type is an
+empty answer with the `SOA` and never `NXDOMAIN`, which would deny the names below as well. Names keep
+the letter case of the question (resolvers, the CA's too, mix it to detect forgeries). Above 50 questions a
+second from a /24 or /56, UDP answers are empty with the truncated bit: useless for amplification, while a
+real resolver comes back over TCP.
+
+**D comes from the client**, in `metadatas.wildcard_domain`. frp-gate sees names and cannot tell which belong to
+one environment. Both `D` and `*.D` must be granted, and one accepted proxy must serve a name in it. If
+not, nothing is refused: Caddy's on-demand certificates still work, as with an frp-gate that does not know
+the key. So clients can always send it.
+
+**No timers.** An accepted NewProxy and every accepted Ping say "D is in use, with these names". What
+is missing or due is ordered then. A failed order is therefore tried again (after 5 minutes, doubling to 6 hours; the CA
+allows five failures per name and hour), and unused domains are not renewed. An order waits one
+second, as frps announces a tunnel's proxies one by one. Names are only added to a certificate, up
+to 50: two tunnels with one D would otherwise replace each other's.
+
+**Renewal** follows ARI (RFC 9773) with `replaces`, which exempts it from the limits; without ARI, after two
+thirds of the lifetime. A second try goes without `replaces`, in case that was what the CA refused.
+
+**Caddy** asks its certificate managers on every handshake and caches nothing, so answers come from memory. `204`
+makes it go on to on demand. A handshake waits for an order that is on its way, up to 30 seconds. An expired certificate is
+never served. Measured with `test/certificates`: 0.7 s for the first request with a CA that validates at once (a
+real one takes longer), below 20 ms after that.
+
+**Not covered.** A client can use up the weekly limit with many domains, as it could with many names
+before; clients are trusted that far. The endpoint has no secret of its own: whoever reaches `:7600` gets keys.
+
+**Library.** `acmez`, which Caddy uses. Go's `x/crypto/acme` failed with Pebble at the finalize step (it needs a
+`Location` header there). CertMagic, one level above, makes one certificate per name.
 
 ## Data model
 

@@ -5,6 +5,7 @@ import { environmentCommands } from './environment-commands.mjs';
 import { objectsOf } from './environments.mjs';
 import { DevError } from './errors.mjs';
 import { infraCommands } from './infra-commands.mjs';
+import { observeCommands } from './observe-commands.mjs';
 import { runApp } from './run.mjs';
 import { tidy, withSlot } from './slot-lease.mjs';
 
@@ -37,6 +38,7 @@ export const commands = {
 
 	...infraCommands,
 	...environmentCommands,
+	...observeCommands,
 
 	async env(context) {
 		if (!context.config.envTemplates.length) {

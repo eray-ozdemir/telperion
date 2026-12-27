@@ -5,6 +5,9 @@ serverAddr = "gateway.example.com"
 serverPort = 7000
 user = "alice"                                # the client name in frp-gate
 metadatas.token = "{{ .Envs.FRP_GATE_TOKEN }}" # the client token (fg_...)
+# The domain this frpc has for itself: one certificate for it and *.it, where
+# frp-gate gets certificates. Without effect elsewhere.
+# metadatas.wildcard_domain = "pc.alice.dev.example.com"
 
 # frp-gate revokes access through heartbeats. Without these lines frps drops
 # the connection after its heartbeatTimeout.

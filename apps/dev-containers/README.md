@@ -23,6 +23,8 @@ node .workspace/dev.mjs infra stop           # stop it; "infra reset" also delet
 node .workspace/dev.mjs tunnel               # make the apps and services with a subdomain public; "tunnel stop" ends it
 node .workspace/dev.mjs stop [app...]        # stop this checkout's apps from another terminal
 node .workspace/dev.mjs recreate [app...]    # delete the containers with their source copy and caches; the next run makes them again
+node .workspace/dev.mjs status [app...]      # check the containers, the tunnel and every address
+node .workspace/dev.mjs logs <service>       # follow the log of a service, an app or the tunnel ("frpc")
 node .workspace/dev.mjs info                 # this checkout's environment as JSON: slot, addresses, Compose projects
 node .workspace/dev.mjs exec <service> <command...>   # run a command in the container of a service, or of an app
 node .workspace/dev.mjs list                 # the environments of all checkouts, and who has which slot
@@ -44,7 +46,7 @@ Projects put these behind package scripts, see below.
    	"name": "shop",
    	"registry": { "host": "npm.example.com", "scope": "@example" },
    	"infrastructure": ".workspace/mediator/docker-compose.yml",
-   	"services": { "postgres": { "ports": ["4030:5432"] } },
+   	"services": { "postgres": { "ports": ["4030:5432"], "egress": "none" } },
    	"envTemplates": ["apps/api/.env.example"],
    	"apps": {
    		"web": { "ports": [4000] },
@@ -52,6 +54,7 @@ Projects put these behind package scripts, see below.
    			"ports": [4010],
    			"debugPorts": [4090],
    			"envFile": "apps/api/.env",
+   			"check": "/health",
    			"uses": ["postgres"],
    			"egress": "public"
    		}
@@ -91,6 +94,8 @@ one. Paths are relative to the root of the repository. The packages come from `p
 | `infrastructure` | The Compose file that `infra` starts, for every checkout on its own |
 | `services.<service>.ports` | The ports of a service in that file, written as an app's. The first is its address. See [Infrastructure](#infrastructure). |
 | `services.<service>.subdomain` | Its name in the tunnel |
+| `services.<service>.check` | As an app's |
+| `services.<service>.egress` | `none` puts it behind the firewall, see [Infrastructure](#infrastructure). Default: as the Compose file has it. |
 | `tunnel` | `server`, `zone` and `identity`, see [Tunnel](#tunnel) |
 | `envTemplates` | The templates that `env` writes `.env` files from, see [The .env files](#the-env-files) |
 | `shared` | Files and folders every app needs besides its packages. The root's `package.json`, `pnpm-workspace.yaml`, `nx.json` and `tsconfig*.json` are always there. |
@@ -99,6 +104,7 @@ one. Paths are relative to the root of the repository. The packages come from `p
 | `apps.<app>.script` | Default `serve` |
 | `apps.<app>.ports` | `4000`, or `"4001:4000"` (host:container). Always on `127.0.0.1`. The first is the app's address. |
 | `apps.<app>.subdomain` | Its name, or a list of names, in the [tunnel](#tunnel). A name can have dots: `calendar.shop` |
+| `apps.<app>.check` | The path that [`status`](#is-everything-up) requests: `"/health"`, or one for each address of several: `{ "api": "/health", "npm": "/-/ping" }` |
 | `apps.<app>.uses` | The `services` it connects to; needs `egress` `public` |
 | `apps.<app>.debugPorts` | The same, but refused from everywhere except this machine |
 | `apps.<app>.envFile` | The app's `.env`, read as Node reads it. The container gets the values, not the file. |
@@ -112,36 +118,46 @@ one. Paths are relative to the root of the repository. The packages come from `p
 Every checkout of the repository, the main one and each git worktree, has an environment of its own: its apps, its infrastructure
 with its own databases, its networks and its tunnel. Several run at the same time, and an app reaches only what is in its own.
 
-**Addresses belong to a slot, data to the checkout.** Redirect URIs and webhooks have to be registered by name somewhere, so there
-are few names and they are used again. A running checkout has one of the `slots`:
+**Data and public addresses belong to the checkout, ports on this machine to a slot.** In the [tunnel](#tunnel) a worktree has its name
+in its domain, and the main checkout has none there, so both keep their addresses for good:
+
+| | Domain | `"subdomain": "api"` |
+| --- | --- | --- |
+| Main checkout | `pc.alice.dev.shop.example.com` | `api.pc.alice.dev.shop.example.com` |
+| Worktree `task-a` | `task-a.pc.alice.dev.shop.example.com` | `api.task-a.pc.alice.dev.shop.example.com` |
+
+Ports are few and are used again. A running checkout has one of the `slots`:
 
 | | Slot 1 | Slot 2 | Slot n |
 | --- | --- | --- | --- |
 | Host port, for `"4010:3000"` | 4010 | 14010 | + (n - 1) × 10000 |
 | Port in the container | 3000 | 3000 | the same |
-| Device in the tunnel | `pc` | `pc-2` | `pc-<n>` |
-| Address | `https://api.pc.alice.dev.shop.example.com` | `https://api.pc-2.alice.dev.shop.example.com` | |
+
+**Without a tunnel**, and for what has no `subdomain`, the address is such a port on `localhost`, and changes with the slot.
 
 - **A checkout gets a slot** with `run`, `infra`, `tunnel` or `env`, and keeps it while anything of it runs. After that the slot is
   free. `infra` keeps running until `infra stop`, so it keeps the slot too.
 - **Which one:** the one it holds, else its last one if that is free, else the first free one. Worktrees come to slot 1 last, so the
   main checkout usually has it; it is not reserved.
 - **When all are taken**, the command fails and names the checkouts that have them. Nobody's environment is stopped for another's.
-- **`env` while nothing runs** picks a slot in the same way and writes its addresses, but does not hold it. If another checkout
+- **`env` while nothing runs** picks a slot in the same way and writes its ports, but does not hold it. If another checkout
   takes it before the next start, that start gets another slot and corrects the `.env` files.
-- **The addresses follow.** `run`, `infra` and `tunnel` first bring the `.env` files up to date: a line changes only if it is exactly
+- **The `.env` files follow.** `run`, `infra` and `tunnel` first bring the `.env` files up to date: a line changes only if it is exactly
   what `env` writes for another slot. Secrets, filled-in values and lines somebody changed stay; a changed address is reported.
 - **Ports of all slots must be free** and valid: `slots` × 10000 above the highest one at most 65535, and no port of a slot may be
   another one of the project.
-- Do not end `DEV_DEVICE` in a number (`pc-2`): that is the name of a slot of `pc`.
+- **Not every worktree can have a domain.** With a tunnel its name must be a DNS label (`a-z`, `0-9` and `-`, at most 63 characters),
+  and not the last part of a `subdomain`: a worktree `api` would be at the main checkout's `api`. Such a worktree is refused
+  before it starts anything.
 
 Who has which slot is not written down anywhere: it is what Docker runs, by the containers' labels. The CLI chooses under a lock
 (the container `<name>-slot-lock`, which ends with the CLI) and holds the slot with a small container until the first real one runs,
 so two checkouts can start at the same moment. `<name>-<checkout>-slot` is a container that never starts and remembers the last slot.
 
-An address that is *stored*, in a database for example (the redirect URI of an OIDC client), does not follow. Register the
-addresses of all slots there, or set it from the `.env` when the service starts. The same goes for other services' consoles, and for
-a secret that belongs to one address, like a webhook's: it is another one in each slot.
+An address that is *stored*, in a database for example (the redirect URI of an OIDC client), does not follow. Set it from the `.env`
+when the service starts: then it is right for a new worktree, and in another slot for what is on `localhost`. What somebody
+else's console has registered (a webhook, a redirect URI at a sign-in provider) belongs to one address: usually the main checkout's,
+and each worktree that needs it registers its own.
 
 #### For scripts
 
@@ -154,11 +170,15 @@ Container names, ports and Compose projects differ from checkout to checkout. `i
   "path": "/home/alice/shop/worktrees/task-a",
   "slot": 2,
   "running": true,
-  "base": "pc-2.alice.dev.shop.example.com",
+  "base": "task-a.pc.alice.dev.shop.example.com",
   "composeProjects": { "apps": "shop-task-a", "infrastructure": "shop-task-a-infra" },
-  "addresses": { "DEV_API_URL": "https://api.pc-2.alice.dev.shop.example.com", "DEV_API_HOST": "api.pc-2.alice.dev.shop.example.com", "DEV_POSTGRES_URL": "http://localhost:14030", "DEV_POSTGRES_HOST": "localhost:14030" },
+  "addresses": { "DEV_API_URL": "https://api.task-a.pc.alice.dev.shop.example.com", "DEV_API_HOST": "api.task-a.pc.alice.dev.shop.example.com", "DEV_POSTGRES_URL": "http://localhost:14030", "DEV_POSTGRES_HOST": "localhost:14030" },
+  "endpoints": {
+    "api": { "target": "api", "url": "https://api.task-a.pc.alice.dev.shop.example.com", "check": "/health", "proxy": "shop-api-task-a.pc" },
+    "postgres": { "target": "postgres", "url": "http://localhost:14030", "check": null, "proxy": null }
+  },
   "apps": {
-    "api": { "url": "https://api.pc-2.alice.dev.shop.example.com", "host": "api.pc-2.alice.dev.shop.example.com", "ports": [{ "host": 14010, "container": 3000 }], "debugPorts": [], "running": false, "container": null }
+    "api": { "url": "https://api.task-a.pc.alice.dev.shop.example.com", "host": "api.task-a.pc.alice.dev.shop.example.com", "ports": [{ "host": 14010, "container": 3000 }], "debugPorts": [], "running": false, "container": null }
   },
   "services": {
     "postgres": { "url": "http://localhost:14030", "host": "localhost:14030", "ports": [{ "host": 14030, "container": 5432 }], "running": true, "container": "shop-task-a-infra-postgres-1" }
@@ -166,7 +186,8 @@ Container names, ports and Compose projects differ from checkout to checkout. `i
 }
 ```
 
-`base` is `null` without a tunnel, `url` and `host` without a port. `running` says that the checkout holds the slot; otherwise it is
+`endpoints` has every address by its name, those of further subdomains too: the app or service that answers there (`target`), the path
+that `status` requests, and the name of its proxy in the tunnel. `base` is `null` without a tunnel, `url` and `host` without a port. `running` says that the checkout holds the slot; otherwise it is
 its last one, still free. `info` takes no slot: a checkout that never had one, or whose last one is another's now, gets an error
 instead of addresses that lead elsewhere. It has no value of a `.env` file and no token.
 
@@ -176,7 +197,46 @@ instead of addresses that lead elsewhere. It has no value of a `.env` file and n
 node .workspace/dev.mjs exec postgres psql -U admin -d shop < seed.sql
 ```
 
-For logs: `docker compose --project-name <composeProjects.infrastructure> logs`.
+Each of these calls starts the CLI, which takes about a second. Tests and scripts in Node ask once and go to Docker after that with
+[`@telperion/node-utils/dev-containers`](../../libs/node-utils/README.md#dev-containers):
+
+```ts
+const dev = DevContainers.read('.workspace/dev.mjs');
+await page.goto(dev.url('web'));
+dev.exec('postgres', ['psql', '-U', 'admin', '-d', 'shop', '-tAc', 'SELECT count(*) FROM orders']);
+```
+
+#### Is everything up
+
+`status` prints the addresses of the checkout, and checks what is behind them. It exits with 1 when a line says `[FAIL]`:
+
+```
+Infrastructure
+  [ok]   postgres     Up 2 hours (healthy)
+  [ok]   postgres-net Up 2 hours (healthy)
+
+Tunnel, since its last login attempt
+  [ok]   logged in to gate.example.com:7000
+  [ok]   shop-api-pc is public
+
+Requests
+  [ok]   api https://api.pc.alice.dev.shop.example.com/health -> 200
+```
+
+- **Apps:** one that does not run is a warning, as nobody has to run them all. `status api web` says that these two must run.
+- **Infrastructure:** every container of it must run and not be unhealthy. One that ended with exit code 0 did its job, unless it is in
+  `services`; one of those that does not exist is an error too.
+- **Tunnel:** from the log of frpc since its last login attempt: whether it logged in, and whether each name is public. With a
+  `dev.env` the addresses are public ones, so a tunnel that does not run is an error.
+- **Requests:** one for each address of what runs. A `check` must answer with less than 400. Without one, what has a `subdomain` is asked for
+  `/`, where any answer below 500 will do, and the rest is not asked. The first request for a public name can take a few seconds, for its
+  certificate.
+
+What only one project knows, such as the state of its payment provider's sandbox, stays in a script of that project, next to this one:
+`"dev/status": "node .workspace/dev.mjs status && node .workspace/scripts/payment-status.mjs"`.
+
+`logs <service>` follows the log of a service, an app or the tunnel (`frpc`), and goes on when it starts again, also as another container.
+Options after the name go to `docker compose logs`: `logs api --tail 100`, or `--follow=false` to see what there is and return.
 
 #### What a deleted worktree leaves
 
@@ -274,27 +334,18 @@ host`, and volumes or networks that are `external` or have a `name`. `infra` ref
   its users, so the apps do not reach each other. There a service also has its own name (`postgres:5432`).
 - **A service is named as in the Compose file.** One with `network_mode: service:<other>` is found through that other one.
 
-A database that an app signs in to as a superuser can run commands in its own container. Put it behind the same firewall
-with this image, which `infra` passes in as `DEV_CONTAINERS_IMAGE`:
+A database that an app signs in to as a superuser can run commands in its own container. `"egress": "none"` puts a service behind the
+firewall of the apps: it answers, and opens no connection.
 
-```yaml
-  postgres-net:
-    image: ${DEV_CONTAINERS_IMAGE:-dev-containers}
-    command: confine-network
-    environment: { EGRESS: none }
-    user: root
-    init: true
-    read_only: true
-    cap_drop: [ALL]
-    cap_add: [NET_ADMIN]
-    security_opt: ["no-new-privileges:true"]
-    tmpfs: [/tmp, /run]
-    healthcheck: { test: ["CMD", "test", "-e", "/tmp/ready"], start_period: 60s, start_interval: 200ms, interval: 60s }
-  postgres:
-    image: postgres:17-alpine
-    network_mode: service:postgres-net
-    depends_on: { postgres-net: { condition: service_healthy, restart: true } }
+```json
+"postgres": { "ports": ["4030:5432"], "egress": "none" }
 ```
+
+`infra` then adds a container `<service>-net` that has the service's network, names and ports, and starts the service after it. In the
+Compose file the service is a plain one, without `network_mode`, and without what Docker does not allow for a container in another
+one's network (`hostname`, `dns`, `extra_hosts`, `links`, `expose`). A firewall that the file had for it, a `postgres-net` with
+`confine-network`, has to go: `infra` says so. The database's volume stays as it is. For other firewalls of its own the file can use this
+image, which `infra` passes in as `DEV_CONTAINERS_IMAGE`.
 
 The file can also use the addresses, by the names they have in a [template](#the-env-files): `ISSUER_URL: ${DEV_IDP_URL:-}`.
 
@@ -318,9 +369,15 @@ DEV_DEVICE=pc
 FRP_GATE_TOKEN=...
 ```
 
-`tunnel` then makes them public at `https://<subdomain>.pc.alice.dev.shop.example.com`, and prints the addresses; in another [slot](#environments) than the first, `pc-2` and so on. The subdomain
+`tunnel` then makes them public at `https://<subdomain>.pc.alice.dev.shop.example.com`, those of a [worktree](#environments) at
+`https://<subdomain>.<worktree>.pc.alice.dev.shop.example.com`, and prints the addresses. The subdomain
 `""` is the domain itself. A list gives one app several: `["api", "npm"]`. Without a `dev.env` everything is on localhost. **A
 name in the tunnel is open to the whole internet**: give no database a `subdomain`. Debug ports are never tunnelled.
+
+**Certificates.** The CLI tells frp-gate the checkout's domain. From frp-gate 1.3 on, if [set up for
+it](../frp-gate/README.md#one-certificate-per-domain), there is one certificate for the domain and all names in it, ordered when the
+tunnel starts. Otherwise the gateway gets one per name with its first request, and Let's Encrypt gives a registered domain
+50 new ones a week: with several names per checkout, a few new worktrees use that up.
 
 A server behind the tunnel gets the public host name and `X-Forwarded-Proto: https`, but not the visitor's IP address.
 
@@ -389,6 +446,34 @@ versions baked into the image would need a new image for every project's update.
 
 **The CLI** is copied out of the image into `~/.cache/dev-containers/<image id>` on first use.
 
+## From 0.4 or 0.5 to 1.0
+
+Public addresses no longer belong to a slot. Every checkout gets its new one **once**, with its next `run`, `infra`, `tunnel` or `env`:
+
+| | Before | Now |
+| --- | --- | --- |
+| Main checkout | `pc`, or `pc-2`, ... in another slot | always `pc.alice.dev.shop.example.com` |
+| Worktree `task-a` | `pc`, `pc-2`, ... | `task-a.pc.alice.dev.shop.example.com` |
+
+Without a tunnel nothing changes.
+
+1. **`.env` files** change by themselves, as with a new slot. A line that somebody changed is reported and stays.
+2. **`tunnel`** once in every checkout that uses it: a tunnel that runs keeps the old names until then. Do it in the checkout that had slot
+   1 first: if that is a worktree, it has the main checkout's names until then, and the main checkout's tunnel gets "already exists".
+3. **Data that holds an address** has the old one: redirect URIs, issuers, links to uploads. Change it with the project's own script, or start
+   again with `infra reset`, **which deletes the checkout's data**. If its services set their addresses from the `.env` at start,
+   nothing is to be done.
+4. **Consoles of others** (webhooks, sign-in providers) need the new address of a worktree that uses them. The main checkout's stays,
+   if it had slot 1.
+5. **Worktrees with a name that has no domain** ([above](#environments)) are refused. Before the update, save what is only there; then
+   `git worktree remove` and add it under another name. Its environment goes with `prune`.
+6. **Scripts and tests** that build a name from `pc-<n>`: use `info`, whose `base`, `url` and `proxy` are right in both versions.
+
+Checkouts with 0.4 run next to those with 1.0: slots work as before. Only one can have the domain `pc`: the main checkout with 1.0,
+or whichever with 0.4 has slot 1. If both start a tunnel, the second is refused for "already exists"; `status` shows it.
+
+frp-gate needs no update. An older one ignores the domain that the CLI sends, and certificates are made on demand as before.
+
 ## From 0.3 to 0.4
 
 In 0.3 all checkouts shared one infrastructure and one set of addresses.
@@ -397,7 +482,7 @@ In 0.3 all checkouts shared one infrastructure and one set of addresses.
    `name` of volumes and networks. `infra` lists what is left to do.
 2. **Ports:** those of all slots must be valid and free, or set `slots`. With `"slots": 1` only one checkout runs at a time.
 3. **Scripts:** use `info` and `exec` instead of container names, ports and `docker compose --project-name <name>`.
-4. **Whatever has addresses registered** needs those of every slot.
+4. **Whatever has addresses registered** needs the checkout's (see [From 0.4 or 0.5 to 1.0](#from-04-or-05-to-10)).
 5. **Run `infra` once in the main checkout**, also if it runs: the services join the new networks and get the labels of the slot.
 6. **In every worktree** run `env` and `infra`, and create its database as for a new developer.
 
@@ -472,7 +557,7 @@ DEV_CONTAINERS_IMAGE=dev-containers:local node .workspace/dev.mjs run web   # in
 ```
 
 The ports and networks of a service come from `uses` ([forward-ports](image/bin/forward-ports),
-[infrastructure.mjs](cli/infrastructure.mjs)).
+[infrastructure.mjs](cli/infrastructure.mjs)); a service's firewall from `egress` ([confined-services.mjs](cli/confined-services.mjs)).
 
 The integration tests make projects named `dc-fixture-*` (one plays 0.3 with its labels and lookups), use the ports 10590-10595 and, for the second slot, 20590-20595, and delete
 what they made.

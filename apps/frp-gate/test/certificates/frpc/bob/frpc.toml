@@ -1,0 +1,16 @@
+# bob: names a domain that is alice's. His own name works, by a certificate of its own.
+serverAddr = "frps"
+serverPort = 7000
+user = "bob"
+metadatas.token = "{{ .Envs.FRP_TOKEN }}"
+metadatas.wildcard_domain = "pc.alice.dev.test.example"
+loginFailExit = false
+transport.heartbeatInterval = 5
+transport.heartbeatTimeout = 20
+
+[[proxies]]
+name = "p1"
+type = "http"
+localIP = "backend"
+localPort = 80
+customDomains = ["api.pc.bob.dev.test.example"]

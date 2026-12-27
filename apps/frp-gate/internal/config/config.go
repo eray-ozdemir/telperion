@@ -30,6 +30,10 @@ type Config struct {
 
 	// Optional: a declarative config file applied at every start.
 	ConfigFile string
+
+	// Optional: DNS for delegated zones, and the certificates it makes possible.
+	DNS  DNS
+	ACME ACME
 }
 
 // Load reads the configuration. getenv is os.Getenv outside tests.
@@ -65,6 +69,12 @@ func Load(getenv func(string) string) (Config, error) {
 		errs = append(errs, fmt.Errorf("FRP_GATE_LOG_LEVEL: %w", err))
 	}
 	if c.InstanceKey, err = InstanceKey(getenv); err != nil {
+		errs = append(errs, err)
+	}
+	if c.DNS, err = loadDNS(env); err != nil {
+		errs = append(errs, err)
+	}
+	if c.ACME, err = loadACME(env, c.DNS, c.DBPath); err != nil {
 		errs = append(errs, err)
 	}
 	return c, errors.Join(errs...)
