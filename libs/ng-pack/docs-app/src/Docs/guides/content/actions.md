@@ -18,13 +18,13 @@ export class MembersService {
 }
 ```
 
-`request` returns an `Observable` or a `Promise`; an error fails the run, and the last value is its result. Its context has `http` (`HttpClient`) and `fetcher` (a [`constructFetcher()`](../utils/construct-fetcher) fetcher without retries), each injected only when read. Work that is not a request (`getUserMedia`, a messenger request, IndexedDB) reads neither and needs no `HttpClient`.
+`request` returns an `Observable` or a `Promise`; an error fails the run, and the last value is its result. Its context has `http` (`HttpClient`) and `fetcher` (a [`constructFetcher()`](../utils/construct-fetcher) fetcher without retries), each injected only when read. Work that is not a request (`getUserMedia`, a messenger request, IndexedDB) reads neither and needs no `HttpClient`. The context also has the `signal` of the run, aborted when it is cancelled: pass it to `fetch` and other work that returns a `Promise`.
 
 `reloads` lists the `fetcherSignal`s that show the changed data. The action stays pending until they have their new values, so the list never shows the old state after a success.
 
 ## No double submits
 
-A run that arrives while another is in flight is ignored by default (`exhaustMap`), like a button that cannot be pressed twice. `strategy` picks another operator:
+A run that arrives while another is in flight is ignored by default, like a button that cannot be pressed twice. `strategy` picks another rule:
 
 | `strategy` | A run during another one |
 | --- | --- |
@@ -32,6 +32,12 @@ A run that arrives while another is in flight is ignored by default (`exhaustMap
 | `concat` | waits for the earlier ones |
 | `merge` | runs next to them |
 | `switch` | cancels the running one |
+| `trailing` | waits; only the newest waiting one is kept |
+| `join` | shares the running one (with `run()`, the same as `exhaust`) |
+
+`trailing` saves a draft while someone types: one request at a time, and the last text always arrives.
+
+The rules and the state come from `@telperion/action`, which does the same without Angular.
 
 ## With a template-driven form
 
