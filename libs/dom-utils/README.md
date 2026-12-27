@@ -31,6 +31,7 @@ pnpm add @telperion/dom-utils
 - 💾 **`downloadBlob`** — Save a `Blob` the page received (e.g. fetched with a bearer token) as a file download
 - 📤 **`fileDelivery`** — Hand a file to the visitor through the share sheet where the browser can, else as a download, knowing beforehand which it will be
 - 🔠 **`fitText`** — Wrap a text at the largest font size at which it fits a box, with balanced lines and an ellipsis when it is too long, for text you draw yourself (canvas, SVG, PDF)
+- 🖼️ **`renderImage`** — Draw a picture on a canvas and get it as a file, with its web fonts loaded and its letters in the language of the page
 - 📜 **`loadScript`** — Load a third-party script on demand, once per address, without an inline snippet
 - 🍪 **`expireCookies`** — Expire cookies by name on the host and every parent domain, e.g. an analytics tag's after consent is taken back
 - 🗄️ **`IndexedDb`** — IndexedDB with promises, batched `for await` iterations, migrations as an append-only list and changes from every tab; runs in workers too
@@ -51,7 +52,7 @@ Every folder is an entry point that exports its files, and every file is one too
 | Entry point | Exports | Files |
 | --- | --- | --- |
 | `@telperion/dom-utils/element` | `getParents`, `DomClone`, `elementSize`, `anchorPosition`, `placeAnchored` | `element/get-parents`, `element/dom-clone`, `element/element-size`, `element/anchor-position` (`/anchor-position`, `/anchor-placement`) |
-| `@telperion/dom-utils/canvas` | `fitText`, `canvasTextMeasure` | `canvas/fit-text`, `canvas/canvas-text-measure` |
+| `@telperion/dom-utils/canvas` | `fitText`, `canvasTextMeasure`, `renderImage` | `canvas/fit-text`, `canvas/canvas-text-measure`, `canvas/render-image` |
 | `@telperion/dom-utils/cookie` | `expireCookies` | `cookie/expire-cookies` |
 | `@telperion/dom-utils/event` | `events`, `defineEvent`, `LogicalAxes` | `event/event-iterator`, `event/define-event`, `event/logical-axes`; the events, each imported for its side effect: `event/scroll-events`, `event/size-events`, `event/pointer-drag-events`, `event/close-request-events` |
 | `@telperion/dom-utils/file` | `downloadBlob`, `fileDelivery` | `file/download-blob`, `file/file-delivery` |
@@ -317,6 +318,41 @@ canvasTextMeasure(
 - Lines break at white space, a line break in the text counts as a space, and a no-break space keeps its words together.
 - Load the font before measuring (`document.fonts.load(font(size), text)`); until then the browser measures a fallback font. `canvasTextMeasure` leaves the context's own `font` as it was.
 - `fitText` itself needs no DOM, so it runs in Node with another measure, e.g. `pdf-lib`'s `(text, size) => font.widthOfTextAtSize(text, size)`.
+
+### `renderImage`
+
+Draws a picture on a canvas and gives it as a `File`, with its text in the right letters.
+
+```typescript
+import { renderImage } from '@telperion/dom-utils/canvas';
+
+const file = await renderImage(
+  { name: 'invitation.jpg', type: 'image/jpeg', quality: 0.9, width: 1080, height: 1350, fonts: [{ font: '700 96px Inter', text: title }] },
+  context => {
+    context.font = '700 96px Inter';
+    context.fillText(title, 80, 200);
+  },
+);
+```
+
+```typescript
+renderImage(
+  options: {
+    name: string;
+    width: number;
+    height: number;
+    type?: string; // 'image/png' by default
+    quality?: number;
+    fonts?: readonly { font: string; text: string }[];
+  },
+  draw: (context: CanvasRenderingContext2D) => void | Promise<void>,
+): Promise<File>;
+```
+
+- **Fonts first.** A canvas does not wait for a web font, and a font service may split one by script, so that `ğ` or `ş` is in another file than the basic Latin letters. List each font with every character drawn in it; they are loaded before `draw` runs.
+- **In the language of the page.** The canvas is in the document while `draw` runs, though not shown. Only there does it know the page's `lang`, which some fonts choose letters by, e.g. an `i` that keeps its dot in Turkish small capitals. A canvas that is not in the document draws the letters of no language in particular, in every browser.
+- **The type it says.** A canvas silently gives a PNG for a type the browser cannot write (e.g. WebP in some); `renderImage` rejects instead. It rejects as well when a font cannot be loaded, when `draw` fails and when the canvas is too large to encode.
+- Wrap text with `fitText` in `draw`, read the palette's colours with `cssValues`, and hand the file to the visitor with `fileDelivery`.
 
 ### `loadScript`
 
