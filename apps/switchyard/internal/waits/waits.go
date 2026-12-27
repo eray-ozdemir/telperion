@@ -32,7 +32,7 @@ func Why(j jobs.Placed, all []machines.View) *Reason {
 		return nil
 	}
 	m := all[i]
-	group, found := groupOf(j, m)
+	group, found := m.GroupFor(j.Labels)
 	say := func(format string, args ...any) *Reason { return &Reason{Text: fmt.Sprintf(format, args...)} }
 	switch {
 	case len(m.Groups) > 0 && !found:
@@ -55,21 +55,11 @@ func Why(j jobs.Placed, all []machines.View) *Reason {
 // label that a machine reports but may not.
 func unknown(j jobs.Placed, all []machines.View) *Reason {
 	for _, m := range all {
-		if g, found := groupOf(j, m); found && g.Refused {
+		if g, found := m.GroupFor(j.Labels); found && g.Refused {
 			return &Reason{Text: fmt.Sprintf("%s reports the label %s, which is not its own", m.Name, g.Label)}
 		}
 	}
 	return &Reason{Text: "Its labels fit none of the machines, or more than one"}
-}
-
-// groupOf is the machine's group whose runners have all of the job's labels.
-func groupOf(j jobs.Placed, m machines.View) (machines.GroupView, bool) {
-	for _, g := range m.Groups {
-		if match.Covers([]string{"self-hosted", g.Label}, j.Labels) {
-			return g, true
-		}
-	}
-	return machines.GroupView{}, false
 }
 
 // ready says whether the group can take a job of repo now.

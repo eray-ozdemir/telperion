@@ -4,12 +4,12 @@ import (
 	"context"
 	"net/http"
 	"slices"
-	"strconv"
 	"time"
 
 	"github.com/telperiontech/telperion/apps/switchyard/internal/jobs"
 	"github.com/telperiontech/telperion/apps/switchyard/internal/machines"
 	"github.com/telperiontech/telperion/apps/switchyard/internal/match"
+	"github.com/telperiontech/telperion/apps/switchyard/internal/routing"
 	"github.com/telperiontech/telperion/apps/switchyard/internal/stats"
 	"github.com/telperiontech/telperion/apps/switchyard/internal/store"
 	"github.com/telperiontech/telperion/apps/switchyard/internal/waits"
@@ -128,6 +128,7 @@ func (o AdminOptions) jobsNow(views []machines.View) *JobsNow {
 // (internal/store).
 type History interface {
 	stats.History
+	routing.History
 	History(ctx context.Context, q store.HistoryQuery) (page []jobs.Job, total int, err error)
 }
 
@@ -158,14 +159,7 @@ const (
 // the last one first. A router's jobs are only in it when asked for.
 func (o AdminOptions) history(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	number := func(name string, fallback, most int) int {
-		n, err := strconv.Atoi(q.Get(name))
-		if err != nil || n < 1 {
-			return fallback
-		}
-		return min(n, most)
-	}
-	page, size := number("page", 1, maxPage), number("pageSize", defaultPageSize, maxPageSize)
+	page, size := number(q.Get("page"), 1, maxPage), number(q.Get("pageSize"), defaultPageSize, maxPageSize)
 	conclusions, known := results[q.Get("result")]
 	if !known {
 		writeError(w, http.StatusBadRequest, "result: success, failure, cancelled or skipped")

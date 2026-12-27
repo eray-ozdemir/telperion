@@ -2,7 +2,7 @@ package store
 
 // migrations are applied in order (go-kit sqlitex, PRAGMA user_version).
 // Never edit a released migration: append a new one.
-var migrations = []string{schemaV1, schemaV2, schemaV3, schemaV4}
+var migrations = []string{schemaV1, schemaV2, schemaV3, schemaV4, schemaV5}
 
 // A machine_states row is one unchanged state of a machine, from since to
 // until (unix seconds). until of the newest row is moved on while the server
@@ -103,4 +103,17 @@ CREATE TABLE machine_loads (
 	PRIMARY KEY (machine, at)
 ) WITHOUT ROWID;
 CREATE INDEX machine_loads_by_at ON machine_loads (at);
+`
+
+// What runner-route decided: decision is its JSON (decisions.Decision),
+// estimate the answer it had been given (estimate.Answer), ” without one.
+const schemaV5 = `
+CREATE TABLE decisions (
+	id       INTEGER PRIMARY KEY,
+	at       INTEGER NOT NULL,
+	run_id   INTEGER NOT NULL,
+	decision TEXT NOT NULL,
+	estimate TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX decisions_by_at ON decisions (at);
 `

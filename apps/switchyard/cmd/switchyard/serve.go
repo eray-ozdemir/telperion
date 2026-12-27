@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"github.com/telperiontech/telperion/apps/switchyard/internal/api"
+	"github.com/telperiontech/telperion/apps/switchyard/internal/estimate"
 	"github.com/telperiontech/telperion/apps/switchyard/internal/machines"
+	"github.com/telperiontech/telperion/apps/switchyard/internal/routing"
 	"github.com/telperiontech/telperion/apps/switchyard/internal/store"
 	"github.com/telperiontech/telperion/apps/switchyard/internal/web"
 	"github.com/telperiontech/telperion/libs/go-kit/httpserver"
@@ -54,17 +56,29 @@ func serve() error {
 	registry := machines.New(src.machines)
 	recorder.Last = registry.Last
 
+	var estimator *estimate.Estimator
+	if src.board != nil {
+		estimator = estimate.New(estimate.Options{Past: src.store, Board: src.board, Views: registry.Views, Log: log})
+	}
+	keeper := routing.NewKeeper(src.store.SaveDecision, estimator, log)
+
 	background, end := context.WithCancel(ctx)
 	var running sync.WaitGroup
 	running.Go(func() { registry.Run(background) })
 	running.Go(func() { recorder.Run(background) })
 	running.Go(func() { pruneDaily(background, src.store, src.config.HistoryDays, log) })
 	running.Go(func() { src.feed(background, registry) })
+	running.Go(func() { keeper.Run(background) })
+	if estimator != nil {
+		running.Go(func() { estimator.Run(background) })
+	}
 	defer running.Wait() // the recorder's last writes, before the store closes
 	defer end()
 
 	agents := httpserver.New(set.AgentsAddr, api.NewAgents(api.AgentOptions{Registry: registry, ByToken: src.config.ByToken, Log: log}))
-	internal := httpserver.New(set.InternalAddr, api.NewInternal(api.InternalOptions{Registry: registry, Jobs: src.board, Decisions: src.decisions, Version: version}))
+	internal := httpserver.New(set.InternalAddr, api.NewInternal(api.InternalOptions{
+		Registry: registry, Jobs: src.board, Decisions: src.decisions, Keep: keeper.Add, Estimator: estimator, Version: version,
+	}))
 	admin := httpserver.New(set.AdminAddr, api.NewAdmin(api.AdminOptions{
 		Registry: registry, Jobs: src.board, Decisions: src.decisions, History: src.store, HistoryDays: src.config.HistoryDays, UI: web.Handler(), Log: log, Version: version, Demo: set.Demo,
 		Auth: &session.Auth{Password: set.AdminPassword, Key: key, Cookie: "switchyard_session", AllowBasic: true},
