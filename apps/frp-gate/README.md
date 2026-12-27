@@ -306,7 +306,7 @@ What to know:
   that port. Where others can reach it, set `FRP_GATE_CERTIFICATE_KEY` for frp-gate and Caddy, and end the URL in the Caddyfile with
   `/tls/certificate?key={$FRP_GATE_CERTIFICATE_KEY}`. With a missing or wrong key names get certificates on demand,
   and `/healthz` says so in its text.
-  Caddy writes the URL, and so the key, to its log when frp-gate does not answer. `frp-gate backup` does not contain them; a lost folder means new orders.
+  Caddy writes the URL, and so the key, to its log when frp-gate does not answer. `frp-gate backup` does not contain the certificates; a lost folder means new orders.
 - The DNS server answers `A`, `AAAA`, `NS`, `SOA` and the `TXT` records of its own challenges, for its zones
   only. It resolves nothing for others.
 - **Load.** A network (/24 or /56) gets 20 answers a second over UDP, and above that the hint to ask over TCP, where it has 8
