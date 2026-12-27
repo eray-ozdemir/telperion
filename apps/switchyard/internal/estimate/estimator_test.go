@@ -189,6 +189,11 @@ func TestStaleAndMissingLoad(t *testing.T) {
 	if a.Normal != 120 {
 		t.Errorf("normal %d, want that of the best machine, also while it is off", a.Normal)
 	}
+	r := request(2, "laptop", "desktop")
+	r.Candidates[1].Off = true // e.g. on battery
+	if c, _ := w.ask(r).Of("desktop"); c.Seconds != nil || c.Normal != 240 {
+		t.Errorf("a machine the action rules out: %+v, want its normal duration only", c)
+	}
 	if c, _ := w.ask(request(2, "nobody", "desktop")).Of("nobody"); c.Seconds != nil || c.Why == "" {
 		t.Errorf("an estimate for labels nobody has: %+v", c)
 	}

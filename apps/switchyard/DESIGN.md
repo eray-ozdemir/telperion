@@ -460,7 +460,8 @@ On the internal listener, without a login, at most 16 KB, 5 a second after a bur
   "hosted": [{ "day": "2026-01-31", "repo": "your-org/app", "runner": ["ubuntu-latest"], "minutes": 34 }] }
 ```
 
-- Candidates are found by their labels, as jobs are; the names are the action's own. An offline or unknown
+- Candidates are found by their labels, as jobs are; the names are the action's own. One with `"off": true` takes no jobs
+  now, e.g. because it is on battery: only its normal duration is asked for. An offline or unknown
   machine has `why` instead of `estimate_seconds`, but its normal duration if there is one.
 - `normal_seconds` of the job is the smallest one among the own machines asked for, also those that are off.
 - `hosted` are the minutes on GitHub's runners that Switchyard saw in the last 3 days, for the

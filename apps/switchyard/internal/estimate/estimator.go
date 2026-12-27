@@ -121,6 +121,10 @@ func (e *Estimator) candidate(c Candidate, t task, board jobs.Now, views []machi
 	p := place(at, c.Runner)
 	normal, basis := e.model.normal(t, p)
 	out.Normal, out.Basis = whole(normal), basis
+	if c.Off {
+		out.Why = "it takes no jobs now"
+		return out
+	}
 	wait := e.model.wait(p)
 	if at != match.Hosted {
 		i := slices.IndexFunc(views, func(v machines.View) bool { return v.Name == at })

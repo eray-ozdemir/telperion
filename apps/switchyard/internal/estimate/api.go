@@ -30,6 +30,9 @@ type Request struct {
 type Candidate struct {
 	Name   string   `json:"name"`   // the action's own
 	Runner []string `json:"runner"` // its labels
+	// Off: it takes no jobs now, whatever it looks like from here. Only how long
+	// the job normally takes there is asked for.
+	Off bool `json:"off,omitempty"`
 }
 
 const (

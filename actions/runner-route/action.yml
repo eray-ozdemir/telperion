@@ -20,6 +20,13 @@ inputs:
       breaks. Only runners that offer all of them are considered. Empty means `linux`.
     required: false
     default: ''
+  job:
+    description: >-
+      Only for `estimate` in the config: the names of the later jobs this decision is for, one a
+      line, as they are shown on the run (without what a matrix adds). Empty: they are learned from
+      earlier runs, which is enough unless two routes of a workflow choose the same runner.
+    required: false
+    default: ''
   config:
     description: Path of the JSON config on the runner. Empty reads the env variable RUNNER_ROUTE_CONFIG.
     required: false
@@ -70,6 +77,7 @@ runs:
       env:
         INPUT_PROFILE: ${{ inputs.profile }}
         INPUT_NEEDS: ${{ inputs.needs }}
+        INPUT_JOB: ${{ inputs.job }}
         INPUT_CONFIG: ${{ inputs.config }}
         INPUT_TOKEN: ${{ inputs.token }}
         INPUT_OWNER: ${{ inputs.owner }}

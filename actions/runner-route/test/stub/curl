@@ -5,16 +5,16 @@
 # @exit:<n> (curl fails with exit code n, e.g. 28 for a timeout). An unknown URL fails
 # with exit 6 (could not resolve host). Each call appends "<url> auth=<yes|no>" to
 # "$STUB_DIR/calls"; auth=yes when a header file with a bearer token was passed. A body that is
-# posted is kept in "$STUB_DIR/posted.json".
+# posted is kept in "$STUB_DIR/posted.json", and as posted-<last part of the URL>.json.
 set -euo pipefail
 
-out="" write="" url="" auth="no"
+out="" write="" url="" auth="no" posted=""
 while [ $# -gt 0 ]; do
   case "$1" in
     -o) out="$2"; shift 2 ;;
     -w) write="$2"; shift 2 ;;
     --max-time) shift 2 ;;
-    --data-binary) printf '%s' "$2" >"$STUB_DIR/posted.json"; shift 2 ;;
+    --data-binary) printf '%s' "$2" >"$STUB_DIR/posted.json"; posted=yes; shift 2 ;;
     -H)
       if [ "${2#@}" != "$2" ] && grep -q '^Authorization: Bearer ' "${2#@}"; then
         auth="yes"
@@ -27,6 +27,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+[ -z "$posted" ] || cp "$STUB_DIR/posted.json" "$STUB_DIR/posted-${url##*/}.json"
 printf '%s auth=%s\n' "$url" "$auth" >>"$STUB_DIR/calls"
 
 route="$(awk -v u="$url" '$1 == u { print; exit }' "$STUB_DIR/routes")"
