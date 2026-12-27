@@ -29,6 +29,9 @@ pnpm add @telperion/dom-utils
 - 🎨 **`adoptStyles`** / **`adoptDocumentStyles`** — Adopt constructed stylesheets (or Lit `css` results) once into the root an element is in (the document or a shadow root), or into the document, without `<style>` nodes
 - 🪞 **`DomClone`** — Deep-clone an element and keep the clone in sync with subsequent mutations (attributes, child nodes, text, inline styles)
 - 💾 **`downloadBlob`** — Save a `Blob` the page received (e.g. fetched with a bearer token) as a file download
+- 📤 **`fileDelivery`** — Hand a file to the visitor through the share sheet where the browser can, else as a download, knowing beforehand which it will be
+- 🔠 **`fitText`** — Wrap a text at the largest font size at which it fits a box, with balanced lines and an ellipsis when it is too long, for text you draw yourself (canvas, SVG, PDF)
+- 🖼️ **`renderImage`** — Draw a picture on a canvas and get it as a file, with its web fonts loaded and its letters in the language of the page
 - 📜 **`loadScript`** — Load a third-party script on demand, once per address, without an inline snippet
 - 🍪 **`expireCookies`** — Expire cookies by name on the host and every parent domain, e.g. an analytics tag's after consent is taken back
 - 🗄️ **`IndexedDb`** — IndexedDB with promises, batched `for await` iterations, migrations as an append-only list and changes from every tab; runs in workers too
@@ -49,9 +52,10 @@ Every folder is an entry point that exports its files, and every file is one too
 | Entry point | Exports | Files |
 | --- | --- | --- |
 | `@telperion/dom-utils/element` | `getParents`, `DomClone`, `elementSize`, `anchorPosition`, `placeAnchored` | `element/get-parents`, `element/dom-clone`, `element/element-size`, `element/anchor-position` (`/anchor-position`, `/anchor-placement`) |
+| `@telperion/dom-utils/canvas` | `fitText`, `canvasTextMeasure`, `renderImage` | `canvas/fit-text`, `canvas/canvas-text-measure`, `canvas/render-image` |
 | `@telperion/dom-utils/cookie` | `expireCookies` | `cookie/expire-cookies` |
 | `@telperion/dom-utils/event` | `events`, `defineEvent`, `LogicalAxes` | `event/event-iterator`, `event/define-event`, `event/logical-axes`; the events, each imported for its side effect: `event/scroll-events`, `event/size-events`, `event/pointer-drag-events`, `event/close-request-events` |
-| `@telperion/dom-utils/file` | `downloadBlob` | `file/download-blob` |
+| `@telperion/dom-utils/file` | `downloadBlob`, `fileDelivery` | `file/download-blob`, `file/file-delivery` |
 | `@telperion/dom-utils/indexed-db` | `IndexedDb`, `KeyRange`, `IndexedDbStore`, `IndexedDbIndex`, `IndexedDbTransaction`, `IndexedDbMigration`, the errors | `indexed-db/indexed-db`, `indexed-db/store`, `indexed-db/store-index`, `indexed-db/migration`, `indexed-db/key-range`, `indexed-db/errors`, … |
 | `@telperion/dom-utils/lock` | `WebLock`, `WebLocksUnavailableError` | `lock/web-lock`, `lock/errors` |
 | `@telperion/dom-utils/lock/testing` | `FakeLocks` | `lock/testing/fake-locks` |
@@ -252,6 +256,103 @@ downloadBlob(blob: Blob, fileName: string): void;
 - Clicks an `<a download>` that points to an object URL of the blob; the anchor is never added to the document.
 - Revokes the object URL on the next task, once the browser has started the download.
 - The blob's `type` becomes the download's media type; browsers may replace characters of `fileName` that a file system does not allow.
+
+### `fileDelivery`
+
+Hands a file to the visitor: through the device's share sheet where the browser can share it (the Web Share API), else as a download (`downloadBlob`).
+
+```typescript
+import { fileDelivery } from '@telperion/dom-utils/file/file-delivery';
+
+const delivery = fileDelivery(new File([blob], 'invoice.pdf', { type: 'application/pdf' }));
+
+button.textContent = { share: 'Share', download: 'Download' }[delivery.method];
+button.addEventListener('click', () => delivery.send());
+```
+
+```typescript
+fileDelivery(file: File): {
+  method: 'share' | 'download';
+  send(): Promise<'shared' | 'dismissed' | 'downloaded'>;
+};
+```
+
+- **Have the file ready before the tap.** The share sheet opens only right after a click or a tap: call `send()` in its handler without awaiting anything first, otherwise it rejects with a `NotAllowedError`.
+- Closing the share sheet is no failure: `send()` resolves with `'dismissed'`. It rejects with any other error of the browser.
+- A download gives no sign of its end: `'downloaded'` says that it was started.
+- Some desktop browsers share files too. To offer a download there as well, call `downloadBlob` from a second button.
+
+### `fitText`
+
+Wraps a text at the largest font size at which it fits a box, for text you place yourself: on a canvas, in an SVG or a PDF. HTML does not need it: CSS wraps and balances (`text-wrap: balance`) and cuts (`line-clamp`) there. `canvasTextMeasure` measures for it with a canvas' 2D context.
+
+```typescript
+import { canvasTextMeasure, fitText } from '@telperion/dom-utils/canvas';
+
+const font = (size: number) => `700 ${size}px Inter`;
+const box = { width: 900, height: 300, minSize: 32, maxSize: 96, lineHeight: 1.2 };
+const { size, lines } = fitText('A long event title', box, canvasTextMeasure(context, font));
+
+context.font = font(size);
+context.textBaseline = 'top';
+lines.forEach((line, index) => context.fillText(line, 0, index * size * box.lineHeight));
+```
+
+```typescript
+fitText(
+  text: string,
+  box: { width: number; height: number; maxSize: number; minSize: number; lineHeight?: number; step?: number },
+  measure: (text: string, size: number) => number,
+): { size: number; lines: readonly string[]; height: number; truncated: boolean };
+
+canvasTextMeasure(
+  context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+  font: (size: number) => string,
+): (text: string, size: number) => number;
+```
+
+- Tries the sizes from `maxSize` down in steps of `step` (default 1), and `minSize` in any case. `lineHeight` is a multiple of the font size (default 1.2).
+- The lines are balanced, so that the last one is not a single word.
+- The text shrinks before a word is broken. When it is too long at `minSize` too, long words are broken, the end is replaced with an ellipsis and `truncated` is `true`. An emoji or a letter with its accents is never split.
+- The lines never exceed the box: one without room for a single line, or for the ellipsis, gets none.
+- Lines break at white space, a line break in the text counts as a space, and a no-break space keeps its words together.
+- Load the font before measuring (`document.fonts.load(font(size), text)`); until then the browser measures a fallback font. `canvasTextMeasure` leaves the context's own `font` as it was.
+- `fitText` itself needs no DOM, so it runs in Node with another measure, e.g. `pdf-lib`'s `(text, size) => font.widthOfTextAtSize(text, size)`.
+
+### `renderImage`
+
+Draws a picture on a canvas and gives it as a `File`, with its text in the right letters.
+
+```typescript
+import { renderImage } from '@telperion/dom-utils/canvas';
+
+const file = await renderImage(
+  { name: 'invitation.jpg', type: 'image/jpeg', quality: 0.9, width: 1080, height: 1350, fonts: [{ font: '700 96px Inter', text: title }] },
+  context => {
+    context.font = '700 96px Inter';
+    context.fillText(title, 80, 200);
+  },
+);
+```
+
+```typescript
+renderImage(
+  options: {
+    name: string;
+    width: number;
+    height: number;
+    type?: string; // 'image/png' by default
+    quality?: number;
+    fonts?: readonly { font: string; text: string }[];
+  },
+  draw: (context: CanvasRenderingContext2D) => void | Promise<void>,
+): Promise<File>;
+```
+
+- **Fonts first.** A canvas does not wait for a web font, and a font service may split one by script, so that `ğ` or `ş` is in another file than the basic Latin letters. List each font with every character drawn in it; they are loaded before `draw` runs.
+- **In the language of the page.** The canvas is in the document while `draw` runs, though not shown. Only there does it know the page's `lang`, which some fonts choose letters by, e.g. an `i` that keeps its dot in Turkish small capitals. A canvas that is not in the document draws the letters of no language in particular, in every browser.
+- **The type it says.** A canvas silently gives a PNG for a type the browser cannot write (e.g. WebP in some); `renderImage` rejects instead. It rejects as well when a font cannot be loaded, when `draw` fails and when the canvas is too large to encode.
+- Wrap text with `fitText` in `draw`, read the palette's colours with `cssValues`, and hand the file to the visitor with `fileDelivery`.
 
 ### `loadScript`
 
