@@ -3,9 +3,10 @@
 # {"fallback": "...", "targets": {"<name>": {"labels": [...], "status": {"url", "backup_urls", "max_age", "accept", "free", "capacity"}}},
 #  "profiles": {"<profile>": ["<target>", ...]},
 #  "when_busy": "fallback" | "queue", "fallback_quota": {"included_usd": <n>, "reserve_usd": <n>},
-#  "hosted": {"<name>": {"runs_on": "...", "offers": [...], "usd_per_minute": <n>}}, "report_url": "..."}
+#  "hosted": {"<name>": {"runs_on": "...", "offers": [...], "usd_per_minute": <n>}}, "report_url": "...",
+#  "estimate": {"mode": "off" | "shadow" | "on", "url": "..."}, "sources": {...}}: see sources.sh.
 # A target may also have "groups": [{"name", "labels", "offers", "limit"}]. Versions up to
-# v1.3.0 ignore hosted, report_url and groups.
+# v1.3.0 ignore hosted, report_url and groups, up to v1.4.0 estimate and sources.
 
 # The name of something offered or needed.
 # shellcheck disable=SC2016 # a jq program, not a shell string
@@ -13,7 +14,7 @@ OFFER_NAME_JQ='def offer_ok: type == "string" and test("^[a-z0-9][a-z0-9._-]*$")
 
 # Every problem of a parsed config, one per line; nothing when it is valid.
 # shellcheck disable=SC2016 # a jq program, not a shell string
-CONFIG_PROBLEMS_JQ="$OFFER_NAME_JQ"'
+CONFIG_PROBLEMS_JQ="$OFFER_NAME_JQ$SOURCES_PROBLEMS_JQ"'
 def url_ok: type == "string" and test("^https?://");
 def labels_ok: type == "array" and length > 0 and all(.[]; type == "string" and length > 0);
 def runs_on_ok: (type == "string" and length > 0) or labels_ok;
@@ -80,6 +81,7 @@ if type != "object" then "the config is not a JSON object" else
          (select(($targets | type) == "object" and ($targets | has($name))) | "\($at) has the name of a target"))
    end),
   (if has("report_url") and (.report_url | url_ok | not) then "report_url must be an http(s) URL" else empty end),
+  estimate_problems, source_problems,
   (if has("when_busy") and (.when_busy | IN("fallback", "queue") | not)
    then "when_busy must be \"fallback\" or \"queue\"" else empty end),
   (if has("fallback_quota") | not then empty
@@ -103,6 +105,7 @@ end
 #   each target: `groups`; without any, one with the target's name and labels that offers linux,
 #     marked `assumed`
 #   `hosted` as a list; without any, the fallback, which offers linux
+#   `estimate` and `sources`: see SOURCES_DEFAULTS_JQ
 # Fails the action when it is missing or invalid.
 config_load() {
   local path="$1" config problems name rule expr rc
@@ -112,7 +115,7 @@ config_load() {
   problems="$(jq -r "$CONFIG_PROBLEMS_JQ" <<<"$config")"
   [ -z "$problems" ] || die "invalid config $path: $(paste -sd ';' - <<<"$problems" | sed 's/;/; /g')"
 
-  config="$(jq -c '{when_busy: "fallback", report_url: ""} + .
+  config="$(jq -c "$SOURCES_DEFAULTS_JQ"'{when_busy: "fallback", report_url: ""} + .
     | .hosted = ((.hosted // {fallback: {runs_on: .fallback, offers: ["linux"], usd_per_minute: 0}})
         | to_entries | map({name: .key, runner: .value.runs_on, offers: .value.offers, price: .value.usd_per_minute}))
     | .targets |= with_entries(.key as $name | .value |= (
@@ -121,7 +124,8 @@ config_load() {
           then .status |= ({max_age: 120, accept: "true", free: ".capacity - .busy", capacity: ".capacity", counts: has("free")} + .
             + {urls: ([.url] + (.backup_urls // []))})
           else . end))
-    | if has("fallback_quota") then .fallback_quota |= ({reserve_usd: 0} + .) else . end' <<<"$config")"
+    | (if has("fallback_quota") then .fallback_quota |= ({reserve_usd: 0} + .) else . end)
+    | fill_sources' <<<"$config")"
 
   # jq exits with 3 on a compile error, 5 on a runtime error (e.g. null input): only the
   # first means the rule is broken.

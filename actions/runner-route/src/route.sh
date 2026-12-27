@@ -4,14 +4,17 @@
 #      its status, the config or the runner list, into one list.
 #   2. Takes, of those that offer everything the job needs, the best one (choice.sh): a free
 #      group, else a GitHub-hosted runner while the quota has room, else a group to wait for.
-#   3. Fails when nothing offers what the job needs.
+#   3. With estimates (`estimate` in the config), asks when each of them would finish the job, and
+#      takes or only records what follows from that (estimate.sh); without an answer 2 decides.
+#   4. Fails when nothing offers what the job needs.
 # The owner is an organization or a personal account (owner.sh); after that, one path.
-# Besides 3 it fails only on a missing or invalid config, profile, needs, owner or token.
+# Besides 4 it fails only on a missing or invalid config, profile, needs, owner or token.
 #
-# Inputs (env): INPUT_PROFILE, INPUT_NEEDS, INPUT_CONFIG (else RUNNER_ROUTE_CONFIG), INPUT_TOKEN
+# Inputs (env): INPUT_PROFILE, INPUT_NEEDS, INPUT_JOB, INPUT_CONFIG (else RUNNER_ROUTE_CONFIG), INPUT_TOKEN
 # (else RUNNER_ROUTE_TOKEN), INPUT_OWNER (else INPUT_ORG, the old name, else
 # GITHUB_REPOSITORY_OWNER), GITHUB_REPOSITORY (a personal account's runners are listed
-# per repository), GITHUB_API_URL, GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT (for the report).
+# per repository), GITHUB_API_URL, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_WORKFLOW and
+# GITHUB_JOB (for the estimates and the report).
 # Outputs (GITHUB_OUTPUT): runner (JSON for runs-on), target (a target's or a hosted runner's
 # name), group (empty for a hosted runner), decision ("idle", "queue" or "fallback").
 set -euo pipefail
@@ -21,6 +24,8 @@ src="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$src/lib/log.sh"
 # shellcheck source=src/lib/api.sh
 . "$src/lib/api.sh"
+# shellcheck source=src/lib/sources.sh
+. "$src/lib/sources.sh"
 # shellcheck source=src/lib/config.sh
 . "$src/lib/config.sh"
 # shellcheck source=src/lib/needs.sh
@@ -39,6 +44,8 @@ src="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$src/lib/hosted.sh"
 # shellcheck source=src/lib/choice.sh
 . "$src/lib/choice.sh"
+# shellcheck source=src/lib/estimate.sh
+. "$src/lib/estimate.sh"
 # shellcheck source=src/lib/report.sh
 . "$src/lib/report.sh"
 
@@ -99,14 +106,31 @@ if [ "$(jq -r '.state // ""' <<<"$chosen")" != free ] \
   room=true
   chosen="$(choice_best "$needs" "$groups" "$hosted" "$room" "$hosted_rank")"
 fi
+
+# Who asks for which job, for the estimates and the report.
+job="$(jq -nc --arg repo "${GITHUB_REPOSITORY:-}" --arg run "${GITHUB_RUN_ID:-0}" --arg attempt "${GITHUB_RUN_ATTEMPT:-1}" --arg profile "$profile" \
+  --arg workflow "${GITHUB_WORKFLOW:-}" --arg route_job "${GITHUB_JOB:-}" --arg jobs "${INPUT_JOB:-}" '
+  {repo: $repo, run_id: ($run | tonumber? // 0), run_attempt: ($attempt | tonumber? // 1), profile: $profile,
+   workflow: $workflow, route_job: $route_job, jobs: ($jobs | [splits("[\r\n]+") | gsub("^\\s+|\\s+$"; "") | select(. != "")])}')"
+estimate="$(estimate_choose "$config" "$needs" "$groups" "$hosted" "$job" "$chosen" "$scope" "$api" "$header" "$work")"
+[ -n "$estimate" ] || estimate=null
+if jq -e '.mode == "on" and .choice != ""' <<<"$estimate" >/dev/null; then
+  chosen="$(jq -c .chosen <<<"$estimate")"
+elif jq -e '(.choice // "") != ""' <<<"$estimate" >/dev/null; then
+  log_info "  estimate (shadow): $(jq -r '"\(.choice), \(.reason)" + (if .choice == .rules then "; the rules agree" else "" end)' <<<"$estimate")"
+fi
 choice_log "$needs" "$groups" "$chosen" >&2
 
 # What the choice means, in words and as the `decision` output.
 verdict="$(jq -nc --argjson c "$chosen" --argjson groups "$groups" --argjson needs "$needs" --argjson room "$room" --arg when_busy "$when_busy" \
-  --argjson quota "$(jq 'has("fallback_quota")' <<<"$config")" --arg missing "$(choice_missing "$needs" "$groups" "$hosted")" '
+  --argjson quota "$(jq 'has("fallback_quota")' <<<"$config")" --arg missing "$(choice_missing "$needs" "$groups" "$hosted")" --argjson estimate "$estimate" '
   ([$groups[] | select(.served and ($needs - .offers == []))]) as $fit
   | (if any($fit[]; .state == "busy") then "all busy" else "no matching machine takes jobs now" end) as $full
   | if $c == null then {decision: "none", reason: $missing}
+    elif $estimate.mode == "on" and $estimate.choice != "" then
+      (if $c.kind == "hosted" then {decision: "fallback", reason: $estimate.reason}
+       elif $c.state == "free" then {decision: "idle", reason: $estimate.reason, log: ", \($estimate.reason)"}
+       else {decision: "queue", reason: "queued on \($c.name), \($estimate.reason)"} end)
     elif $c.kind == "group" then
       {free: {decision: "idle", reason: "has room"},
        busy: {decision: "queue", reason: "all busy; queued on \($c.name) (\($c.words))"},
@@ -126,17 +150,18 @@ group="$(jq -r '.group // ""' <<<"$chosen")"
 runner="$(jq -c '.runner' <<<"$chosen")"
 
 case "$decision" in
-  idle) log_info "  $(jq -r .name <<<"$chosen"): chosen" ;;
+  idle) log_info "  $(jq -r .name <<<"$chosen"): chosen$(jq -r '.log // ""' <<<"$verdict")" ;;
   fallback) log_info "  $reason: $target" ;;
   *) log_info "  $reason" ;;
 esac
 [ "$(jq -r '.warn // false' <<<"$verdict")" = false ] || log_warn "$reason"
 
-report_decision "$(jq -r .report_url <<<"$config")" "$(jq -nc --argjson runner "$runner" --argjson needs "$needs" \
-  --arg repo "${GITHUB_REPOSITORY:-}" --arg run "${GITHUB_RUN_ID:-0}" --arg attempt "${GITHUB_RUN_ATTEMPT:-1}" --arg profile "$profile" \
+report_decision "$(jq -r .report_url <<<"$config")" "$(jq -nc --argjson runner "$runner" --argjson needs "$needs" --argjson job "$job" --argjson estimate "$estimate" \
   --arg target "$target" --arg group "$group" --arg decision "$decision" --arg reason "$reason" '
-  {repo: $repo, run_id: ($run | tonumber? // 0), run_attempt: ($attempt | tonumber? // 1), profile: $profile, needs: $needs,
-   target: $target, group: $group, runner: ([$runner // empty] | flatten), decision: $decision, reason: $reason[0:500]}')"
+  ($job | {repo, run_id, run_attempt, profile}) + {needs: $needs,
+   target: $target, group: $group, runner: ([$runner // empty] | flatten), decision: $decision, reason: $reason[0:500]}
+  + ($job | {workflow, route_job, jobs} | with_entries(select(.value != "" and .value != [])))
+  + (if $estimate then {estimate: ($estimate | {mode, id, rules, choice, source, unused} | with_entries(select(.value != "" and .value != null)))} else {} end)')"
 
 [ "$decision" != none ] || die "$reason"
 log_info "runner-route: target=$target${group:+ group=$group} runner=$runner decision=$decision"

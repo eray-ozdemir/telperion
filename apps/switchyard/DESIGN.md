@@ -309,10 +309,10 @@ names for this machine.
 
 `POST /decisions` on the internal listener takes the
 [action's decision](../../actions/runner-route/README.md#reporting-the-decision) and answers `204`.
-Anybody who reaches that listener can post, so it is **display only**: no status, metric or match uses
-it. At most 4 KB, 5 a second over all senders after a burst of 50 (else `429`), each field with a
-length limit, control characters refused. The last 500 are kept in memory only; losing them loses a
-hint.
+Anybody who reaches that listener can post, so no status, metric or match uses it. Since 0.5 a decision is also
+kept and teaches the [estimate](#which-job-is-asked-for) which jobs a route is for, and holds a slot in it for
+up to 3 minutes. At most 4 KB, 5 a second over all senders after a burst of 50 (else `429`), each field with a
+length limit, control characters refused.
 
 ### Why a job waits
 
@@ -356,13 +356,182 @@ An offline machine shows the remembered ones as "Offers when it is back".
 - **Hosted images:** `ubuntu-24.04` has the Android SDK, so the hosted Linux runner can offer `android`. The
   macOS images have it too, and several Xcode versions each.
 
+## Estimated finish time (0.5, with runner-route 1.5)
+
+A free slot says little: a machine with room can be so loaded that a slower, idle one is done first. So
+`runner-route` can compare **when each candidate would finish the job**. Switchyard works the estimates out, since it
+has the history, the slots and the load; the action keeps the policy (which sources, prices, limits), as before, and
+works without an answer. There is no threshold above which a machine counts as loaded: only estimates are compared.
+
+**`estimate = queue wait + normal duration of this job on this machine × the machine's slowdown now`**
+
+### Which job is asked for
+
+The action runs in a job of its own before the job it routes, so nobody tells Switchyard the later job's name. It is
+**learned**: the decisions of the last days with the same repo, workflow, route job, profile and needs are linked
+to the jobs their runs then started on the chosen labels. A name counts if it was there in at least two thirds of these runs.
+
+- Where one route decides for several jobs, the longest one counts, and each takes a slot.
+- Two routes of one workflow that always choose the same runner see each other's jobs. The action's input `job`
+  names the later jobs then.
+- Until something is learned, the job is unknown, see the fallbacks.
+
+### Normal duration
+
+Kept per repo, workflow, job name and place (a machine, or a hosted runner's labels), from successful runs only: the
+last 20 of the last 14 days.
+
+- **Fast, lightly loaded runs count, not the average.** Of the runs, the half that began under the least load is taken
+  (`machine_loads`, the last row before the start, so without the job's own load), and of these the lower quartile.
+  A plain average would call a job slow because its machine used to be busy, and then count the load twice.
+- **An emulated build** is simply a job with a long normal duration on that machine. Nothing bans it.
+- **A changed build.** If the last 3 runs all took more than 1.5 times what the earlier ones and the load explain, or all
+  less than 1/1.5 of it, everything before them is dropped. On a machine that never gets the job any more nothing new is
+  measured; there the 14 days end the old numbers. Renaming the job forgets them at once.
+
+Without history on a place, the first that is possible, named in the answer as `basis`:
+
+| `basis` | Normal duration |
+| --- | --- |
+| `history` | measured there |
+| `elsewhere` | the same job on another place × how the two compare: the median ratio over the jobs that both have run (1 below three) |
+| `similar` | an unknown job: the median of the jobs of the workflow, else of the repo, else of all, the same jobs for every candidate |
+| `default` | 5 minutes: with no history at all, only waits and load decide |
+
+### Slowdown
+
+From the load the machine reported, with c the CPU and m the memory in use, from 0 to 1:
+
+`prior = (1 + 3c³) × (1 + 3m⁸)`, at most 10: 1.1 at 35% CPU, 1.4 at 50%, 3.2 at 90%, 4 at 100%; memory
+counts only when it is nearly full.
+
+These numbers are a guess, so each machine **corrects them by its own history**: `slowdown = 1 + k × (prior − 1)`, where k is the
+excess measured in loaded runs over the excess the formula gave, pulled towards 1 while there are few, and
+between 0 and 5.
+
+- **Jobs too new to be in the load** (running for less than a minute, queued, or just routed) each add 1 ÷ capacity
+  of CPU.
+- **No load** (an older agent): the share of busy slots is taken as the CPU.
+- **Stale load** cannot happen: it is part of the report, and a machine is offline 60 s after its last one. An offline machine gets no
+  estimate.
+- Hosted runners have a slowdown of 1.
+
+### Queue wait
+
+The time until the job's runner would start: the usual pickup time of the place (lower quartile, 10 s without history) and,
+if no slot is free, the time until one is. For that the slots are played through: running jobs leave after their
+own estimated rest (at least 30 s), busy slots of repos that Switchyard does not watch after half a usual job, and queued and
+just routed jobs take the next free slot first. The machine's and the group's limit each give a wait; the longer one counts.
+
+### Jobs routed a moment ago
+
+Between a decision and the moment the job shows up as busy lie seconds to a minute, in which every other route would see the same
+free slot. So an answer **reserves** its slots at once, one request after the other: the second of two simultaneous
+jobs already sees the first. The reservation is for the machine the job goes to: in shadow mode the one the rules chose (`reserve`), else the
+best one; the decision that follows corrects it. It ends when the job is visible, or after 3 minutes.
+
+This makes decisions count for something: whoever reaches the internal listener can make a machine look busier for 3
+minutes. It can do no more, and at most 200 reservations are kept.
+
+### `POST /estimate`
+
+On the internal listener, without a login, at most 16 KB, 5 a second after a burst of 50.
+
+```json
+{ "repo": "your-org/app", "run_id": 123, "run_attempt": 1, "workflow": "CI", "route_job": "route",
+  "profile": "ci", "needs": ["linux"], "jobs": [], "reserve": "desktop/linux",
+  "candidates": [
+    { "name": "desktop/linux", "runner": ["self-hosted", "desktop-box"] },
+    { "name": "laptop/linux", "runner": ["self-hosted", "laptop-box"] },
+    { "name": "linux", "runner": ["ubuntu-latest"] }
+  ] }
+```
+
+```json
+{ "id": "k3v9…", "time": 1766150000, "normal_seconds": 240, "jobs": ["build"],
+  "candidates": [
+    { "name": "desktop/linux", "place": "desktop", "free": true, "wait_seconds": 8, "normal_seconds": 240, "slowdown": 3.2,
+      "estimate_seconds": 776, "basis": "history" },
+    { "name": "laptop/linux", "place": "laptop", "free": false, "wait_seconds": 95, "normal_seconds": 300, "slowdown": 1.1,
+      "estimate_seconds": 425, "basis": "elsewhere" },
+    { "name": "linux", "place": "hosted", "free": true, "wait_seconds": 12, "normal_seconds": 410, "slowdown": 1,
+      "estimate_seconds": 422, "basis": "history" }
+  ],
+  "hosted": [{ "day": "2026-01-31", "repo": "your-org/app", "runner": ["ubuntu-latest"], "minutes": 34 }] }
+```
+
+- Candidates are found by their labels, as jobs are; the names are the action's own. One with `"off": true` takes no jobs
+  now, e.g. because it is on battery: only its normal duration is asked for. An offline or unknown
+  machine has `why` instead of `estimate_seconds`, but its normal duration if there is one.
+- `normal_seconds` of the job is the smallest one among the own machines asked for, also those that are off.
+- `hosted` are the minutes on GitHub's runners that Switchyard saw in the last 3 days, for the
+  [quota](#money-and-the-late-billing-report).
+- It is answered from memory. The model is worked out anew in the background when jobs have ended, at most once a minute, and
+  every 10 minutes. `503` before the first one, and without a `github` section.
+
+### Sources, in the action's config
+
+Every kind of runner has the same shape: what it offers and its price (`targets`, `hosted`), and in `sources` its monthly
+limit and when it joins. The defaults are worked out from `fallback_quota`, here for 12 USD with a reserve of 1:
+
+```json
+"estimate": { "mode": "shadow", "url": "http://panel.example.com/estimate" },
+"sources": {
+  "own":           { "runners": "targets" },
+  "included":      { "runners": "hosted", "monthly_usd": 6, "joins": { "slower_than": 3, "saves_minutes": 4 } },
+  "included_rest": { "runners": "hosted", "monthly_usd": 5, "joins": { "own_full": true } },
+  "paid":          { "runners": "hosted", "monthly_usd": 0, "joins": { "slower_than": 5 } }
+}
+```
+
+- The operator writes only what differs, e.g. `"sources": { "paid": { "monthly_usd": 20 } }`.
+- Limits are stacked: `included` is for the first 6 USD of the month, `included_rest` for the next 5, `paid` for what follows.
+  A source with 0 is off, and so paid minutes are off until somebody sets a budget.
+- `joins`: all of its conditions must hold. `slower_than`: **every** own estimate is more than that many times the job's
+  normal duration, and the source would be done earlier. `saves_minutes`: earlier by at least that much. `own_full`: no own slot is free.
+- Among the own machines the shortest estimate wins; at the same estimate the one with fewer offers not asked for,
+  then profile order. **That number of offers decides nothing else**, or a hosted runner, which offers a lot, would always lose.
+- The first source that joins takes the job from the own machines. The billing report is asked only if one would join.
+- For a public repository standard runners are free: no limit counts, and `paid` is not needed.
+- Another kind of runner later is another map beside `targets` and `hosted`, and a source that names it.
+
+### Money and the late billing report
+
+GitHub's usage report can lag by hours. So for each of the last 3 days of the month the action takes the larger of what the report
+says and what Switchyard saw (whole minutes per job, times the configured price; the highest price for a runner that is not
+in the config). What neither knows, such as jobs of repos Switchyard does not watch, is what `reserve_usd` is for. A report that
+cannot be read counts as used up: no source with a limit joins. A budget is where new jobs stop, not a hard cap: running
+jobs go on. A spending limit at GitHub is the hard cap.
+
+### Modes and failure
+
+| `mode` | Who decides |
+| --- | --- |
+| `off` (default) | today's rules; nothing is asked |
+| `shadow` | today's rules; the estimate's choice is recorded beside them |
+| `on` | the estimates; today's rules when there is no usable answer |
+
+**Not usable** is: no answer within 3 seconds, not `200`, not the expected JSON, or no estimate for a
+candidate that is up. A partial answer would favour whatever it covers. If no own candidate is up and no source joins, the rules
+decide too: they know how to wait for a machine that is off. The log and the decision say why the estimate was not used.
+
+The status answers stay as they are, so a wrong estimate can choose a slow machine, never one that cannot take the job.
+
+### What is kept, and the page
+
+The decision names the estimate by its `id`, with both choices. The server keeps both in `decisions`, written by a goroutine of its own,
+so an answer never waits for the disk, as long as the rest of the history. The page **Routing** shows for each job where it went, what
+the estimate would have chosen, and the estimated against the actual time (created to completed, the last of the jobs routed together). Above it, for 7 days: how
+far estimates were off (median), how many were within 25% and 50%, how often both choices agree, and the time the
+estimate would have saved by its own numbers, in total and per machine. Those are what to look at before `on`.
+
 ## Listeners
 
 | Port | For | Reachable by |
 | --- | --- | --- |
 | `:7800` agents | `POST /agent/v1/report` | the machines, through the HTTPS proxy |
 | `:7801` admin | UI, JSON API, SSE | the browser, through the HTTPS proxy |
-| `:7802` internal | `/status/*.json`, `/metrics`, `/healthz`; planned: `POST /decisions` | the same host or network only |
+| `:7802` internal | `/status/*.json`, `/metrics`, `/healthz`, `POST /decisions`, `POST /estimate` | the same host or network only |
 
 `/status` has no login, because `runner-route` sends no credentials. That is why it has its own
 listener, which is never published.
@@ -414,6 +583,7 @@ SQLite, one file in `/data`:
   report on the recorder's turn; as the CPU is the mean of a minute, the rows cover the time without gaps. It is
   apart from `machine_states`, which would get a row for every report. A finished job's load is that of its machine
   between its start and its end.
+- `decisions`: at, run id, what the action posted, and the estimate it was based on, as JSON.
 - `repos`: id, name, last successful poll, the day back to which its runs were listed.
 
 Rows older than `history_days` are deleted daily. A machine is offline after 60 s without a report.
@@ -462,7 +632,9 @@ SSE. Tailwind v4 with a `@telperion/palette` theme, `@telperion/ng-pack` (`fetch
    jobs with their age. Below: the queue, longest wait first, with the labels each job waits for.
    Then GitHub-hosted and unknown-machine jobs, if any.
 2. **History.** Finished jobs, filtered by repo, machine and result; each links to GitHub.
-3. **Use.** Per machine and per repo over 1, 7 or 30 days: use, jobs and how long they ran, wait,
+3. **Routing.** What `runner-route` decided in the last 7 days and
+   [how good the estimates were](#what-is-kept-and-the-page). Only with `github`.
+4. **Use.** Per machine and per repo over 1, 7 or 30 days: use, jobs and how long they ran, wait,
    duration, failure rate. Read again every minute. Without `github` it has the machines' use only.
 
 If GitHub cannot be reached, the page says how old the job data is and keeps showing the machines.
@@ -501,6 +673,8 @@ apps/switchyard/
   internal/match      job labels → machine
   internal/notify     tells the event streams that something changed
   internal/stats      the numbers above
+  internal/estimate   when each candidate would finish a job
+  internal/routing    keeps the decisions, and compares estimates with what happened
   internal/config     YAML
   internal/store      SQLite, migrations
   internal/api        JSON API, SSE
@@ -508,7 +682,7 @@ apps/switchyard/
   internal/demo       made-up machines and jobs
   internal/web        embedded UI
   ui/                 Angular app (Nx project switchyard-ui)
-  test/contract       the real runner-route against the status answers
+  test/contract       the real runner-route against the status answers and the estimates
   test/fakegithub     serves githubtest to a running server
   test/fakehistory    a busy month in a database, for the memory check
   test/rss            memory check

@@ -1,5 +1,6 @@
-// Package decisions keeps what runner-route said it decided, for display only:
-// whoever reaches the internal listener can post one, so nothing depends on them.
+// Package decisions keeps what runner-route said it decided. Whoever reaches the
+// internal listener can post one, so nothing depends on them but the display and
+// the estimates, which a made-up one can only make look busier (internal/estimate).
 package decisions
 
 import (
@@ -26,6 +27,44 @@ type Decision struct {
 	Runner   []string `json:"runner"`   // the labels for runs-on; none when nothing fits
 	Decision string   `json:"decision"` // see kinds
 	Reason   string   `json:"reason"`
+	// Workflow and RouteJob are the workflow and the job that asked for the
+	// decision, Jobs the later jobs it named; "" and none before 1.5.
+	Workflow string   `json:"workflow,omitempty"`
+	RouteJob string   `json:"route_job,omitempty"`
+	Jobs     []string `json:"jobs,omitempty"`
+	// Estimate is nil while its mode is off.
+	Estimate *Estimate `json:"estimate,omitempty"`
+}
+
+// Estimate is what became of the estimated finish times. The choices are names
+// of candidates, as in the action's request.
+type Estimate struct {
+	Mode   string `json:"mode"`             // Shadow or On
+	ID     string `json:"id,omitempty"`     // of the answer; "" when there was none
+	Rules  string `json:"rules,omitempty"`  // what the rules without estimates chose
+	Choice string `json:"choice,omitempty"` // what the estimates chose; "" when they could not
+	Source string `json:"source,omitempty"` // the source of Choice, by its name in the action's config
+	Unused string `json:"unused,omitempty"` // why the estimates chose nothing
+}
+
+// The modes of Estimate.
+const (
+	Shadow = "shadow" // the rules decide, the estimates are recorded
+	On     = "on"
+)
+
+// Chosen is the candidate the job was sent to.
+func (e Estimate) Chosen() string {
+	if e.Mode == On && e.Choice != "" {
+		return e.Choice
+	}
+	return e.Rules
+}
+
+// Route says which routes are the same one, run after run: those of one job
+// of a workflow, for the same profile and needs.
+func (d Decision) Route() string {
+	return strings.Join(append([]string{strings.ToLower(d.Repo), d.Workflow, d.RouteJob, d.Profile}, set(d.Needs)...), "\x00")
 }
 
 // Limits of a decision.
@@ -33,6 +72,7 @@ const (
 	maxName   = 100
 	maxList   = 32
 	maxReason = 500
+	maxTitle  = 300 // of a workflow or a job, which GitHub lets be long
 )
 
 var (
@@ -65,6 +105,15 @@ func (d Decision) Validate() error {
 	text("needs", maxName, d.Needs...)
 	text("runner", maxName, d.Runner...)
 	text("reason", maxReason, d.Reason)
+	text("workflow", maxTitle, d.Workflow)
+	text("route_job", maxName, d.RouteJob)
+	text("jobs", maxTitle, d.Jobs...)
+	if e := d.Estimate; e != nil {
+		if e.Mode != Shadow && e.Mode != On {
+			errs = append(errs, fmt.Errorf("estimate.mode: %s or %s", Shadow, On))
+		}
+		text("estimate", maxTitle, e.ID, e.Rules, e.Choice, e.Source, e.Unused)
+	}
 	return errors.Join(errs...)
 }
 
@@ -95,9 +144,8 @@ func (l *Log) Add(d Decision) {
 func (l *Log) Find(repo string, runID int64, labels []string) (Decision, bool) {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
-	want := set(labels)
 	for _, d := range slices.Backward(l.last) {
-		if d.RunID == runID && strings.EqualFold(d.Repo, repo) && len(d.Runner) > 0 && slices.Equal(set(d.Runner), want) {
+		if d.RunID == runID && strings.EqualFold(d.Repo, repo) && len(d.Runner) > 0 && SameLabels(d.Runner, labels) {
 			return d, true
 		}
 	}
@@ -106,6 +154,10 @@ func (l *Log) Find(repo string, runID int64, labels []string) (Decision, bool) {
 
 // Subscribe returns a channel that gets a value after every decision (notify.Hub).
 func (l *Log) Subscribe() (<-chan struct{}, func()) { return l.hub.Subscribe() }
+
+// SameLabels says whether two lists have the same labels, in any order, ignoring
+// case as GitHub does.
+func SameLabels(a, b []string) bool { return slices.Equal(set(a), set(b)) }
 
 // set is the labels in lower case and in order.
 func set(labels []string) []string {

@@ -63,6 +63,9 @@ func (d *Jobs) makePast(ctx context.Context, now time.Time) error {
 	if _, err := d.store.SaveJobs(ctx, past); err != nil {
 		return err
 	}
+	if err := d.routed(ctx, past, now); err != nil {
+		return err
+	}
 	for _, c := range changes(online, past, now) {
 		if err := d.store.Record(ctx, c); err != nil {
 			return err

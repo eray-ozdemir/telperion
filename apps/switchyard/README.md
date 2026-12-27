@@ -2,7 +2,8 @@
 
 A small self-hosted panel for people who run GitHub Actions jobs on a few machines of their own. It
 shows which machine is up, how full it is, which jobs run on it, what waits for a runner and what
-ran before, live, and how well the machines were used over 1, 7 or 30 days. It also serves the machine
+ran before, live, and how well the machines were used over 1, 7 or 30 days. It also estimates which machine would finish a
+job first, and serves the machine
 status that [`runner-route`](../../actions/runner-route) routes jobs by: whether a machine has room, and what it
 offers (`linux`, `android`, `xcode`). See the
 [design](DESIGN.md) and the [roadmap](ROADMAP.md).
@@ -38,7 +39,7 @@ Open <http://localhost:7801> and log in with that password.
 | --- | --- | --- | --- |
 | 7800 | agents | `POST /agent/v1/report`, with a machine's token | the machines, through an HTTPS proxy |
 | 7801 | admin | UI, JSON API, live updates | the browser, through an HTTPS proxy |
-| 7802 | internal | `GET /status/<machine>.json`, `POST /decisions`, `GET /metrics`, `GET /healthz` | the same host or network only |
+| 7802 | internal | `GET /status/<machine>.json`, `POST /decisions`, `POST /estimate`, `GET /metrics`, `GET /healthz` | the same host or network only |
 
 **Never publish 7802:** it has no login, because `runner-route` sends no credentials.
 
@@ -312,9 +313,33 @@ is replaced by a rename; mount its **folder** into a container, not the file.
 
 With `"report_url": "http://127.0.0.1:7802/decisions"` in its config, `runner-route` (1.4 and later) also posts what it decided.
 The queue on the page then shows it below the reason Switchyard itself knows ("desktop is offline",
-"All 2 android slots of desktop are busy"). Anybody who reaches the internal listener can post one, so it is
-**display only**: no status, metric or match uses it. Switchyard takes 5 a second after a burst of 50, of at most
-4 KB each, and keeps the last 500 in memory.
+"All 2 android slots of desktop are busy"), and the **Routing** page lists the last 7 days. Anybody who reaches the
+internal listener can post one, so no status, metric or match uses it; the estimates below learn from it. Switchyard takes 5 a second after a
+burst of 50, of at most 4 KB each, and keeps them as long as the rest of the history.
+
+### Estimated finish times
+
+`runner-route` (1.5 and later) can ask when each machine would finish a job, instead of only whether it has a free slot:
+
+```json
+"report_url": "http://127.0.0.1:7802/decisions",
+"estimate": { "mode": "shadow", "url": "http://127.0.0.1:7802/estimate" }
+```
+
+An estimate is the wait for a slot, plus the job's normal duration on that machine times how much the machine's load slows it
+down now. The normal duration is from fast runs of the last 14 days under little load. The [design](DESIGN.md#estimated-finish-time-05-with-runner-route-15)
+has the details; there is nothing to configure here.
+
+- **It needs** the `github` section (the durations are from there), `report_url` (it says which jobs a route is for) and
+  agents of 0.4 or later (the load; without it the share of busy slots is taken).
+- **Start with `shadow`:** today's rules go on deciding, and the Routing page shows what the estimates would have
+  chosen, how far they were off, and the time they would have saved by their own numbers. When these look right, set `on`.
+- **A job that never ran** gets its duration from the same job on other machines, then from similar jobs, then 5 minutes. A build
+  that changed a lot counts anew after 3 runs.
+- **Without an answer** within 3 seconds `runner-route` decides by its rules, so Switchyard may be down. `503` means
+  that the history is still being read into memory, or that there is no `github` section.
+- A proxy or allow-list between the route runner and the internal listener has to let `POST /estimate` through.
+- When jobs go to hosted runners is up to the [action's config](../../actions/runner-route/README.md#sources).
 
 ## Metrics
 
@@ -364,6 +389,12 @@ groups:
         annotations:
           summary: "Switchyard has not read GitHub for {{ $value | humanizeDuration }}; its jobs are old"
 ```
+
+## Upgrading to 0.5
+
+- **Back up the database first:** 0.4 does not open the database of 0.5.
+- Agents of 0.4 stay as they are. Nothing is estimated until `runner-route` 1.5 asks.
+- Decisions are kept in the database now. They have the names of repos and workflows, as the jobs do.
 
 ## Upgrading to 0.4
 

@@ -39,6 +39,7 @@ func NewAdmin(o AdminOptions) http.Handler {
 		writeJSON(w, http.StatusOK, map[string]any{"version": o.Version, "demo": o.Demo, "jobs": o.Jobs != nil})
 	})
 	api.HandleFunc("GET /api/use", o.use)
+	api.HandleFunc("GET /api/routing", o.routing)
 	if o.Jobs != nil {
 		api.HandleFunc("GET /api/jobs", o.history)
 		api.HandleFunc("GET /api/jobs/filters", o.filters)

@@ -3,9 +3,9 @@
 # 2 s with what they offer (their state changes each time, so the history is written too), one open
 # event stream, and a made-up GitHub (test/fakegithub) with 15 repos, whose last
 # 30 days are read meanwhile and where jobs come and go. The database starts with a
-# busy month (test/fakehistory), and the use page's 30 days are asked for all the
-# time. It fails when the RSS ever exceeds LIMIT_MB, or when a report, the jobs
-# or the numbers are missing.
+# busy month (test/fakehistory), and the use page's 30 days, the routing page and an
+# estimate are asked for all the time. It fails when the RSS ever exceeds LIMIT_MB, or when a report, the jobs,
+# the numbers or an estimate are missing.
 #
 #   bash test/rss/run.sh                 (from apps/switchyard; builds the image)
 #   BUILD=0 IMAGE=ghcr.io/telperiontech/switchyard:x bash test/rss/run.sh
@@ -85,6 +85,8 @@ decide() {
     printf 'url="http://127.0.0.1:%s/decisions"\nwrite-out="%%{http_code}\\n"\ndata="%s"\n' "$((PORT + 2))" "${body//\"/\\\"}"
   done | curl -sS -K -
 }
+ESTIMATE='{"repo":"acme/app","run_id":7,"run_attempt":1,"workflow":"CI","route_job":"route","profile":"default","needs":["linux"],"jobs":["build"],"reserve":"",
+  "candidates":[{"name":"laptop","runner":["self-hosted","laptop-box-1"]},{"name":"desktop","runner":["self-hosted","desktop-box-1"]},{"name":"linux","runner":["ubuntu-latest"]}]}'
 REASON=$(printf 'x%.0s' {1..500})
 
 max_kb=0
@@ -94,6 +96,8 @@ for ((t = STEP; t <= DURATION; t += STEP)); do
   report desktop $((t / STEP % 5))
   decided=$(decide "$t")
   use=$(curl -fsS -w ' %{time_total}' -u "admin:$password" "http://127.0.0.1:$((PORT + 1))/api/use?days=30")
+  estimated=$(curl -fsS -d "$ESTIMATE" "http://127.0.0.1:$((PORT + 2))/estimate" || true)
+  routing=$(curl -fsS -w ' %{time_total}' -u "admin:$password" "http://127.0.0.1:$((PORT + 1))/api/routing")
   sleep "$STEP"
   kb=$(rss_kb)
   ((kb > max_kb)) && max_kb=$kb
@@ -102,12 +106,15 @@ done
 jobs=$(curl -fsS -u "admin:$password" "http://127.0.0.1:$((PORT + 1))/api/jobs?pageSize=1")
 echo "GitHub requests by answer: $(curl -fsS "http://127.0.0.1:$((PORT + 3))/requests"), finished jobs: $(grep -o '"total":[0-9]*' <<<"$jobs")"
 echo "30 days of use, the last answer: $(grep -o '"finished":[0-9]*' <<<"$use" | head -n 1), in ${use##* } s"
+echo "Routing of 7 days, the last answer: $(grep -o '"decisions":[0-9]*' <<<"$routing" | head -n 1), in ${routing##* } s"
 status=$(curl -fsS "http://127.0.0.1:$((PORT + 2))/status/laptop.json")
 docker logs "$name" 2>&1 | grep -E "level=(WARN|ERROR)" | tail -n 10 || true
 awk -v f="$(rss_kb)" -v m="$max_kb" -v l="$LIMIT_MB" -v a="$(uname -m)" \
   'BEGIN { printf "RSS: final %.1f MB, max %.1f MB, limit %d MB (%s)\n", f / 1024, m / 1024, l, a }'
 
 grep -q 204 <<<"$decided" || { echo "FAIL: no decision was taken: $decided"; exit 1; }
+grep -q '"estimate_seconds"' <<<"$estimated" || { echo "FAIL: no estimate: $estimated"; exit 1; }
+grep -q '"decisions":[1-9][0-9]\{3\}' <<<"$routing" || { echo "FAIL: the routing lacks the decisions: ${routing:0:300}"; exit 1; }
 grep -q '"laptop-box-8"' <<<"$status" || { echo "FAIL: the groups are not in the status: $status"; exit 1; }
 [ "$max_kb" -gt 0 ] && [ "$max_kb" -lt $((LIMIT_MB * 1024)) ] || { echo "FAIL: RSS above ${LIMIT_MB} MB, or not measured"; exit 1; }
 grep -q '"capacity":8' <<<"$status" || { echo "FAIL: the last report is not in the status: $status"; exit 1; }

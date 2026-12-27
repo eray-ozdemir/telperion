@@ -60,7 +60,7 @@ export class Figures {
     return Figures.count(seconds / 3600);
   }
 
-  private static count(n: number): string {
+  static count(n: number): string {
     return n.toLocaleString('en', { maximumFractionDigits: n < 10 ? 1 : 0 });
   }
 }

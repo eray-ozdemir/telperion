@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/telperiontech/telperion/apps/switchyard/internal/match"
 )
 
 // Group is a set of a machine's runners with one image and one label.
@@ -125,4 +127,14 @@ type GroupView struct {
 	// Refused: the label is not one this machine may report (match.Machines.Owns),
 	// so runner-route never hears of the group.
 	Refused bool `json:"refused,omitempty"`
+}
+
+// GroupFor is the machine's group whose runners have all of a job's labels.
+func (v View) GroupFor(labels []string) (GroupView, bool) {
+	for _, g := range v.Groups {
+		if match.Covers([]string{"self-hosted", g.Label}, labels) {
+			return g, true
+		}
+	}
+	return GroupView{}, false
 }
