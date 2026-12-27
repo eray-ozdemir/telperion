@@ -73,6 +73,10 @@ describe('two checkouts of a project', { concurrency: false }, () => {
 		assert.equal(infos.task.base, `${['pc', 'pc-2'][slot - 1]}.alice.dev.example.com`);
 		assert.deepEqual(infos.task.composeProjects, { apps: `${name}-${TASK}`, infrastructure: `${name}-${TASK}-infra` });
 		assert.deepEqual([infos.task.apps.web.running, infos.task.apps.builder.running, infos.task.services.echo.running], [true, false, true]);
+		assert.deepEqual(infos.task.endpoints, {
+			web: { target: 'web', url: infos.task.apps.web.url, check: '/', proxy: null },
+			echo: { target: 'echo', url: `https://echo.shop.${infos.task.base}`, check: '/ping', proxy: `${name}-echo-${['pc', 'pc-2'][slot - 1]}` },
+		});
 		assert.ok(!JSON.stringify(infos).includes('fixture-only'));
 	});
 	test('each has its own services, containers and data', async () => {
@@ -82,6 +86,15 @@ describe('two checkouts of a project', { concurrency: false }, () => {
 		assert.deepEqual((await mine(['volume', 'ls'])).filter((volume) => volume.endsWith('_data')), [`${name}-${TASK}-infra_data`, `${name}_data`]);
 		await assert.rejects(main.cli('exec', 'echo', 'sh', '-c', 'exit 3'));
 		await assert.rejects(main.cli('exec', 'nope', 'true'), /nope does not run in this checkout's environment/);
+	});
+	test('a service with "egress": "none" answers, and opens no connection', async () => {
+		const container = infos.task.services.echo.container;
+		const connect = (host, port) => docker('exec', container, 'node', '-e', CONNECT, host, String(port));
+		assert.equal((await fetch(`http://localhost:${portOf('task', 'echo')}/`)).status, 200);
+		assert.notEqual(await connect('1.1.1.1', 443), 'open');
+		const frps = await docker('inspect', '--format', '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}', `${name}-${TASK}-infra-frps-1`);
+		assert.notEqual(await connect(frps, 7000), 'open');
+		assert.equal(await docker('inspect', '--format', '{{.HostConfig.CapAdd}} {{.HostConfig.NetworkMode}}', container).then((text) => text.replace(/[0-9a-f]{64}/, 'id')), '[] container:id');
 	});
 	test("an app reaches its checkout's service at the address of its slot, and not the other checkout's", async () => {
 		runs.builder = start(task, 'builder');
@@ -105,6 +118,43 @@ describe('two checkouts of a project', { concurrency: false }, () => {
 		assert.deepEqual(lines, [infos.main, infos.task].map(({ base }) => `echo: https://echo.shop.${base}`));
 		await Promise.all([[`${name}-frps-1`, infos.main], [`${name}-${TASK}-infra-frps-1`, infos.task]].map(([server, { base }]) =>
 			until(`the tunnel of ${base}`, () => docker('exec', server, 'wget', '-qO-', '--header', `Host: echo.shop.${base}`, 'http://127.0.0.1:8080/'), 30)));
+	});
+	test('status sees what runs, the tunnel and every address, and fails for what is wrong', async () => {
+		const failing = async (...args) => (await assert.rejects(task.cli('status', ...args), (error) => Boolean(failing.text = error.message)), failing.text);
+		// The fixture's domain does not exist, so the one public address has no answer
+		const text = await failing();
+		assert.match(text, /\[ok\] +web +Up/);
+		assert.match(text, /\[warn\] +builder +not running/);
+		['echo', 'echo-net', 'frps'].forEach((service) => assert.match(text, new RegExp(`\\[ok\\] +${service} +Up`)));
+		assert.match(text, /\[ok\] +logged in to frps:7000\n +\[ok\] +dc-fixture-slots-echo-pc(-2)? is public/);
+		assert.match(text, new RegExp(`\\[ok\\] +web +http://localhost:${portOf('task')}/ -> 200`));
+		assert.match(text, /\[FAIL\] +echo +https:\/\/echo\.shop\.\S+\/ping -> ENOTFOUND/);
+		assert.ok(!text.includes('fixture-only'));
+		assert.match(await failing('builder'), /\[FAIL\] +builder +not running/);
+		await assert.rejects(task.cli('status', 'nope'), /Unknown app "nope"/);
+	});
+	test('status is content with a checkout on localhost, where all that was asked for runs', async () => {
+		const identity = readFileSync(join(root, 'dev.env'));
+		rmSync(join(root, 'dev.env'));
+		await main.cli('tunnel', 'stop');
+		assert.match(await main.cli('status', 'web'), new RegExp(`echo +http://localhost:${portOf('main', 'echo')}/ping -> 200`));
+		writeFileSync(join(root, 'dev.env'), identity);
+	});
+	test('logs has the past, and goes on after the container was made again', async () => {
+		assert.match(await task.cli('logs', 'web', '--follow=false'), /listening/);
+		await assert.rejects(task.cli('logs', 'builderx'), /builderx has no container/);
+		const child = spawn(process.execPath, ['dev.mjs', 'logs', 'frpc'], { cwd: task.path });
+		let text = '';
+		child.stdout.on('data', (chunk) => { text += chunk; });
+		const logins = () => text.match(/login to server success/g)?.length ?? 0;
+		try {
+			await until('the first log', () => logins() === 1, 20);
+			await task.cli('tunnel', 'stop');
+			await task.cli('tunnel');
+			await until('the log of the next container', () => logins() === 2, 30);
+		} finally {
+			execFileSync(...(process.platform === 'win32' ? ['taskkill', ['/T', '/F', '/PID', String(child.pid)]] : ['kill', [String(child.pid)]]), { stdio: 'ignore' });
+		}
 	});
 	test('a third checkout is refused, with who has the slots, until one stopped', async () => {
 		await assert.rejects(other.cli('env'), new RegExp(`All 2 address slots of ${name} are taken:\\n {2}slot 1: .*\\n {2}slot 2: .*`));

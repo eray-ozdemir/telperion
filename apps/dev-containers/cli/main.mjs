@@ -14,6 +14,10 @@ const USAGE = `Commands:
   tunnel [stop]        make the apps and services with a subdomain public, or stop that
   stop [app...]        stop this checkout's app containers
   recreate [app...]    delete them with their source copy and caches; the next run makes them again
+  status [app...]      check the containers, the tunnel and every address; fails when something is wrong, or a named app
+                       does not run
+  logs <service> [options]
+                       follow the log of a service, an app or the tunnel ("frpc"), also when it starts again
   info                 this checkout's environment as JSON: slot, addresses, Compose projects
   exec <service> <command...>
                        run a command in the container of a service, or of an app

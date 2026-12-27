@@ -11,18 +11,19 @@ const LIST = { container: ['ps', '--all', '--no-trunc'], volume: ['volume', 'ls'
 const ID = { container: '.ID', volume: '.Name', network: '.ID' };
 const NAME = { container: '.Names', volume: '.Name', network: '.Name' };
 const STATE = { container: '.State', volume: '.Name', network: '.Name' };
+const STATUS = { container: '.Status', volume: '.Name', network: '.Name' };
 const HOLDING = new Set(['running', 'paused', 'restarting']);
 
 /** The part of the container that remembers a checkout's last slot; it is never started */
 export const RECORD = 'slot';
 
-/** Objects of a kind with a label: their id, name, state and labels */
+/** Objects of a kind with a label: their id, name, state, what Docker says of it in words, and labels */
 async function labelled(kind, label, value) {
-	const format = [...[ID, NAME, STATE].map((fields) => `{{${fields[kind]}}}`), ...[COMPOSE_PROJECT, COMPOSE_SERVICE, ...Object.values(LABELS)].map((name) => `{{.Label "${name}"}}`)].join('\t');
+	const format = [...[ID, NAME, STATE, STATUS].map((fields) => `{{${fields[kind]}}}`), ...[COMPOSE_PROJECT, COMPOSE_SERVICE, ...Object.values(LABELS)].map((name) => `{{.Label "${name}"}}`)].join('\t');
 	const output = await read([...LIST[kind], '--filter', `label=${label}=${value}`, '--format', format]);
 	return output.split(/\r?\n/).filter(Boolean).map((line) => {
-		const [id, name, state, composeProject, service, ...labels] = line.split('\t');
-		return { kind, id, name, state, composeProject, service, ...Object.fromEntries(Object.keys(LABELS).map((key, index) => [key, labels[index]])) };
+		const [id, name, state, status, composeProject, service, ...labels] = line.split('\t');
+		return { kind, id, name, state, status, composeProject, service, ...Object.fromEntries(Object.keys(LABELS).map((key, index) => [key, labels[index]])) };
 	});
 }
 

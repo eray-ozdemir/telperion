@@ -20,7 +20,10 @@ const port = (value) => {
 /** `"api"`, `["api", "npm"]` or nothing → a list */
 const list = (value) => [value ?? []].flat();
 
-const normalizeService = ([name, { ports, subdomain }]) => [name, { name, ports: ports.map(port), subdomains: list(subdomain) }];
+/** `"/health"` or `{ "npm": "/-/ping" }` → the path by the name of the address, the item's own for a single one */
+const checksOf = (name, check = {}) => typeof check === 'string' ? { [name]: check } : check;
+
+const normalizeService = ([name, { ports, subdomain, check, egress }]) => [name, { name, ports: ports.map(port), subdomains: list(subdomain), checks: checksOf(name, check), egress }];
 
 /** The app's own folders; an app that names none is the workspace folder with its name */
 function ownPaths(root, name, paths, packages) {
@@ -52,6 +55,7 @@ function normalizeApp(root, name, app, packages) {
 		envFile: app.envFile,
 		env: app.env ?? {},
 		subdomains: list(app.subdomain),
+		checks: checksOf(name, app.check),
 		uses: app.uses ?? [],
 		egress: app.egress ?? 'none',
 		memory: app.memory ?? '3g',

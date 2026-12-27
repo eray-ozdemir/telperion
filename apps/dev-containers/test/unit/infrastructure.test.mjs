@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { placeholdersOf, readIdentity } from '../../cli/addresses.mjs';
+import { addressesOf, placeholdersOf, readIdentity } from '../../cli/addresses.mjs';
 import { composeProjects } from '../../cli/checkout.mjs';
 import { composeDefinition } from '../../cli/compose.mjs';
 import { readConfig } from '../../cli/config.mjs';
@@ -41,6 +41,11 @@ describe('config', () => {
 		'a port that is taken': [app({ ports: [4030] }), /apps\.api: its container needs port 4030 twice/],
 		'a service named like an app': [{ services: { ...SERVICES, web: { ports: [1] } } }, /services\.web: an app has this name too/],
 		'services without an infrastructure file': [{ infrastructure: undefined }, /services\.idp: there is no "infrastructure" file/],
+		'a check of nothing that has an address': [app({ check: { idp: '/' } }), /api\.check: "idp" is no address of it\. There are: api, npm/],
+		'a check without a port': [app({ ports: [], subdomain: undefined, check: '/' }), /api: "check" needs "ports"/],
+		'a check that is no path': [app({ check: 'health' }), /apps\.api\.check: does not match/],
+		'a check of another host': [app({ check: { npm: '//example.com' } }), /apps\.api\.check\.npm: does not match/],
+		'a way out that a service cannot have': [{ services: { ...SERVICES, idp: { ...SERVICES.idp, egress: 'public' } } }, /services\.idp\.egress: must be one of: none/],
 		'a template that is none': [{ envTemplates: ['infra.yml'] }, /envTemplates\[0\]: does not match/],
 		'a template that does not exist': [{ envTemplates: ['apps/api/.env.example'] }, /do not exist: apps\/api\/\.env\.example/],
 	};
@@ -65,6 +70,13 @@ describe('addresses', () => {
 	test('on localhost, at the ports of the host, without a dev.env', () => {
 		const { DEV_API_URL, DEV_NPM_URL, DEV_IDP_HOST } = urls(read({ tunnel: { ...TUNNEL, identity: 'none.env' } }));
 		assert.deepEqual([DEV_API_URL, DEV_NPM_URL, DEV_IDP_HOST], ['http://localhost:4010', 'http://localhost:4010', 'localhost:4013']);
+	});
+	test('what status requests, and the names in the tunnel', () => {
+		const at = (changes) => { const context = read(changes); return Object.fromEntries(addressesOf(context.config, context.identity).map(({ name, check, checked, proxy }) => [name, [check, checked, proxy]])); };
+		const checks = { apps: { ...APPS, api: { ...APPS.api, check: { npm: '/-/ping' } } }, services: { ...SERVICES, postgres: { ...SERVICES.postgres, check: '/x' } } };
+		assert.deepEqual(at(checks), { web: ['/', false, 'shop-web-pc'], api: ['/', false, 'shop-api-pc'], npm: ['/-/ping', true, 'shop-npm-pc'], idp: ['/', false, 'shop-idp-pc'], postgres: ['/x', true, undefined] });
+		assert.deepEqual(at({ apps: { ...APPS, api: { ...APPS.api, check: '/health' } }, tunnel: { ...TUNNEL, identity: 'none.env' } }).api, ['/health', true, undefined]);
+		assert.equal(at().postgres[0], undefined);
 	});
 	test('a dev.env that is not filled in is refused, without its token', () => {
 		assert.throws(() => read({ files: { '.workspace/dev.env': 'FRP_GATE_USER=Alice\n' } }), /FRP_GATE_USER must be.*DEV_DEVICE must be.*FRP_GATE_TOKEN is empty/s);

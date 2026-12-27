@@ -1,8 +1,9 @@
 // What dev-containers.json adds to the project's own Compose file: the ports and networks of its services, and the tunnel.
 // It goes to Compose over stdin, as a second file on top of the project's.
 
-import { endpointsOf, tunnelled } from './addresses.mjs';
+import { endpointsOf, proxyName, tunnelled } from './addresses.mjs';
 import { MAIN } from './checkout.mjs';
+import { confinedServices } from './confined-services.mjs';
 import { appNetwork, checkoutLabels, environmentLabels, LABELS } from './docker.mjs';
 import { DevError } from './errors.mjs';
 
@@ -42,11 +43,10 @@ export function frpcConfig(config, identity) {
 		'transport.heartbeatInterval = 15',
 		'transport.heartbeatTimeout = 60',
 		'log.to = "console"',
-		// frps puts only the user before a name, and one user runs clients of several projects and devices
 		...tunnelled(config, identity).flatMap(({ name, target, port: { container }, domain }) => [
 			'',
 			'[[proxies]]',
-			`name = "${config.name}-${name}-${identity.device}"`,
+			`name = "${proxyName(config, identity, name)}"`,
 			'type = "http"',
 			`customDomains = ["${domain}"]`,
 			'[proxies.plugin]',
@@ -76,7 +76,8 @@ const volumeLabels = (composed, existing, fresh) => Object.fromEntries(Object.en
 export function infrastructureDefinition(context, composed, existing = []) {
 	const { config, identity } = context;
 	const apps = Object.values(config.apps);
-	const services = Object.values(config.services).map((service) => ({ ...service, owner: networkOwner(composed, service.name) }));
+	const confined = confinedServices(context, composed);
+	const services = Object.values(config.services).map((service) => ({ ...service, owner: networkOwner({ services: { ...composed.services, ...confined } }, service.name) }));
 	const users = (name) => apps.filter(({ uses }) => uses.includes(name));
 
 	// Two services can share one network, so theirs are gathered by its owner. Each goes by its own name on all networks.
@@ -84,7 +85,7 @@ export function infrastructureDefinition(context, composed, existing = []) {
 		const its = services.filter(({ owner }) => owner.name === name);
 		const joined = [...new Set(its.flatMap((service) => users(service.name).map((app) => app.name)))]
 			.map((app) => [networkKey(app), { aliases: its.filter((service) => users(service.name).some((user) => user.name === app)).map((service) => service.name) }]);
-		return [name, { ports: its.flatMap(({ ports }) => ports.map(publish)), networks: Object.fromEntries([...Object.keys(its[0].owner.networks).map((key) => [key, { aliases: its.map((service) => service.name) }]), ...joined]) }];
+		return [name, { ports: its.flatMap(({ ports }) => ports.map(publish)), networks: Object.fromEntries([...Object.entries(its[0].owner.networks).map(([key, options]) => [key, { ...options, aliases: [...new Set([...options?.aliases ?? [], ...its.map((service) => service.name)])] }]), ...joined]) }];
 	}));
 
 	const labels = environmentLabels(context, 'infrastructure');
@@ -109,7 +110,7 @@ export function infrastructureDefinition(context, composed, existing = []) {
 	};
 
 	return {
-		services: { ...Object.fromEntries(Object.keys(composed.services).map((name) => [name, { labels, ...owners[name] }])), ...tunnel?.services },
+		services: { ...Object.fromEntries(Object.keys({ ...composed.services, ...confined }).map((name) => [name, { labels, ...confined[name], ...owners[name] }])), ...tunnel?.services },
 		volumes: volumeLabels(composed, existing, context.checkout === MAIN ? {} : checkoutLabels(context)),
 		networks: Object.fromEntries(apps.map(({ name }) => [networkKey(name), { external: true, name: appNetwork(context, name) }])),
 		...(tunnel && { configs: tunnel.configs }),

@@ -44,6 +44,8 @@ export function contradictionsOf(config) {
 		...tunnelled.filter(({ ports }) => !ports.length).map(({ name }) => `${name}: "subdomain" needs "ports"`),
 		...repeated(endpoints.map(({ subdomain }) => subdomain).filter((subdomain) => subdomain !== undefined)).map((subdomain) => `the subdomain "${subdomain}" is there more than once`),
 		...repeated(endpoints.map(({ name }) => name)).map((name) => `"${name}" names two addresses: an app or service, and a further subdomain`),
+		...[...appList, ...Object.values(services)].flatMap(({ name, checks }) => Object.keys(checks).filter((key) => !endpoints.some((endpoint) => endpoint.name === key && endpoint.target === name))
+			.map((key) => key === name ? `${name}: "check" needs "ports"` : `${name}.check: "${key}" is no address of it. There are: ${endpoints.filter(({ target }) => target === name).map((endpoint) => endpoint.name).join(', ')}`)),
 		...appList.flatMap(({ name, uses }) => uses.filter((service) => !Object.hasOwn(services, service)).map((service) => `apps.${name}.uses: there is no service "${service}"`)),
 		...appList.filter(({ uses, egress }) => uses.length && egress === 'none').map(({ name }) => `apps.${name}: "uses" needs "egress": "public", as the firewall lets no connection out`),
 		...appList.flatMap(({ name }) => takenTwice(config, name).map((port) => `apps.${name}: its container needs port ${port} twice, counting its own address and the services it uses`)),

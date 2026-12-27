@@ -23,6 +23,8 @@ node .workspace/dev.mjs infra stop           # stop it; "infra reset" also delet
 node .workspace/dev.mjs tunnel               # make the apps and services with a subdomain public; "tunnel stop" ends it
 node .workspace/dev.mjs stop [app...]        # stop this checkout's apps from another terminal
 node .workspace/dev.mjs recreate [app...]    # delete the containers with their source copy and caches; the next run makes them again
+node .workspace/dev.mjs status [app...]      # check the containers, the tunnel and every address
+node .workspace/dev.mjs logs <service>       # follow the log of a service, an app or the tunnel ("frpc")
 node .workspace/dev.mjs info                 # this checkout's environment as JSON: slot, addresses, Compose projects
 node .workspace/dev.mjs exec <service> <command...>   # run a command in the container of a service, or of an app
 node .workspace/dev.mjs list                 # the environments of all checkouts, and who has which slot
@@ -44,7 +46,7 @@ Projects put these behind package scripts, see below.
    	"name": "shop",
    	"registry": { "host": "npm.example.com", "scope": "@example" },
    	"infrastructure": ".workspace/mediator/docker-compose.yml",
-   	"services": { "postgres": { "ports": ["4030:5432"] } },
+   	"services": { "postgres": { "ports": ["4030:5432"], "egress": "none" } },
    	"envTemplates": ["apps/api/.env.example"],
    	"apps": {
    		"web": { "ports": [4000] },
@@ -52,6 +54,7 @@ Projects put these behind package scripts, see below.
    			"ports": [4010],
    			"debugPorts": [4090],
    			"envFile": "apps/api/.env",
+   			"check": "/health",
    			"uses": ["postgres"],
    			"egress": "public"
    		}
@@ -91,6 +94,8 @@ one. Paths are relative to the root of the repository. The packages come from `p
 | `infrastructure` | The Compose file that `infra` starts, for every checkout on its own |
 | `services.<service>.ports` | The ports of a service in that file, written as an app's. The first is its address. See [Infrastructure](#infrastructure). |
 | `services.<service>.subdomain` | Its name in the tunnel |
+| `services.<service>.check` | As an app's |
+| `services.<service>.egress` | `none` puts it behind the firewall, see [Infrastructure](#infrastructure). Default: as the Compose file has it. |
 | `tunnel` | `server`, `zone` and `identity`, see [Tunnel](#tunnel) |
 | `envTemplates` | The templates that `env` writes `.env` files from, see [The .env files](#the-env-files) |
 | `shared` | Files and folders every app needs besides its packages. The root's `package.json`, `pnpm-workspace.yaml`, `nx.json` and `tsconfig*.json` are always there. |
@@ -99,6 +104,7 @@ one. Paths are relative to the root of the repository. The packages come from `p
 | `apps.<app>.script` | Default `serve` |
 | `apps.<app>.ports` | `4000`, or `"4001:4000"` (host:container). Always on `127.0.0.1`. The first is the app's address. |
 | `apps.<app>.subdomain` | Its name, or a list of names, in the [tunnel](#tunnel). A name can have dots: `calendar.shop` |
+| `apps.<app>.check` | The path that [`status`](#is-everything-up) requests: `"/health"`, or one for each address of several: `{ "api": "/health", "npm": "/-/ping" }` |
 | `apps.<app>.uses` | The `services` it connects to; needs `egress` `public` |
 | `apps.<app>.debugPorts` | The same, but refused from everywhere except this machine |
 | `apps.<app>.envFile` | The app's `.env`, read as Node reads it. The container gets the values, not the file. |
@@ -157,6 +163,10 @@ Container names, ports and Compose projects differ from checkout to checkout. `i
   "base": "pc-2.alice.dev.shop.example.com",
   "composeProjects": { "apps": "shop-task-a", "infrastructure": "shop-task-a-infra" },
   "addresses": { "DEV_API_URL": "https://api.pc-2.alice.dev.shop.example.com", "DEV_API_HOST": "api.pc-2.alice.dev.shop.example.com", "DEV_POSTGRES_URL": "http://localhost:14030", "DEV_POSTGRES_HOST": "localhost:14030" },
+  "endpoints": {
+    "api": { "target": "api", "url": "https://api.pc-2.alice.dev.shop.example.com", "check": "/health", "proxy": "shop-api-pc-2" },
+    "postgres": { "target": "postgres", "url": "http://localhost:14030", "check": null, "proxy": null }
+  },
   "apps": {
     "api": { "url": "https://api.pc-2.alice.dev.shop.example.com", "host": "api.pc-2.alice.dev.shop.example.com", "ports": [{ "host": 14010, "container": 3000 }], "debugPorts": [], "running": false, "container": null }
   },
@@ -166,7 +176,8 @@ Container names, ports and Compose projects differ from checkout to checkout. `i
 }
 ```
 
-`base` is `null` without a tunnel, `url` and `host` without a port. `running` says that the checkout holds the slot; otherwise it is
+`endpoints` has every address by its name, those of further subdomains too: the app or service that answers there (`target`), the path
+that `status` requests, and the name of its proxy in the tunnel. `base` is `null` without a tunnel, `url` and `host` without a port. `running` says that the checkout holds the slot; otherwise it is
 its last one, still free. `info` takes no slot: a checkout that never had one, or whose last one is another's now, gets an error
 instead of addresses that lead elsewhere. It has no value of a `.env` file and no token.
 
@@ -176,7 +187,46 @@ instead of addresses that lead elsewhere. It has no value of a `.env` file and n
 node .workspace/dev.mjs exec postgres psql -U admin -d shop < seed.sql
 ```
 
-For logs: `docker compose --project-name <composeProjects.infrastructure> logs`.
+Each of these calls starts the CLI, which takes about a second. Tests and scripts in Node ask once and go to Docker after that with
+[`@telperion/node-utils/dev-containers`](../../libs/node-utils/README.md#dev-containers):
+
+```ts
+const dev = DevContainers.read('.workspace/dev.mjs');
+await page.goto(dev.url('web'));
+dev.exec('postgres', ['psql', '-U', 'admin', '-d', 'shop', '-tAc', 'SELECT count(*) FROM orders']);
+```
+
+#### Is everything up
+
+`status` prints the addresses of the checkout, and checks what is behind them. It exits with 1 when a line says `[FAIL]`:
+
+```
+Infrastructure
+  [ok]   postgres     Up 2 hours (healthy)
+  [ok]   postgres-net Up 2 hours (healthy)
+
+Tunnel, since its last login attempt
+  [ok]   logged in to gate.example.com:7000
+  [ok]   shop-api-pc is public
+
+Requests
+  [ok]   api https://api.pc.alice.dev.shop.example.com/health -> 200
+```
+
+- **Apps:** one that does not run is a warning, as nobody has to run them all. `status api web` says that these two must run.
+- **Infrastructure:** every container of it must run and not be unhealthy. One that ended with exit code 0 did its job, unless it is in
+  `services`; one of those that does not exist is an error too.
+- **Tunnel:** from the log of frpc since its last login attempt: whether it logged in, and whether each name is public. With a
+  `dev.env` the addresses are public ones, so a tunnel that does not run is an error.
+- **Requests:** one for each address of what runs. A `check` must answer with less than 400. Without one, what has a `subdomain` is asked for
+  `/`, where any answer below 500 will do, and the rest is not asked. The first request for a public name can take a few seconds, for its
+  certificate.
+
+What only one project knows, such as the state of its payment provider's sandbox, stays in a script of that project, next to this one:
+`"dev/status": "node .workspace/dev.mjs status && node .workspace/scripts/payment-status.mjs"`.
+
+`logs <service>` follows the log of a service, an app or the tunnel (`frpc`), and goes on when it starts again, also as another container.
+Options after the name go to `docker compose logs`: `logs api --tail 100`, or `--follow=false` to see what there is and return.
 
 #### What a deleted worktree leaves
 
@@ -274,27 +324,18 @@ host`, and volumes or networks that are `external` or have a `name`. `infra` ref
   its users, so the apps do not reach each other. There a service also has its own name (`postgres:5432`).
 - **A service is named as in the Compose file.** One with `network_mode: service:<other>` is found through that other one.
 
-A database that an app signs in to as a superuser can run commands in its own container. Put it behind the same firewall
-with this image, which `infra` passes in as `DEV_CONTAINERS_IMAGE`:
+A database that an app signs in to as a superuser can run commands in its own container. `"egress": "none"` puts a service behind the
+firewall of the apps: it answers, and opens no connection.
 
-```yaml
-  postgres-net:
-    image: ${DEV_CONTAINERS_IMAGE:-dev-containers}
-    command: confine-network
-    environment: { EGRESS: none }
-    user: root
-    init: true
-    read_only: true
-    cap_drop: [ALL]
-    cap_add: [NET_ADMIN]
-    security_opt: ["no-new-privileges:true"]
-    tmpfs: [/tmp, /run]
-    healthcheck: { test: ["CMD", "test", "-e", "/tmp/ready"], start_period: 60s, start_interval: 200ms, interval: 60s }
-  postgres:
-    image: postgres:17-alpine
-    network_mode: service:postgres-net
-    depends_on: { postgres-net: { condition: service_healthy, restart: true } }
+```json
+"postgres": { "ports": ["4030:5432"], "egress": "none" }
 ```
+
+`infra` then adds a container `<service>-net` that has the service's network, names and ports, and starts the service after it. In the
+Compose file the service is a plain one, without `network_mode`, and without what Docker does not allow for a container in another
+one's network (`hostname`, `dns`, `extra_hosts`, `links`, `expose`). A firewall that the file had for it, a `postgres-net` with
+`confine-network`, has to go: `infra` says so. The database's volume stays as it is. For other firewalls of its own the file can use this
+image, which `infra` passes in as `DEV_CONTAINERS_IMAGE`.
 
 The file can also use the addresses, by the names they have in a [template](#the-env-files): `ISSUER_URL: ${DEV_IDP_URL:-}`.
 
@@ -472,7 +513,7 @@ DEV_CONTAINERS_IMAGE=dev-containers:local node .workspace/dev.mjs run web   # in
 ```
 
 The ports and networks of a service come from `uses` ([forward-ports](image/bin/forward-ports),
-[infrastructure.mjs](cli/infrastructure.mjs)).
+[infrastructure.mjs](cli/infrastructure.mjs)); a service's firewall from `egress` ([confined-services.mjs](cli/confined-services.mjs)).
 
 The integration tests make projects named `dc-fixture-*` (one plays 0.3 with its labels and lookups), use the ports 10590-10595 and, for the second slot, 20590-20595, and delete
 what they made.
