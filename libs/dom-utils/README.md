@@ -29,6 +29,7 @@ pnpm add @telperion/dom-utils
 - 🎨 **`adoptStyles`** / **`adoptDocumentStyles`** — Adopt constructed stylesheets (or Lit `css` results) once into the root an element is in (the document or a shadow root), or into the document, without `<style>` nodes
 - 🪞 **`DomClone`** — Deep-clone an element and keep the clone in sync with subsequent mutations (attributes, child nodes, text, inline styles)
 - 💾 **`downloadBlob`** — Save a `Blob` the page received (e.g. fetched with a bearer token) as a file download
+- 🔠 **`fitText`** — Wrap a text at the largest font size at which it fits a box, with balanced lines and an ellipsis when it is too long, for text you draw yourself (canvas, SVG, PDF)
 - 📜 **`loadScript`** — Load a third-party script on demand, once per address, without an inline snippet
 - 🍪 **`expireCookies`** — Expire cookies by name on the host and every parent domain, e.g. an analytics tag's after consent is taken back
 - 🗄️ **`IndexedDb`** — IndexedDB with promises, batched `for await` iterations, migrations as an append-only list and changes from every tab; runs in workers too
@@ -49,6 +50,7 @@ Every folder is an entry point that exports its files, and every file is one too
 | Entry point | Exports | Files |
 | --- | --- | --- |
 | `@telperion/dom-utils/element` | `getParents`, `DomClone`, `elementSize`, `anchorPosition`, `placeAnchored` | `element/get-parents`, `element/dom-clone`, `element/element-size`, `element/anchor-position` (`/anchor-position`, `/anchor-placement`) |
+| `@telperion/dom-utils/canvas` | `fitText`, `canvasTextMeasure` | `canvas/fit-text`, `canvas/canvas-text-measure` |
 | `@telperion/dom-utils/cookie` | `expireCookies` | `cookie/expire-cookies` |
 | `@telperion/dom-utils/event` | `events`, `defineEvent`, `LogicalAxes` | `event/event-iterator`, `event/define-event`, `event/logical-axes`; the events, each imported for its side effect: `event/scroll-events`, `event/size-events`, `event/pointer-drag-events`, `event/close-request-events` |
 | `@telperion/dom-utils/file` | `downloadBlob` | `file/download-blob` |
@@ -252,6 +254,43 @@ downloadBlob(blob: Blob, fileName: string): void;
 - Clicks an `<a download>` that points to an object URL of the blob; the anchor is never added to the document.
 - Revokes the object URL on the next task, once the browser has started the download.
 - The blob's `type` becomes the download's media type; browsers may replace characters of `fileName` that a file system does not allow.
+
+### `fitText`
+
+Wraps a text at the largest font size at which it fits a box, for text you place yourself: on a canvas, in an SVG or a PDF. HTML does not need it: CSS wraps and balances (`text-wrap: balance`) and cuts (`line-clamp`) there. `canvasTextMeasure` measures for it with a canvas' 2D context.
+
+```typescript
+import { canvasTextMeasure, fitText } from '@telperion/dom-utils/canvas';
+
+const font = (size: number) => `700 ${size}px Inter`;
+const box = { width: 900, height: 300, minSize: 32, maxSize: 96, lineHeight: 1.2 };
+const { size, lines } = fitText('A long event title', box, canvasTextMeasure(context, font));
+
+context.font = font(size);
+context.textBaseline = 'top';
+lines.forEach((line, index) => context.fillText(line, 0, index * size * box.lineHeight));
+```
+
+```typescript
+fitText(
+  text: string,
+  box: { width: number; height: number; maxSize: number; minSize: number; lineHeight?: number; step?: number },
+  measure: (text: string, size: number) => number,
+): { size: number; lines: readonly string[]; height: number; truncated: boolean };
+
+canvasTextMeasure(
+  context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+  font: (size: number) => string,
+): (text: string, size: number) => number;
+```
+
+- Tries the sizes from `maxSize` down in steps of `step` (default 1), and `minSize` in any case. `lineHeight` is a multiple of the font size (default 1.2).
+- The lines are balanced, so that the last one is not a single word.
+- The text shrinks before a word is broken. When it is too long at `minSize` too, long words are broken, the end is replaced with an ellipsis and `truncated` is `true`. An emoji or a letter with its accents is never split.
+- The lines never exceed the box: one without room for a single line, or for the ellipsis, gets none.
+- Lines break at white space, a line break in the text counts as a space, and a no-break space keeps its words together.
+- Load the font before measuring (`document.fonts.load(font(size), text)`); until then the browser measures a fallback font. `canvasTextMeasure` leaves the context's own `font` as it was.
+- `fitText` itself needs no DOM, so it runs in Node with another measure, e.g. `pdf-lib`'s `(text, size) => font.widthOfTextAtSize(text, size)`.
 
 ### `loadScript`
 
