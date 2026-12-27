@@ -27,7 +27,6 @@
   },
   "dependencies": {
     "tslib": "*",
-    "react": "*",
     "rxjs": "*",
     "react-hook-form": "*",
     "@telperion/action": "^1.0.0",
@@ -35,6 +34,9 @@
     "@telperion/js-utils": "^4.1.0",
     "@telperion/reactive-storage": "^2.0.0",
     "@telperion/rx-utils": "^1.22.0"
+  },
+  "peerDependencies": {
+    "react": ">=18"
   },
   "type": "module",
   "module": "./src/index.js",
