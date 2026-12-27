@@ -84,7 +84,7 @@ run_action() {
   rc=0
   log="$(env \
     GITHUB_ACTIONS= GITHUB_STEP_SUMMARY= GITHUB_API_URL="$API" GITHUB_OUTPUT="$output" \
-    GITHUB_REPOSITORY_OWNER="$OWNER" GITHUB_REPOSITORY="$REPO" \
+    GITHUB_REPOSITORY_OWNER="$OWNER" GITHUB_REPOSITORY="$REPO" GITHUB_WORKFLOW= GITHUB_JOB= INPUT_JOB= \
     INPUT_PROFILE=default INPUT_CONFIG="$FIXTURES/config.json" INPUT_TOKEN="$TOKEN" INPUT_OWNER="" INPUT_ORG="" INPUT_NEEDS="" \
     "$@" bash "$ACTION_SRC/route.sh" 2>&1)" || rc=$?
   out_runner="$(sed -n 's/^runner=//p' "$output")"
