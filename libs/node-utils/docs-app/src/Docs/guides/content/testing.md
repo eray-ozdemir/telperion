@@ -248,3 +248,30 @@ const site = await StaticSite.serve('dist/apps/site/browser', {
 - `close()`: closes the connections and the port
 
 Content types are set for HTML, JavaScript, CSS, JSON, source maps, web manifests, XML, text, images (SVG, PNG, JPEG, GIF, WebP, AVIF, ICO), fonts (WOFF, WOFF2) and WebAssembly; other files are `application/octet-stream`. The query string is ignored, files are read on every request (a rebuild needs no restart), every method is answered alike, paths outside the root (`/..%2F..%2Fsecret`) are not served, and a path that is not valid percent-encoding gets 400.
+
+## Dev Containers
+
+`DevContainers` is the environment of this checkout, for end-to-end tests and scripts of a project that runs in [dev-containers](https://github.com/telperiontech/telperion/tree/main/apps/dev-containers) 0.5 or later: its addresses, its containers, and commands in them. Container names and ports differ from checkout to checkout; with this none of them is written down in the project.
+
+```typescript
+import { DevContainers } from '@telperion/node-utils/dev-containers';
+
+const dev = DevContainers.read('.workspace/dev.mjs'); // the project's bootstrap file
+
+await page.goto(dev.url('web')); // https://pc.alice.dev.shop.example.com, or http://localhost:4000
+const count = dev.exec('postgres', ['psql', '-U', 'admin', '-d', 'shop', '-tAc', 'SELECT count(*) FROM orders']);
+```
+
+- `DevContainers.read(bootstrap)`: asks the project's CLI once (`info`), which takes about a second. A checkout without an environment throws with what the CLI says
+- `info`: what it said, typed: `slot`, `endpoints`, `apps`, `services`, `composeProjects`, …
+- `url(name)`: the address of an app or service, or of a further subdomain of one
+- `container(name)`: the name of its running container. It is kept, as a container has the same name after a restart; one that did not run yet is looked up again
+- `exec(name, [program, ...args], { env?, input?, timeout? })`: runs a command there with `docker exec`, without the CLI, and returns its trimmed stdout. `env` does not show on the command line. No shell takes part
+
+Failures are a `DevContainersError` with `exitCode`, `stdout` and `stderr`. The message has the program and its stderr, not the arguments.
+
+Everything is synchronous, so that addresses can be constants of a test's module. For a command that streams its output, or must not block, give `container` to `runProcess` or `spawnLines`:
+
+```typescript
+await runProcess('docker', ['exec', dev.container('api'), 'node', 'dist/cli.js', 'migrate']);
+```
