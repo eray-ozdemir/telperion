@@ -71,7 +71,7 @@ func TestReport(t *testing.T) {
 		t.Errorf("status before a report = %d", got)
 	}
 	before := time.Now().Unix()
-	if got := report(`{"power":"ac","busy":3,"capacity":8,"version":"0.1.0","new_field":1}`, token); got != http.StatusNoContent {
+	if got := report(`{"power":"ac","busy":3,"capacity":8,"version":"0.1.0","load":{"cpu":42,"memory":{"used":1,"total":2}},"new_field":1}`, token); got != http.StatusNoContent {
 		t.Fatalf("report = %d", got)
 	}
 	w := call(f.internal, http.MethodGet, "/status/laptop.json", "")
@@ -82,7 +82,10 @@ func TestReport(t *testing.T) {
 	if len(got) != 4 || got["power"] != "ac" || got["busy"] != 3.0 || got["capacity"] != 8.0 || got["time"].(float64) < float64(before) {
 		t.Errorf("status = %v", got)
 	}
-	for body, want := range map[string]int{`{"power":"solar"}`: 400, `nope`: 400, `{"version":"` + strings.Repeat("x", 5000) + `"}`: 400} {
+	if got := call(f.admin, http.MethodGet, "/api/machines", "", admin).Body.String(); !strings.Contains(got, `"load":{"cpu":42,"memory":{"used":1,"total":2}}`) {
+		t.Errorf("no load in %s", got)
+	}
+	for body, want := range map[string]int{`{"power":"solar"}`: 400, `{"power":"ac","load":{"cpu":101}}`: 400, `nope`: 400, `{"version":"` + strings.Repeat("x", 5000) + `"}`: 400} {
 		if got := report(body, token); got != want {
 			t.Errorf("report %.30s = %d, want %d", body, got, want)
 		}
@@ -199,7 +202,7 @@ func TestStream(t *testing.T) {
 func TestMetrics(t *testing.T) {
 	now := time.Now()
 	reg := machines.New(machines.Options{Names: []string{"laptop", "desktop"}, Now: func() time.Time { return now }})
-	reg.Report("laptop", machines.Report{Power: machines.AC, Busy: 3, Capacity: 8})
+	reg.Report("laptop", machines.Report{Power: machines.AC, Busy: 3, Capacity: 8, Load: &machines.Load{CPU: 42, Memory: machines.Memory{Used: 1, Total: 2}}})
 	scrape := func() string {
 		return call(NewInternal(InternalOptions{Registry: reg, Version: "1.2.3"}), http.MethodGet, "/metrics", "").Body.String()
 	}
@@ -209,6 +212,9 @@ func TestMetrics(t *testing.T) {
 		`switchyard_machine_online{machine="laptop"} 1`,
 		`switchyard_machine_busy{machine="laptop"} 3`,
 		`switchyard_machine_capacity{machine="laptop"} 8`,
+		`switchyard_machine_cpu_ratio{machine="laptop"} 0.42`,
+		`switchyard_machine_memory_used_bytes{machine="laptop"} 1`,
+		`switchyard_machine_memory_total_bytes{machine="laptop"} 2`,
 	} {
 		if !strings.Contains(body, want+"\n") {
 			t.Errorf("no %s in\n%s", want, body)

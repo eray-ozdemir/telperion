@@ -9,7 +9,8 @@ import (
 	"github.com/telperiontech/telperion/apps/switchyard/internal/machines"
 )
 
-// Remember keeps the machines' last reports.
+// Remember keeps the machines' last reports, and the load in them as history.
+// A report that was there before, of a machine that is off, adds nothing.
 func (s *Store) Remember(ctx context.Context, last map[string]machines.Last) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -24,6 +25,14 @@ func (s *Store) Remember(ctx context.Context, last map[string]machines.Last) err
 		if _, err := tx.ExecContext(ctx,
 			"INSERT INTO machine_reports (machine, received, report) VALUES (?1, ?2, ?3) ON CONFLICT (machine) DO UPDATE SET received = ?2, report = ?3",
 			name, l.Received.Unix(), string(report)); err != nil {
+			return err
+		}
+		if l.Report.Load == nil {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx,
+			"INSERT INTO machine_loads (machine, at, cpu, memory_used, memory_total) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+			name, l.Received.Unix(), l.Report.Load.CPU, l.Report.Load.Memory.Used, l.Report.Load.Memory.Total); err != nil {
 			return err
 		}
 	}

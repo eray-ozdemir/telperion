@@ -135,3 +135,35 @@ func TestLastReports(t *testing.T) {
 		t.Errorf("a removed machine still has %+v, %v", got, err)
 	}
 }
+
+func TestLoads(t *testing.T) {
+	ctx, s := context.Background(), open(t, ":memory:")
+	report := func(minute float64, cpu int) machines.Last {
+		return machines.Last{Received: at(minute), Report: machines.Report{Power: machines.AC, Load: &machines.Load{CPU: cpu, Memory: machines.Memory{Used: 1, Total: 2}}}}
+	}
+	silent := machines.Last{Received: at(1), Report: machines.Report{Power: machines.AC}}
+	for _, last := range []map[string]machines.Last{
+		{"laptop": report(1, 10), "desktop": report(1, 50), "old": silent},
+		{"laptop": report(2, 20), "desktop": report(1, 50), "old": silent}, // the desktop is off
+	} {
+		if err := s.Remember(ctx, last); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := func() (n, cpu int) {
+		t.Helper()
+		if err := s.db.QueryRow("SELECT count(*), sum(cpu) FROM machine_loads").Scan(&n, &cpu); err != nil {
+			t.Fatal(err)
+		}
+		return n, cpu
+	}
+	if n, cpu := count(); n != 3 || cpu != 80 {
+		t.Errorf("%d loads that add up to %d, want 3 and 80", n, cpu)
+	}
+	if _, err := s.Prune(ctx, at(1.5)); err != nil {
+		t.Fatal(err)
+	}
+	if n, cpu := count(); n != 1 || cpu != 20 {
+		t.Errorf("after the pruning %d loads that add up to %d, want 1 and 20", n, cpu)
+	}
+}

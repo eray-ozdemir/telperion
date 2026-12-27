@@ -210,7 +210,7 @@ func (r *Registry) view(name string, m *machine, now time.Time) View {
 	}
 	if v.Presence == Online {
 		v.Since = optional(m.since)
-		v.Power, v.Busy, v.Capacity, v.Version = m.report.Power, m.report.Busy, m.report.Capacity, m.report.Version
+		v.Power, v.Busy, v.Capacity, v.Version, v.Load = m.report.Power, m.report.Busy, m.report.Capacity, m.report.Version, m.report.Load
 	}
 	if m.last != nil {
 		v.Groups = r.groupViews(name, m.last.Report.Groups, v.Presence == Online)

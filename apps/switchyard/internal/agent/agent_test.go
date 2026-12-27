@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -114,5 +115,48 @@ func TestReadSettings(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), name) {
 			t.Errorf("no word of %s in %v", name, err)
 		}
+	}
+}
+
+func TestMeasureLoad(t *testing.T) {
+	load := machines.Load{CPU: 42, Memory: machines.Memory{Used: 1, Total: 2}}
+	var err error
+	a := &Agent{
+		Power:    func(context.Context) (machines.Power, error) { return machines.AC, nil },
+		Capacity: runscaler(t, 200, `{"capacity":{"limit":4,"in_use":1}}`),
+		Load:     func(context.Context) (machines.Load, error) { return load, err }, Log: slog.New(slog.DiscardHandler),
+	}
+	if got := a.Measure(context.Background()); got.Load == nil || *got.Load != load {
+		t.Errorf("load = %+v, want %+v", got.Load, load)
+	}
+	// Without a load the machine still takes jobs.
+	err = errors.New("no iostat")
+	if got := a.Measure(context.Background()); got.Load != nil || got.Capacity != 4 {
+		t.Errorf("report = %+v, want 4 slots and no load", got)
+	}
+}
+
+func TestOpenLog(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "agent.log")
+	write := func(text string) {
+		t.Helper()
+		f, err := OpenLog(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if _, err := f.WriteString(text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("first ")
+	write(strings.Repeat("x", maxLog))
+	write("new")
+	old, err := os.ReadFile(path + ".old")
+	if err != nil || !strings.HasPrefix(string(old), "first x") {
+		t.Errorf("the old log = %.20q, %v", old, err)
+	}
+	if now, err := os.ReadFile(path); err != nil || string(now) != "new" {
+		t.Errorf("the log = %.20q, %v", now, err)
 	}
 }

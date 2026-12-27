@@ -163,9 +163,39 @@ func TestValidate(t *testing.T) {
 	if err := (Report{Power: Unknown, Busy: 9, Capacity: 8}).Validate(); err != nil {
 		t.Errorf("busy above capacity (a lowered limit) is refused: %v", err)
 	}
+	if err := (Report{Power: AC, Load: &Load{CPU: 100, Memory: Memory{Used: 8, Total: 8}}}).Validate(); err != nil {
+		t.Errorf("a full machine is refused: %v", err)
+	}
+	for _, l := range []Load{{}, {CPU: -1, Memory: Memory{Total: 1}}, {CPU: 101, Memory: Memory{Total: 1}}, {Memory: Memory{Used: 2, Total: 1}}, {Memory: Memory{Total: 1 << 60}}} {
+		if (Report{Power: AC, Load: &l}).Validate() == nil {
+			t.Errorf("%+v is valid", l)
+		}
+	}
 	for _, r := range []Report{{}, {Power: "solar"}, {Power: AC, Busy: -1}, {Power: AC, Capacity: 1e6}, {Power: AC, Version: string(make([]byte, 65))}} {
 		if r.Validate() == nil {
 			t.Errorf("%+v is valid", r)
 		}
+	}
+}
+
+// The load moves all the time: it is shown, but it is not a change of state,
+// which would be a row in the history for every report.
+func TestLoadIsNoChangeOfState(t *testing.T) {
+	r, c, changes := newTest(nil)
+	r.Report("laptop", Report{Power: AC, Capacity: 4, Load: &Load{CPU: 10, Memory: Memory{Used: 1, Total: 4}}})
+	ch, cancel := r.Subscribe()
+	defer cancel()
+	want := Load{CPU: 90, Memory: Memory{Used: 3, Total: 4}}
+	r.Report("laptop", Report{Power: AC, Capacity: 4, Load: &want})
+	if v := r.Views()[0]; len(*changes) != 1 || len(ch) != 1 || v.Load == nil || *v.Load != want {
+		t.Errorf("%d changes, %d notices, load %+v; want 1, 1 and %+v", len(*changes), len(ch), v.Load, want)
+	}
+	c.advance(2 * time.Minute)
+	if v := r.Views()[0]; v.Load != nil {
+		t.Errorf("a machine that is off has the load %+v", v.Load)
+	}
+	r.Report("laptop", Report{Power: AC, Capacity: 4}) // an agent that does not say
+	if v := r.Views()[0]; v.Presence != Online || v.Load != nil {
+		t.Errorf("without a load: %+v", v)
 	}
 }

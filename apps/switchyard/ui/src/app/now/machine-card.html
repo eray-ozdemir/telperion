@@ -20,6 +20,9 @@
         <span>No job slots: its autoscaler does not answer, or allows none.</span>
       </p>
     }
+    @if (machine().load; as load) {
+      <app-machine-load class="mt-3" [load]="load" />
+    }
   </div>
   <ng-container [ngTemplateOutlet]="running" />
   <ng-container [ngTemplateOutlet]="groups" />
