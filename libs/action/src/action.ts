@@ -1,3 +1,4 @@
+import { oneByOne } from '@telperion/rx-utils/operators/one-by-one';
 import {
   distinctUntilChanged,
   EMPTY,
@@ -18,7 +19,6 @@ import { type ActionEvent, initialActionState, reduceActionState } from './core/
 import type { Action, ActionOptions, ActionState, ActionWork } from './action.types';
 import { Call } from './core/call';
 import { type Command, initialStep, reduceLanes, type Step } from './core/lanes';
-import { oneByOne } from './core/one-by-one';
 import { doAfter, doWork } from './core/run-call';
 
 /**

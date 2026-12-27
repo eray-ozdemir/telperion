@@ -1,3 +1,5 @@
+import { remove } from '@telperion/js-utils/array/remove';
+
 import { isActionSuccess } from '../action-result';
 import type { ActionResult, ActionState } from '../action.types';
 
@@ -46,8 +48,7 @@ export function reduceActionState<Input, Result>(
 
 /** The inputs once the (first) run with `input` ended */
 function without<Input>(inputs: readonly Input[], input: Input): { pending: boolean; inputs: readonly Input[] } {
-  const ended = inputs.indexOf(input);
-  const left = inputs.filter((_, at) => at !== ended);
+  const left = remove(inputs, input);
 
   return { pending: left.length > 0, inputs: left };
 }

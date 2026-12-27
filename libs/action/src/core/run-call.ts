@@ -1,5 +1,6 @@
+import { deferAbortable } from '@telperion/rx-utils/defer-abortable';
 import { deferMaybeAsync } from '@telperion/rx-utils/defer-maybe-async';
-import { catchError, defaultIfEmpty, defer, EMPTY, endWith, ignoreElements, map, type Observable, of, takeLast, takeUntil, tap } from 'rxjs';
+import { catchError, defaultIfEmpty, EMPTY, endWith, ignoreElements, map, type Observable, of, takeLast, takeUntil } from 'rxjs';
 
 import type { ActionOptions, ActionSuccess, ActionWork } from '../action.types';
 import type { Call } from './call';
@@ -11,7 +12,7 @@ import type { Command } from './lanes';
 export function doWork<Input, Result>(work: ActionWork<Input, Result>, call: Call<Input, Result>): Observable<Command<Input, Result>> {
   const { input } = call;
 
-  return abortable(signal => work(input, { signal })).pipe(
+  return deferAbortable(signal => work(input, { signal })).pipe(
     takeLast(1),
     defaultIfEmpty(undefined as Result),
     map((value): Command<Input, Result> => ({ type: 'worked', call, success: { input, value } })),
@@ -34,16 +35,4 @@ export function doAfter<Input, Result>(
     endWith<Command<Input, Result>>({ type: 'settled', call, result: success }),
     takeUntil(call.reply),
   );
-}
-
-/**
- * Runs `start` on subscribe and aborts its signal when the subscriber leaves before the end. After
- * the end the signal stays quiet: the result may still use it, as the body of a `fetch` response does.
- */
-function abortable<Result>(start: (signal: AbortSignal) => Promise<Result> | Observable<Result>): Observable<Result> {
-  return defer(() => {
-    const controller = new AbortController();
-
-    return deferMaybeAsync(() => start(controller.signal)).pipe(tap({ unsubscribe: () => controller.abort() }));
-  });
 }

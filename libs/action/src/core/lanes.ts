@@ -1,3 +1,5 @@
+import { difference } from '@telperion/js-utils/array/difference';
+
 import type { ActionEvent } from './action-state';
 import type { ActionResult, ActionStrategy, ActionSuccess } from '../action.types';
 import type { Call } from './call';
@@ -49,8 +51,8 @@ export function reduceLanes<Input, Result>(strategy: ActionStrategy) {
     const before = lanesOf(previous.lanes, keys);
     const after = before.map(changeOf(strategy, previous.closed, command));
     const ranBefore = new Set(before.flatMap(({ running }) => running));
-    const ended = without([...arrived, ...before.flatMap(callsOf)], after.flatMap(callsOf));
-    const started = without(after.flatMap(({ running }) => running), [...ranBefore]);
+    const ended = difference([...arrived, ...before.flatMap(callsOf)], after.flatMap(callsOf));
+    const started = difference(after.flatMap(({ running }) => running), ranBefore);
 
     return {
       command,
@@ -100,10 +102,4 @@ function withLanes<C>(lanes: Lanes<C>, keys: readonly unknown[], changed: readon
   const next = new Map([...lanes, ...keys.map((key, at) => [key, changed[at]] as const)]);
 
   return new Map([...next].filter(([, { running }]) => running.length > 0));
-}
-
-function without<C>(calls: readonly C[], others: readonly C[]): readonly C[] {
-  const left = new Set(others);
-
-  return calls.filter(call => !left.has(call));
 }

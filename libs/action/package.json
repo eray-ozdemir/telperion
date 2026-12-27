@@ -26,7 +26,8 @@
   "main": "./index.cjs",
   "typings": "./index.d.ts",
   "dependencies": {
-    "@telperion/rx-utils": "^1.19.0",
+    "@telperion/js-utils": "^4.30.0",
+    "@telperion/rx-utils": "^1.22.0",
     "rxjs": "*",
     "tslib": "*"
   },

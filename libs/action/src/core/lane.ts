@@ -1,3 +1,5 @@
+import { uniquify } from '@telperion/js-utils/array/uniquify';
+
 import type { ActionStrategy } from '../action.types';
 
 /**
@@ -52,7 +54,7 @@ export function stop<C>(): LaneChange<C> {
 
 /** Every call of a lane, once */
 export function callsOf<C>({ running, waiting, joined }: Lane<C>): readonly C[] {
-  return [...new Set([...running, ...waiting, ...joined])];
+  return uniquify([...running, ...waiting, ...joined]);
 }
 
 /** A change whose lane is then put in order: the next waiting call runs when nothing else does */
