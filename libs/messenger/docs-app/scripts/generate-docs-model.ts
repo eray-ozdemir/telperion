@@ -35,6 +35,8 @@ generateApiModel({
 		'electron/channel',
 		'electron/connection',
 		'electron/port',
+		'electron/preload-path',
+		'electron/register-preload',
 		'iframe/channel-path-splitter',
 		'iframe/default-channel-name',
 		'iframe/iframe.type',

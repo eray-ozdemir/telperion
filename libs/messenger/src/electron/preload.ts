@@ -1,38 +1,38 @@
-import { contextBridge, ipcRenderer } from 'electron';
-
-import { DEFAULT_CHANNEL_NAME, type ElectronBridge, electronChannel } from './channel';
-
 /**
- * Lets the page and the main process reach each other. Call it in the window's preload script, once per channel name;
- * the page gets no other access to Electron.
+ * The preload script that lets a page and the main process reach each other. It runs when it is loaded and exports
+ * nothing; the page gets no other access to Electron.
  *
- * It works in a sandboxed preload script with context isolation (Electron's defaults). Such a script cannot load
- * files, so bundle it into one, with `electron` left out of the bundle.
- *
- * Each page connects with a `MessagePort` of its own when its preload script runs. The port closes with the page, also
- * when it is reloaded or crashes.
+ * The main process registers this file itself, so an app does not need it. Only an app that bundles its main process
+ * into one file and ships without `node_modules` imports it in a preload script of its own, and gives `preload: false`
+ * in the main process:
  *
  * ```typescript
  * // preload.ts
- * import { exposeMessenger } from '@telperion/messenger/electron/preload';
- *
- * exposeMessenger();
+ * import '@telperion/messenger/electron/preload';
  * ```
- *
- * @param name The channel's name, for an app with more than one
  */
-export function exposeMessenger(name = DEFAULT_CHANNEL_NAME): void {
-  const { port1, port2 } = new MessageChannel();
-  const channel = electronChannel(name);
-  const bridge: ElectronBridge = {
-    post: message => port1.postMessage(message),
-    listen: listener => {
-      port1.addEventListener('message', ({ data }) => listener(data));
-      // Until here messages wait in the port, so none is lost while the page's own scripts load
-      port1.start();
-    },
-  };
+import { contextBridge, ipcRenderer } from 'electron';
 
-  ipcRenderer.postMessage(channel, null, [port2]);
-  contextBridge.exposeInMainWorld(channel, bridge);
-}
+import type { ElectronBridge } from './channel';
+
+// Import nothing here but `electron` and types: a sandboxed preload script cannot load another file, and the built
+// file runs as it is. The type keeps the name the same as in `channel.ts`.
+const ELECTRON_BRIDGE: typeof import('./channel').ELECTRON_BRIDGE = 'messenger-electron';
+const bridge: ElectronBridge = {
+  open: name => {
+    const { port1, port2 } = new MessageChannel();
+
+    ipcRenderer.postMessage(`${ELECTRON_BRIDGE}:${name}`, null, [port2]);
+
+    return {
+      post: message => port1.postMessage(message),
+      listen: listener => {
+        port1.addEventListener('message', ({ data }) => listener(data));
+        // Until here messages wait in the port
+        port1.start();
+      },
+    };
+  },
+};
+
+contextBridge.exposeInMainWorld(ELECTRON_BRIDGE, bridge);

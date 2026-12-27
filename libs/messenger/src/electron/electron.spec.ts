@@ -4,12 +4,14 @@ import { firstValueFrom, NEVER, Observable, of, throwError, toArray } from 'rxjs
 import { finalize } from 'rxjs/operators';
 
 import { type FakeFrame, FakeWindow, page } from '../../config/fake-electron';
+import type { ElectronBridgePort } from './channel';
 import {
   ElectronMessageClient, ElectronMessageHost, ElectronMessageService, type ElectronOptions, type ElectronWindow, Listen, Publish, Request, Subscribe,
 } from './index';
-import { exposeMessenger } from './preload';
+import './preload';
 
 vi.mock('electron', () => import('../../config/fake-electron'));
+vi.mock('./preload-path', () => ({ preloadPath: () => '/preload.cjs' }));
 
 const ORIGIN = 'app://my-app';
 const APP: FakeFrame = { origin: ORIGIN, parent: null };
@@ -118,12 +120,18 @@ describe('Electron transport', () => {
   let name: string;
   let tests = 0;
 
-  /** Runs the preload script of a page the window shows */
+  /** Has the window show a page, which connects once it creates its first object */
   function load(frame: FakeFrame = APP, into = window): ElectronOptions {
     Object.assign(page, { window: into, frame });
-    exposeMessenger(name);
 
     return { name };
+  }
+
+  /** Connects like a page's first object */
+  function connect(): ElectronBridgePort {
+    load();
+
+    return (globalThis as unknown as Record<string, { open(name: string): ElectronBridgePort }>)['messenger-electron'].open(name);
   }
 
   beforeEach(() => {
@@ -246,11 +254,9 @@ describe('Electron transport', () => {
   it('should use a common name when none is given', async () => {
     Object.assign(page, { window, frame: APP });
     new Host({ window, origin: ORIGIN });
-    exposeMessenger();
 
     expect(await new Client().read(1)).toEqual(new Uint8Array([7]));
     expect(Client.isExposed()).toBe(true);
-    expect(Client.isExposed('other')).toBe(false);
   });
 
   it('should keep the windows apart', async () => {
@@ -267,6 +273,39 @@ describe('Electron transport', () => {
     new Host(main);
 
     expect(() => new Client({ window, origin: 'https://example.com', name })).toThrow(`already open for ${ORIGIN}, not for https://example.com`);
+  });
+
+  describe('the preload script', () => {
+    const scripts = () => window.session.scripts;
+
+    it('should run in the pages of the origin only', () => {
+      new Host(main);
+
+      expect(scripts()).toEqual([{ type: 'frame', id: `messenger-electron:${ORIGIN}`, filePath: '/preload.cjs', matches: [`${ORIGIN}/*`] }]);
+    });
+
+    it('should be registered once for the channels and windows of a session', () => {
+      new Host(main);
+      new Client(main);
+      new Host({ window, origin: ORIGIN, name: `${name}-other` });
+      new Host({ window: new FakeWindow(window.session), origin: ORIGIN, name });
+
+      expect(scripts()).toHaveLength(1);
+    });
+
+    it('should be left to an app that runs it itself', async () => {
+      new Host({ window, origin: ORIGIN, name, preload: false });
+
+      expect(scripts()).toEqual([]);
+      expect(await new Client(load()).read(1)).toEqual(new Uint8Array([7]));
+    });
+
+    it('should say what to do when its file is not there', async () => {
+      const { preloadPath } = await vi.importActual<typeof import('./preload-path')>('./preload-path');
+
+      // The sources are not the built package, so it is not there now
+      expect(preloadPath).toThrow('give the option `preload: false`');
+    });
   });
 
   describe('with a page of another origin', () => {
@@ -305,13 +344,18 @@ describe('Electron transport', () => {
     new Host(main);
     new Client(main);
 
-    const client = new Client(load());
-    const bridge = (globalThis as unknown as Record<string, { post(message: unknown): void }>)[`messenger-electron:${name}`];
+    const port = connect();
 
-    [null, 'text', {}, { path: 1, id: 'a' }, { path: 'read' }, { completed: true }].forEach(message => bridge.post(message));
+    [null, 'text', {}, { path: 1, id: 'a' }, { path: 'read' }, { completed: true }].forEach(message => port.post(message));
     window.webContents.ipc.emit(`messenger-electron:${name}`, { senderFrame: APP, ports: [] });
 
-    expect(await client.read(1)).toEqual(new Uint8Array([7]));
+    const heard = vi.fn();
+
+    port.listen(heard);
+    port.post({ path: 'echo', id: 'a', body: 1 });
+
+    await vi.waitFor(() => expect(heard).toHaveBeenLastCalledWith({ id: 'a', completed: true }));
+    expect(heard).toHaveBeenCalledTimes(2);
   });
 
   describe('when the page comes and goes', () => {
@@ -370,7 +414,7 @@ describe('Electron transport', () => {
 
       void new Client(load()).endless().catch(() => undefined);
       await vi.waitFor(() => expect(host.started).toHaveBeenCalledOnce());
-      load();
+      connect();
 
       expect(host.stopped).toHaveBeenCalledOnce();
     });

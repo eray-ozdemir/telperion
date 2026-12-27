@@ -3,8 +3,9 @@ import { endWith, filter, map, takeUntil } from 'rxjs/operators';
 
 import { MessageResponse } from '../message-response.type';
 import { Message } from '../message.interface';
-import { type ElectronBridge, electronChannel } from './channel';
+import { ELECTRON_BRIDGE, type ElectronBridge, electronChannel } from './channel';
 import { ElectronEmitter, ElectronWindowOptions } from './options';
+import { registerPreload } from './register-preload';
 
 /** The way to the other side: one page's, for as long as the page is there */
 export interface ElectronPort {
@@ -49,20 +50,24 @@ export function failure(id: string, reason: string): MessageResponse {
 
 /** A page's way to the main process, which is there as long as the page */
 export function pagePorts(name: string): Observable<ElectronPort> {
-  const bridge = (globalThis as unknown as Record<string, ElectronBridge>)[electronChannel(name)];
+  const port = (globalThis as unknown as Record<string, ElectronBridge>)[ELECTRON_BRIDGE].open(name);
 
   return of({
-    message$: new Observable(subscriber => bridge.listen(message => subscriber.next(message))),
+    message$: new Observable(subscriber => port.listen(message => subscriber.next(message))),
     closed$: NEVER,
-    post: message => bridge.post(message),
+    post: message => port.post(message),
   });
 }
 
 /**
  * The ways to the pages a window shows, one after the other; `null`, and the end, once the window is closed.
- * Requests of a page of another origin, or of a frame inside a page, are answered here with an error.
+ * Registers the preload script, unless the app runs it itself. Requests of a page of another origin, or of a frame inside a page, are answered here with an error.
  */
-export function windowPorts(name: string, { window: { webContents }, origin }: ElectronWindowOptions): Observable<ElectronPort | null> {
+export function windowPorts(name: string, options: ElectronWindowOptions): Observable<ElectronPort | null> {
+  const { window: { webContents }, origin, preload } = options;
+
+  if (preload !== false) registerPreload(options);
+
   return fromEvent(webContents.ipc, electronChannel(name), (event: ConnectEvent) => event).pipe(
     filter(({ ports }) => ports.length > 0),
     map(({ senderFrame, ports: [port] }) => ({

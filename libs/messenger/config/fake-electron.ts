@@ -20,19 +20,38 @@ class FakePortMain extends EventEmitter {
   }
 }
 
+/** The preload scripts of the windows that share it */
+export class FakeSession {
+  readonly scripts: { type: string; id: string; filePath: string; matches: string[] }[] = [];
+
+  getPreloadScripts(): { id: string }[] {
+    return this.scripts;
+  }
+
+  registerPreloadScript(script: FakeSession['scripts'][number]): string {
+    this.scripts.push(script);
+
+    return script.id;
+  }
+}
+
 /** A window, with the `webContents` the transport uses */
 export class FakeWindow {
-  readonly webContents = Object.assign(new EventEmitter(), { ipc: new EventEmitter() });
+  readonly webContents;
+
+  constructor(readonly session = new FakeSession()) {
+    this.webContents = Object.assign(new EventEmitter(), { ipc: new EventEmitter(), session });
+  }
 
   close(): void {
     this.webContents.emit('destroyed');
   }
 }
 
-/** The frame a preload script runs in: `null` when its page has gone since */
+/** The frame a page connects from: `null` when its page has gone since */
 export type FakeFrame = { origin: string; parent: unknown } | null;
 
-/** Where the next preload script runs, and the page ends of the ports made so far */
+/** Where the page is that connects next, and the page ends of the ports made so far */
 export const page: { window: FakeWindow; frame: FakeFrame; ports: MessagePort[] } = { window: new FakeWindow(), frame: null, ports: [] };
 
 export const ipcRenderer = {

@@ -14,8 +14,8 @@ import { failure, isRequest } from './port';
  * Answers requests between a page in an Electron window and the main process, and publishes and subscribes to events.
  * Create it with the `window` in the main process, and without options in the page.
  *
- * - In the main process, create it before the window loads the page: a page that connects while nothing in the main
- *   process has opened the channel is not heard.
+ * - In the main process, create it before the window loads the page: it registers the preload script the page needs,
+ *   and a page that connects while nothing has opened the channel is not heard.
  * - A page may send anything, so check the bodies in the handlers.
  * - When the page goes away (closed, reloaded, crashed), the handlers still answering it are stopped.
  *

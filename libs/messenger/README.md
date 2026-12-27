@@ -345,7 +345,7 @@ const background = new BackgroundScript();
 
 ### Electron
 
-Communicate between a window's page and the main process of an Electron app. Name the window in the main process and nothing in the page, as with a worker. The page needs no access to Electron: the preload script opens the way.
+Communicate between a window's page and the main process of an Electron app. Name the window in the main process and nothing in the page, as with a worker. The page needs no access to Electron: the main process registers a small preload script that opens the way. Needs Electron 44.10, 45.1 or later.
 
 ```mermaid
 sequenceDiagram
@@ -358,15 +358,7 @@ sequenceDiagram
   M-->>P: { id, completed: true }
 ```
 
-The origin, reloads, several channels and large data: [Electron guide](https://open-source.telperion.tr/messenger/guides/electron).
-
-#### Preload Script
-
-```typescript
-import { exposeMessenger } from '@telperion/messenger/electron/preload';
-
-exposeMessenger();
-```
+The origin, reloads, several channels, apps that ship without `node_modules`, and large data: [Electron guide](https://open-source.telperion.tr/messenger/guides/electron).
 
 #### Main Process
 
@@ -411,7 +403,7 @@ class App extends ElectronMessageService {
 const app = new App();
 ```
 
-A page of another origin gets an error for every request. A request also fails when nothing listens on its path, when its body or answer cannot be copied, and when the page goes away before it answers.
+The script runs only in pages of the origin given. A request fails when nothing listens on its path, when its body or answer cannot be copied, and when the page goes away before it answers.
 
 ---
 
@@ -898,17 +890,18 @@ const client = new ChromeMessageClient('extension-port');
 **`ElectronMessageClient` / `ElectronMessageHost` / `ElectronMessageService`**
 
 ```typescript
-constructor(options?: { window: BrowserWindow, origin: string, name?: string } | { name?: string })
+constructor(options?: { window: BrowserWindow, origin: string, name?: string, preload?: false } | { name?: string })
 ```
 
 - **`window`**: The window to communicate with
   - **In the main process**: Must provide the window, or anything else with `webContents`
   - **In a page**: Omit
 - **`origin`**: The origin of the app's page, required with `window`
-- **`name`** (optional): Channel name, as given to `exposeMessenger(name)`. Default: `'MessengerElectronChannelDefault'`
+- **`name`** (optional): Channel name, the same on both sides. Default: `'MessengerElectronChannelDefault'`
+- **`preload`** (optional): `false` when the window's own preload script imports `@telperion/messenger/electron/preload`
 
 **Methods:**
-- **`ElectronMessageClient.isExposed(name?)`** *(static)* - whether the preload script exposed the channel: `false` in a browser
+- **`ElectronMessageClient.isExposed()`** *(static)* - whether the page can reach a main process: `false` in a browser
 - **`terminate()`** *(host/service only)* - stops answering requests
 
 #### WebRTC

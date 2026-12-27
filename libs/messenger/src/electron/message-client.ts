@@ -8,7 +8,7 @@ import { MessageEndpoint } from '../message-endpoint';
 import { MessageResponse } from '../message-response.type';
 import { Message } from '../message.interface';
 import { EVENTS$, GET_NEW_ID, PUBLISH, PUBLISHER_ID, RESPONSES$, SEND } from '../selectors';
-import { DEFAULT_CHANNEL_NAME, electronChannel } from './channel';
+import { ELECTRON_BRIDGE } from './channel';
 import { ElectronConnection } from './connection';
 import { ElectronOptions } from './options';
 import { isResponse } from './port';
@@ -19,8 +19,7 @@ const CONNECTION = Symbol('ElectronMessageClient Connection');
 
 /**
  * Sends requests between a page in an Electron window and the main process, and publishes and subscribes to events.
- * Create it without options in the page, and with the `window` in the main process. The window's preload script opens
- * the way with `exposeMessenger()`.
+ * Create it without options in the page, and with the `window` in the main process.
  *
  * - Bodies are copied with the structured clone algorithm, so a `Uint8Array`, a `Date` or a `Map` arrives as one.
  * - A request fails when nothing on the other side listens on its path.
@@ -56,13 +55,10 @@ export class ElectronMessageClient extends MessageClient {
   }
 
   /**
-   * Whether the page runs in a window whose preload script called `exposeMessenger`: `false` in a browser, for an app
-   * that runs in both
-   *
-   * @param name The channel's name, when `exposeMessenger` was given one
+   * Whether the page can reach a main process: `false` in a browser, for an app that runs in both
    */
-  static isExposed(name = DEFAULT_CHANNEL_NAME): boolean {
-    return electronChannel(name) in globalThis;
+  static isExposed(): boolean {
+    return ELECTRON_BRIDGE in globalThis;
   }
 
   protected [SEND](message: Message): Promise<void> {

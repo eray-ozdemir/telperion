@@ -2,28 +2,20 @@
 
 A window's page and the main process of an Electron app are the two sides. Each can be a client, a host, or both with `ElectronMessageService`. In the main process you name the window to talk to; in the page there is nothing to name, like inside a worker.
 
-The page has no access to Electron, so the window's preload script opens one narrow way between them.
+The page has no access to Electron. A preload script, which Electron runs before the page's own scripts, opens one narrow way between them. The main process registers it, so there is nothing to set up.
 
 ```mermaid
 flowchart LR
   subgraph window["Window"]
     page["Page<br/>new App()"]
-    preload["Preload script<br/>exposeMessenger()"]
+    preload["Preload script<br/>of the library"]
     page <-- "contextBridge" --> preload
   end
   main["Main process<br/>new App({ window, origin })"]
   preload <-- "MessagePort" --> main
 ```
 
-## The preload script
-
-```ts
-import { exposeMessenger } from '@telperion/messenger/electron/preload';
-
-exposeMessenger();
-```
-
-It works with Electron's defaults, a sandboxed preload script and context isolation. A sandboxed script cannot load files, so bundle it into one file and leave `electron` out of the bundle (`external: ['electron']` in esbuild).
+It needs Electron 44.10, 45.1 or later, and works with Electron's defaults: a sandboxed preload script and context isolation. A preload script of your own runs beside it.
 
 ## The main process
 
@@ -42,13 +34,13 @@ class App extends ElectronMessageService {
   }
 }
 
-const window = new BrowserWindow({ webPreferences: { preload } });
+const window = new BrowserWindow();
 const app = new App({ window, origin: 'app://my-app' });
 
 window.loadURL('app://my-app/');
 ```
 
-Create it before the window loads the page: a page that connects while nothing in the main process has opened the channel is not heard. An app with several windows makes one per window.
+Create it before the window loads the page: the preload script runs from the next page load on, and a page that connects while nothing in the main process has opened the channel is not heard. An app with several windows makes one per window.
 
 ## The page
 
@@ -74,7 +66,9 @@ An app that also runs in a browser asks first: `ElectronMessageClient.isExposed(
 
 ## The origin
 
-A window can come to show another site, after a link or a redirect, and its preload script runs there too. So the main process names the `origin` of its own page, and it is compared as a whole. A page of another origin, and a frame inside a page, gets an error for every request it sends, and neither requests nor events.
+A window can come to show another site, after a link or a redirect. So the main process names the `origin` of its own page, without a path or a slash at the end: `app://my-app`, `http://localhost:5173`, or `file://` for a page loaded from a file. A scheme of your own must be registered as `standard` with `protocol.registerSchemesAsPrivileged`.
+
+The preload script runs only in pages of that origin, so any other page has no way to the main process: `ElectronMessageClient.isExposed()` is `false` there. The windows of a session share the script, as Electron registers it for the session. The main process also checks the origin when a page connects: a page of another origin, and a frame inside a page, gets an error for every request it sends, and neither requests nor events.
 
 A page of the right origin may still send anything, for example after a script injection. Check the bodies in the handlers, and never take a path from the page.
 
@@ -111,10 +105,24 @@ Clients, hosts and services of one side share the channel. A request that none o
 For parts that should not share one, give the channel a name:
 
 ```ts
-exposeMessenger('updates'); // preload script
 new Updates({ window, origin: 'app://my-app', name: 'updates' }); // main process
 new Updates({ name: 'updates' }); // page
 ```
+
+## An app without node_modules
+
+The preload script is a file of the library, which the main process finds in `node_modules`. When the main process is bundled into one file and the app ships without `node_modules`, creating the first object fails and says so. Leave `@telperion/messenger` out of the bundle, or run the script from a preload script of your own, bundled into one file with `electron` left out (`external: ['electron']` in esbuild):
+
+```ts
+import '@telperion/messenger/electron/preload';
+```
+
+```ts
+const window = new BrowserWindow({ webPreferences: { preload } });
+const app = new App({ window, origin: 'app://my-app', preload: false });
+```
+
+It then runs in every page the window shows, and the check of the origin in the main process keeps the others out.
 
 ## Large data
 
