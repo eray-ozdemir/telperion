@@ -9,10 +9,10 @@ import { freeSlot } from './slots.mjs';
 
 /** @param action gets the context at the slot: `config` with its ports, and `identity` for the tunnel */
 export const startEnvironment = (context, action) => withSlot(context, async (placed) => {
-	const { root, config } = placed;
-	refreshEnvFiles(root, config).forEach(({ path, changed, foreign }) => {
+	const { root, config, identity } = placed;
+	refreshEnvFiles(root, config, identity).forEach(({ path, changed, foreign }) => {
 		if (changed) {
-			console.log(`${path} has the addresses of slot ${config.slot} now`);
+			console.log(`${path} has the addresses of now: slot ${config.slot}, ${identity ? `https://${identity.base}` : 'localhost'}`);
 		}
 		if (foreign.length) {
 			console.warn(`${path}: not the address in the template, kept: ${foreign.join(', ')}. "env" writes the template's.`);
@@ -32,7 +32,7 @@ export async function currentEnvironment(context) {
 	const slot = last && freeSlot(context.config, context.checkout, holders, last);
 	// The addresses of a slot that another checkout has by now would lead to that one
 	if (!slot || (slot !== last && !holders.some(({ checkout }) => checkout === context.checkout))) {
-		throw new DevError('This checkout has no address slot now. It gets one from "infra", "run", "tunnel" or "env".');
+		throw new DevError('This checkout has no slot now. It gets one from "infra", "run", "tunnel" or "env".');
 	}
 	return { placed: placedAt(context, slot), containers };
 }

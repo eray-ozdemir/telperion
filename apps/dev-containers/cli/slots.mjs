@@ -1,5 +1,5 @@
-// Address slots: a checkout that runs has one of a few sets of host ports and tunnel names, so several run side by side.
-// Which one is a number of the config (`slot`), and everything with an address is derived from it; slot 1 adds nothing.
+// Slots: a checkout that runs has one of a few sets of host ports, so several run side by side. Which one is a number of the
+// config (`slot`), and every port on this machine is derived from it; slot 1 adds nothing.
 
 import { MAIN } from './checkout.mjs';
 import { DevError } from './errors.mjs';
@@ -22,14 +22,11 @@ export function atSlot(config, slot) {
 	return { ...config, slot, apps: mapValues(config.apps, change), services: mapValues(config.services, change) };
 }
 
-/** A developer's device as the tunnel knows it: `pc`, `pc-2`, ... */
-export const deviceAt = (device, slot) => [device, ...[slot].filter((number) => number > 1)].join('-');
-
 const describeHolder = ({ slot, checkout, path }) => `  slot ${slot}: ${checkout}${path ? ` (${path})` : ''}`;
 
 /**
  * The slot of a checkout: the one it holds, else its last one if that is free, else the first free one. Worktrees come to slot 1
- * last: it has the addresses of 0.3, and those that people know.
+ * last: it has the ports of 0.3, and those that people know.
  * @param holders {{ checkout: string, path?: string, slot: number }[]} what runs now, of all checkouts of the project
  * @param last the slot the checkout had before, if any
  * @returns {number | undefined} undefined when all are taken
@@ -48,14 +45,14 @@ export function chooseSlot(config, checkout, holders, last) {
 	if (!slot) {
 		const lines = [...new Set(holders.toSorted((a, b) => a.slot - b.slot).map(describeHolder))];
 		throw new DevError([
-			`All ${config.slots} address slots of ${config.name} are taken:`, ...lines,
+			`All ${config.slots} slots of ${config.name} are taken:`, ...lines,
 			'Stop one of these: "stop" and "infra stop" in its folder. If its folder is gone, "prune" shows what is left of it.',
 		].join('\n'));
 	}
 	return slot;
 }
 
-/** Only a checkout with 0.3 comes into a slot that another has: it knows no slots, and always has the addresses of slot 1 */
+/** Only a checkout with 0.3 comes into a slot that another has: it knows no slots, and always has the ports of slot 1 */
 export function assertAlone(config, checkout, slot, holders) {
 	const others = holders.filter((holder) => holder.slot === slot && holder.checkout !== checkout);
 	if (others.length) {

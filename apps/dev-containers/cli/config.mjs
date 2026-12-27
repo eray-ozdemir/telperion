@@ -84,7 +84,7 @@ export function readConfig(root, packages) {
 	}
 	const config = {
 		name: raw.name,
-		// The addresses are those of slot 1 until the checkout has a slot (slots.mjs)
+		// The ports are those of slot 1 until the checkout has a slot (slots.mjs)
 		slot: 1,
 		slots: raw.slots ?? 4,
 		registry: raw.registry,

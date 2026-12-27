@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { addressesOf, placeholdersOf, readIdentity } from '../../cli/addresses.mjs';
+import { addressesOf, placeholdersOf } from '../../cli/addresses.mjs';
 import { composeProjects } from '../../cli/checkout.mjs';
 import { composeDefinition } from '../../cli/compose.mjs';
 import { readConfig } from '../../cli/config.mjs';
+import { readIdentity } from '../../cli/identity.mjs';
 import { frpcConfig, infrastructureDefinition } from '../../cli/infrastructure.mjs';
 import { readPackages } from '../../cli/workspace.mjs';
 import { folder } from './checkout-fixture.mjs';
@@ -23,7 +24,7 @@ const read = ({ apps = APPS, files = {}, ...rest } = {}) => {
 	});
 	const packages = readPackages(root);
 	const config = readConfig(root, packages);
-	return { root, packages, config, identity: readIdentity(root, config), image: 'i', checkout: 'main', projects: composeProjects('shop', 'main') };
+	return { root, packages, config, identity: readIdentity(root, config, 'main'), image: 'i', checkout: 'main', projects: composeProjects('shop', 'main') };
 };
 
 describe('config', () => {
@@ -104,7 +105,8 @@ describe('infrastructure', () => {
 	});
 	test('the token stays in dev.env', () => assert.ok(!JSON.stringify([services, configs, context.identity]).includes('must-not-leak')));
 	test('no tunnel without a dev.env', () => assert.equal(infrastructureDefinition({ ...context, identity: undefined }, COMPOSED).services.frpc, undefined));
-	test('the server and its port', () => assert.match(frpcConfig(context.config, context.identity), /^serverAddr = "gate\.example\.com"\nserverPort = 7000\n/));
+	test('the server and its port, and the domain that one certificate is for', () => assert.match(frpcConfig(context.config, context.identity),
+		/^serverAddr = "gate\.example\.com"\nserverPort = 7000\n.*^metadatas\.wildcard_domain = "pc\.alice\.dev\.example\.com"\n/ms));
 	test('a service the file does not have, or that has no network, is named', () => {
 		assert.throws(() => infrastructureDefinition(context, { services: {} }), /services\.idp: the infrastructure file has no service "idp"/);
 		assert.throws(() => infrastructureDefinition(context, { services: { idp: { network_mode: 'host' } } }), /"idp" is on no network/);

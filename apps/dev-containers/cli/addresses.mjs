@@ -1,38 +1,10 @@
 // Where the apps and services are for a browser: on this machine's localhost or, for a developer with a dev.env, behind the
-// tunnel. An app without a subdomain stays on localhost either way.
+// tunnel (identity.mjs). An app without a subdomain stays on localhost either way.
 
-import { readFileSync } from 'node:fs';
-import { parseEnv } from 'node:util';
-
-import { localFiles } from './checkout.mjs';
 import { DevError } from './errors.mjs';
-import { deviceAt } from './slots.mjs';
 
-const DNS_LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const PLACEHOLDER = /\$\{(DEV_[A-Z0-9_]+)\}/g;
 const placeholder = (name, kind) => `DEV_${name.toUpperCase().replaceAll('-', '_')}_${kind}`;
-
-/**
- * Who the tunnel is for, from dev.env; the device is that of the config's slot. The token is checked and never returned.
- * A worktree starts without this file, so the main checkout's stands in: it is the same developer.
- * @returns {{ file: string, user: string, device: string, base: string } | undefined} undefined without a tunnel or a dev.env
- */
-export function readIdentity(root, { tunnel, slot }) {
-	const file = tunnel && localFiles(root, tunnel.identity)[0];
-	if (!file) {
-		return undefined;
-	}
-	const env = parseEnv(readFileSync(file, 'utf8'));
-	const device = env.DEV_DEVICE && deviceAt(env.DEV_DEVICE, slot);
-	const problems = [
-		...Object.entries({ FRP_GATE_USER: env.FRP_GATE_USER, DEV_DEVICE: device }).filter(([, value]) => !DNS_LABEL.test(value ?? '')).map(([key]) => `${key} must be a lowercase DNS label (a-z, 0-9, -)`),
-		...['FRP_GATE_TOKEN'].filter((key) => !env[key]).map((key) => `${key} is empty`),
-	];
-	if (problems.length) {
-		throw new DevError(`${file}:\n${problems.map((problem) => `  ${problem}`).join('\n')}`);
-	}
-	return { file, user: env.FRP_GATE_USER, device, base: `${device}.${env.FRP_GATE_USER}.${tunnel.zone}` };
-}
 
 /** Everything with an address: the first subdomain goes by the name of its app or service, each further one by its own, with - for a dot */
 export const endpointsOf = ({ apps, services }) => [...Object.values(apps), ...Object.values(services)]
@@ -48,8 +20,11 @@ const domainOf = (subdomain, base) => [subdomain, base].filter(Boolean).join('.'
 export const tunnelled = (config, { base }) => endpointsOf(config).filter(({ subdomain }) => subdomain !== undefined)
 	.map((endpoint) => ({ ...endpoint, domain: domainOf(endpoint.subdomain, base) }));
 
-/** The name of an endpoint's proxy. frps puts only the user before it, and one user runs clients of several projects and devices. */
-export const proxyName = (config, { device }, name) => `${config.name}-${name}-${device}`;
+/**
+ * The name of an endpoint's proxy. frps puts only the user before it, and one user runs clients of several projects, machines and
+ * checkouts. The dot between those two keeps the `api` of a worktree `v2` apart from an `api-v2` of the main checkout.
+ */
+export const proxyName = (config, { place }, name) => `${config.name}-${name}-${place}`;
 
 /**
  * Every endpoint with its address for a browser, with a `proxy` where the tunnel makes it public. `check` is what `status` requests: what has a

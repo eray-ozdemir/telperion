@@ -39,7 +39,7 @@
 			"type": "integer",
 			"minimum": 1,
 			"maximum": 6,
-			"description": "How many checkouts can run at the same time. Each has the ports below plus 10000 for every slot after the first, and a tunnel device of its own: pc, pc-2, ... Default: 4."
+			"description": "How many checkouts can run at the same time. Each has the ports below plus 10000 for every slot after the first. Default: 4."
 		},
 		"infrastructure": {
 			"$ref": "#/definitions/path",

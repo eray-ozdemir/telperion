@@ -32,6 +32,9 @@ function networkOwner(composed, name, asked = name) {
  * Requests go through frpc's own HTTP proxy (http2http): frps keeps idle connections for a minute, many dev servers close
  * them after seconds, and a request sent on one that is closing fails. frpc sees the closed connection and opens another.
  * It passes no other X-Forwarded header on, so that one is set here and not on the proxy.
+ *
+ * `wildcard_domain` is the checkout's domain. From frp-gate 1.3 on, and where it is set up for that, there is one certificate for
+ * it and all names below; elsewhere nobody reads it, and each name gets its own with the first request.
  */
 export function frpcConfig(config, identity) {
 	const [, host, port] = /^(.*):(\d+)$/.exec(config.tunnel.server);
@@ -40,6 +43,7 @@ export function frpcConfig(config, identity) {
 		`serverPort = ${port}`,
 		`user = "${identity.user}"`,
 		'metadatas.token = "{{ .Envs.FRP_GATE_TOKEN }}"',
+		`metadatas.wildcard_domain = "${identity.base}"`,
 		'transport.heartbeatInterval = 15',
 		'transport.heartbeatTimeout = 60',
 		'log.to = "console"',
