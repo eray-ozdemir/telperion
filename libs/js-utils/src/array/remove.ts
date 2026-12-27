@@ -30,17 +30,18 @@
  * @param itemToRemove Item to remove
  * @return New array
  */
-export function remove<T = unknown>(array: T[], item: T, multi = false): T[] {
-  let index: number = array.indexOf(item);
+export function remove<T = unknown>(array: readonly T[], item: T, multi = false): T[] {
+  let left = [...array];
+  let index = left.indexOf(item);
 
   if (index < 0) {
-    return [...array];
+    return left;
   }
 
   do {
-    array = [...array.slice(0, index), ...array.slice(index + 1)];
-    index = array.indexOf(item);
+    left = [...left.slice(0, index), ...left.slice(index + 1)];
+    index = left.indexOf(item);
   } while (multi && index > -1);
 
-  return array;
+  return left;
 }

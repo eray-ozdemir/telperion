@@ -225,6 +225,7 @@
     "array/chunk",
     "array/compact",
     "array/difference",
+    "array/drain",
     "array/find-by-key",
     "array/gather",
     "array/intersection",

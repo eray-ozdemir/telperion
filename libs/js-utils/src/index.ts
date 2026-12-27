@@ -6,6 +6,7 @@ export {
   arrayize,
   asyncMap,
   difference,
+  drain,
   findByKey,
   gather,
   intersection,
