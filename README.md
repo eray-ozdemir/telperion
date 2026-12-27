@@ -119,6 +119,13 @@ RxJS-based reactive wrapper for browser storage APIs (localStorage and sessionSt
 
 **Highlights**: Reactive storage, Observable patterns, Nested property access, Type-safe, FIFO operations, Framework foundation
 
+#### [@telperion/action](libs/action)
+[![npm](https://img.shields.io/npm/v/@telperion/action.svg)](https://www.npmjs.com/package/@telperion/action)
+
+Work that can be started from several places, with one rule for overlapping starts (ignore, replace, queue, run in parallel, share the run, or run once more with the newest input) and a state anyone can follow: pending, inputs, value and error. Framework-agnostic, for the browser and the server.
+
+**Highlights**: Overlap strategies, Per-key rules, Cancellation with AbortSignal, Single flight, RxJS
+
 #### [@telperion/rx-utils](libs/rx-utils)
 [![npm](https://img.shields.io/npm/v/@telperion/rx-utils.svg)](https://www.npmjs.com/package/@telperion/rx-utils)
 [![npm](https://img.shields.io/npm/dm/@telperion/rx-utils.svg)](https://www.npmjs.com/package/@telperion/rx-utils)
@@ -316,6 +323,9 @@ npm install @telperion/extra-ts-types
 # RxJS utilities
 npm install @telperion/rx-utils
 
+# Actions: async work with a rule for overlaps
+npm install @telperion/action
+
 # Nx utilities (dev dependency)
 npm install -D @telperion/nx-utils
 
@@ -402,6 +412,7 @@ telperion/
 │   ├── js-utils/              # JavaScript utilities
 │   ├── ts-utils/              # TypeScript utilities
 │   ├── extra-ts-types/        # TypeScript types
+│   ├── action/                # Async work with a rule for overlapping starts
 │   ├── analytics/             # Consent-gated analytics
 │   ├── dom-utils/             # DOM utilities
 │   ├── elements/              # Web components

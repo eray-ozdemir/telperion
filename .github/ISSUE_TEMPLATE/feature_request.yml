@@ -12,6 +12,7 @@ body:
     attributes:
       label: Related package
       options:
+        - action
         - analytics
         - auto-proxy
         - docker-frp

@@ -1,0 +1,39 @@
+{
+  "name": "@telperion/action",
+  "version": "0.0.0",
+  "description": "Work that can be started from several places, with one rule for overlapping starts (ignore, replace, queue, run in parallel, share or run once more) and a state anyone can follow: pending, inputs, value and error. Framework-agnostic, built on RxJS, for the browser and the server",
+  "keywords": [
+    "action",
+    "async",
+    "mutation",
+    "concurrency",
+    "single flight",
+    "queue",
+    "cancel",
+    "abort signal",
+    "state",
+    "framework-agnostic",
+    "rxjs"
+  ],
+  "homepage": "https://github.com/telperiontech/telperion/tree/main/libs/action#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/telperiontech/telperion.git",
+    "directory": "libs/action"
+  },
+  "type": "module",
+  "module": "./index.js",
+  "main": "./index.cjs",
+  "typings": "./index.d.ts",
+  "dependencies": {
+    "@telperion/rx-utils": "^1.19.0",
+    "rxjs": "*",
+    "tslib": "*"
+  },
+  "_exports": [
+    "action",
+    "action-dropped",
+    "action-result",
+    "action.types"
+  ]
+}
