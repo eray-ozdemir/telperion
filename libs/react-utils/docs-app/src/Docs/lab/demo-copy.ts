@@ -7,6 +7,14 @@ export interface DemoCopy {
 }
 
 export const DEMO_COPY: Record<DemoName, DemoCopy> = {
+	action: {
+		title: 'One request, however often you press',
+		code: `const saving = useAction(() => api.save(draft)); // draft: always the latest
+
+<button onClick={() => saving.run()}>{saving.pending ? 'Saving…' : 'Save'}</button>
+<button onClick={saving.cancel}>Cancel</button>
+{saving.error !== null && <p role="alert">{describe(saving.error)}</p>}`,
+	},
 	observable: {
 		title: 'Streams as state',
 		code: `const clicks$ = useConstant(() => new Subject<void>());

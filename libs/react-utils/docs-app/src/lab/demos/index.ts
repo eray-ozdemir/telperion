@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import type { DemoName } from '../../demos';
+import { ActionDemo } from './ActionDemo';
 import { AuthDemo } from './AuthDemo';
 import { DebounceDemo } from './DebounceDemo';
 import { FetchDemo } from './FetchDemo';
@@ -11,6 +12,7 @@ import { StorageDemo } from './StorageDemo';
 
 /** The component each demo renders in its lab frame */
 export const DEMOS: Record<DemoName, ComponentType> = {
+	action: ActionDemo,
 	observable: ObservableDemo,
 	previous: PreviousDemo,
 	interval: IntervalDemo,
