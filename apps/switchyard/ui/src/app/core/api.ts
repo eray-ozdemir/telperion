@@ -110,6 +110,64 @@ export interface JobFilters {
   machines: string[];
 }
 
+/** GET /api/routing: a page of the decisions, and the numbers of all in the period. */
+export interface RoutingPage extends Page<RoutingItem> {
+  days: number;
+  summary: RoutingRow;
+  /** Only those that got a job with an estimate. */
+  places: RoutingRow[];
+}
+
+/** How the estimates did, in all or for the jobs sent to one place. */
+export interface RoutingRow {
+  name: string;
+  decisions: number;
+  /** Decisions in which rules and estimates both chose, and those with the same choice. */
+  compared: number;
+  agreed: number;
+  /** By how many seconds the others would be done earlier where the estimates choose, by their own numbers. */
+  saved: number;
+  /** Estimated jobs that succeeded. */
+  measured: number;
+  /** The median part by which the actual time was off the estimate; absent without one. */
+  off?: number;
+  within25: number;
+  within50: number;
+}
+
+/** One decision of `runner-route`. */
+export interface RoutingItem {
+  at: string;
+  repo: string;
+  workflow: string;
+  jobs: string[];
+  url?: string;
+  needs: string[];
+  reason: string;
+  /** Absent without estimates. */
+  mode?: 'shadow' | 'on';
+  chosen: RoutingChoice;
+  /** What the rules or the estimates would have chosen instead; absent when they agree. */
+  other?: RoutingChoice;
+  source?: string;
+  /** Why the estimates chose nothing. */
+  unused?: string;
+  /** Seconds from the jobs' creation to their end; absent until all have succeeded. */
+  actual?: number;
+  /** `''` while no job is there. */
+  state: '' | 'open' | 'success' | 'failed';
+}
+
+/** A place a job can be sent to, and what was estimated for it, in seconds. */
+export interface RoutingChoice {
+  name: string;
+  estimate?: number;
+  wait?: number;
+  normal?: number;
+  slowdown?: number;
+  basis?: string;
+}
+
 /** GET /api/use: how a period went. All durations are in seconds. */
 export interface UseReport {
   from: string;

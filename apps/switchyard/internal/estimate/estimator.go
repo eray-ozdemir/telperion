@@ -81,6 +81,7 @@ func (e *Estimator) Refresh(ctx context.Context) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.model = m
+	e.reserved.rework(m)
 	return nil
 }
 
@@ -97,14 +98,14 @@ func (e *Estimator) Estimate(r Request) (Answer, bool) {
 	id := reservationID(d)
 	e.reserved.settle(slices.Concat(board.Running, board.Queued), now)
 	e.reserved.drop(id) // asked again: the job is not in its own way
-	t := e.model.task(r.Repo, r.Workflow, d.Route(), r.Jobs)
+	t := e.model.routed(d)
 	a := Answer{ID: rand.Text(), Time: now.Unix(), Jobs: t.names(), Hosted: e.hosted(board, now)}
 	for _, c := range r.Candidates {
 		a.Candidates = append(a.Candidates, e.candidate(c, t, board, views, now))
 	}
 	a.Normal = usual(a.Candidates)
 	if i := e.reserve(r, a); i >= 0 {
-		e.reserved.put(reservation{id: id, runID: r.RunID, repo: r.Repo, machine: a.Candidates[i].Place, labels: r.Candidates[i].Runner, task: t, at: now})
+		e.reserved.put(reservation{id: id, of: d, machine: a.Candidates[i].Place, labels: r.Candidates[i].Runner, task: t, at: now})
 	}
 	e.answers = append(e.answers[max(0, len(e.answers)-keptAnswers+1):], a)
 	return a, true
@@ -188,8 +189,7 @@ func (e *Estimator) Decided(d decisions.Decision) (Answer, bool) {
 		before, _ := e.reserved.find(id)
 		e.reserved.drop(id)
 		if len(d.Runner) > 0 && at != match.Hosted && at != match.Unknown {
-			t := e.model.task(d.Repo, d.Workflow, d.Route(), d.Jobs)
-			e.reserved.put(reservation{id: id, runID: d.RunID, repo: d.Repo, machine: at, labels: d.Runner, task: t, at: now, seen: before.seen})
+			e.reserved.put(reservation{id: id, of: d, machine: at, labels: d.Runner, task: e.model.routed(d), at: now, seen: before.seen})
 		}
 	}
 	if d.Estimate == nil || d.Estimate.ID == "" {

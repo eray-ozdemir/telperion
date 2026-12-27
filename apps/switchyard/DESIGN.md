@@ -309,10 +309,10 @@ names for this machine.
 
 `POST /decisions` on the internal listener takes the
 [action's decision](../../actions/runner-route/README.md#reporting-the-decision) and answers `204`.
-Anybody who reaches that listener can post, so it is **display only**: no status, metric or match uses
-it. At most 4 KB, 5 a second over all senders after a burst of 50 (else `429`), each field with a
-length limit, control characters refused. The last 500 are kept in memory only; losing them loses a
-hint.
+Anybody who reaches that listener can post, so no status, metric or match uses it. Since 0.5 a decision is also
+kept and teaches the [estimate](#which-job-is-asked-for) which jobs a route is for, and holds a slot in it for
+up to 3 minutes. At most 4 KB, 5 a second over all senders after a burst of 50 (else `429`), each field with a
+length limit, control characters refused.
 
 ### Why a job waits
 
@@ -511,7 +511,7 @@ jobs go on. A spending limit at GitHub is the hard cap.
 | `shadow` | today's rules; the estimate's choice is recorded beside them |
 | `on` | the estimates; today's rules when there is no usable answer |
 
-**Not usable** is: no answer within 3 seconds, not `200`, not the expected JSON, or no estimate for an own
+**Not usable** is: no answer within 3 seconds, not `200`, not the expected JSON, or no estimate for a
 candidate that is up. A partial answer would favour whatever it covers. If no own candidate is up and no source joins, the rules
 decide too: they know how to wait for a machine that is off. The log and the decision say why the estimate was not used.
 
@@ -531,7 +531,7 @@ estimate would have saved by its own numbers, in total and per machine. Those ar
 | --- | --- | --- |
 | `:7800` agents | `POST /agent/v1/report` | the machines, through the HTTPS proxy |
 | `:7801` admin | UI, JSON API, SSE | the browser, through the HTTPS proxy |
-| `:7802` internal | `/status/*.json`, `/metrics`, `/healthz`; planned: `POST /decisions` | the same host or network only |
+| `:7802` internal | `/status/*.json`, `/metrics`, `/healthz`, `POST /decisions`, `POST /estimate` | the same host or network only |
 
 `/status` has no login, because `runner-route` sends no credentials. That is why it has its own
 listener, which is never published.
@@ -583,6 +583,7 @@ SQLite, one file in `/data`:
   report on the recorder's turn; as the CPU is the mean of a minute, the rows cover the time without gaps. It is
   apart from `machine_states`, which would get a row for every report. A finished job's load is that of its machine
   between its start and its end.
+- `decisions`: at, run id, what the action posted, and the estimate it was based on, as JSON.
 - `repos`: id, name, last successful poll, the day back to which its runs were listed.
 
 Rows older than `history_days` are deleted daily. A machine is offline after 60 s without a report.
@@ -631,7 +632,9 @@ SSE. Tailwind v4 with a `@telperion/palette` theme, `@telperion/ng-pack` (`fetch
    jobs with their age. Below: the queue, longest wait first, with the labels each job waits for.
    Then GitHub-hosted and unknown-machine jobs, if any.
 2. **History.** Finished jobs, filtered by repo, machine and result; each links to GitHub.
-3. **Use.** Per machine and per repo over 1, 7 or 30 days: use, jobs and how long they ran, wait,
+3. **Routing.** What `runner-route` decided in the last 7 days and
+   [how good the estimates were](#what-is-kept-and-the-page). Only with `github`.
+4. **Use.** Per machine and per repo over 1, 7 or 30 days: use, jobs and how long they ran, wait,
    duration, failure rate. Read again every minute. Without `github` it has the machines' use only.
 
 If GitHub cannot be reached, the page says how old the job data is and keeps showing the machines.
@@ -670,6 +673,8 @@ apps/switchyard/
   internal/match      job labels → machine
   internal/notify     tells the event streams that something changed
   internal/stats      the numbers above
+  internal/estimate   when each candidate would finish a job
+  internal/routing    keeps the decisions, and compares estimates with what happened
   internal/config     YAML
   internal/store      SQLite, migrations
   internal/api        JSON API, SSE
@@ -677,7 +682,7 @@ apps/switchyard/
   internal/demo       made-up machines and jobs
   internal/web        embedded UI
   ui/                 Angular app (Nx project switchyard-ui)
-  test/contract       the real runner-route against the status answers
+  test/contract       the real runner-route against the status answers and the estimates
   test/fakegithub     serves githubtest to a running server
   test/fakehistory    a busy month in a database, for the memory check
   test/rss            memory check

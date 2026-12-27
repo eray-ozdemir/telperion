@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/telperiontech/telperion/apps/switchyard/internal/decisions"
 )
 
 // key is a job as it comes back run after run. Repo is in lower case.
@@ -70,6 +72,7 @@ func (m *model) at(k key, place string) (seconds float64, basis string) {
 }
 
 // task is what is known of the jobs that a request is about.
+// Its keys are those of one model: another one may not have them any more.
 type task struct {
 	known   []key // the jobs themselves
 	similar []key // others that stand in for them while none is known
@@ -126,6 +129,11 @@ func (m *model) task(repo, workflow, route string, named []string) task {
 		}
 	}
 	return t
+}
+
+// routed is the task of the jobs that a decision is for.
+func (m *model) routed(d decisions.Decision) task {
+	return m.task(d.Repo, d.Workflow, d.Route(), d.Jobs)
 }
 
 // one is the task of a single job that runs or waits.

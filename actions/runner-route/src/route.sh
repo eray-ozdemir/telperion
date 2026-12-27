@@ -116,7 +116,7 @@ estimate="$(estimate_choose "$config" "$needs" "$groups" "$hosted" "$job" "$chos
 [ -n "$estimate" ] || estimate=null
 if jq -e '.mode == "on" and .choice != ""' <<<"$estimate" >/dev/null; then
   chosen="$(jq -c .chosen <<<"$estimate")"
-elif jq -e '.choice // "" != ""' <<<"$estimate" >/dev/null; then
+elif jq -e '(.choice // "") != ""' <<<"$estimate" >/dev/null; then
   log_info "  estimate (shadow): $(jq -r '"\(.choice), \(.reason)" + (if .choice == .rules then "; the rules agree" else "" end)' <<<"$estimate")"
 fi
 choice_log "$needs" "$groups" "$chosen" >&2
@@ -128,7 +128,9 @@ verdict="$(jq -nc --argjson c "$chosen" --argjson groups "$groups" --argjson nee
   | (if any($fit[]; .state == "busy") then "all busy" else "no matching machine takes jobs now" end) as $full
   | if $c == null then {decision: "none", reason: $missing}
     elif $estimate.mode == "on" and $estimate.choice != "" then
-      {decision: (if $c.kind == "hosted" then "fallback" elif $c.state == "free" then "idle" else "queue" end), reason: $estimate.reason}
+      (if $c.kind == "hosted" then {decision: "fallback", reason: $estimate.reason}
+       elif $c.state == "free" then {decision: "idle", reason: $estimate.reason, log: ", \($estimate.reason)"}
+       else {decision: "queue", reason: "queued on \($c.name), \($estimate.reason)"} end)
     elif $c.kind == "group" then
       {free: {decision: "idle", reason: "has room"},
        busy: {decision: "queue", reason: "all busy; queued on \($c.name) (\($c.words))"},
@@ -148,7 +150,7 @@ group="$(jq -r '.group // ""' <<<"$chosen")"
 runner="$(jq -c '.runner' <<<"$chosen")"
 
 case "$decision" in
-  idle) log_info "  $(jq -r .name <<<"$chosen"): chosen" ;;
+  idle) log_info "  $(jq -r .name <<<"$chosen"): chosen$(jq -r '.log // ""' <<<"$verdict")" ;;
   fallback) log_info "  $reason: $target" ;;
   *) log_info "  $reason" ;;
 esac

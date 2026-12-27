@@ -77,6 +77,7 @@ test_estimate_on_can_prefer_a_queue_to_a_free_machine() {
   answer 240 800 425 420
   estimated
   assert_chosen desktop '["self-hosted","desktop-box"]' queue
+  assert_log "queued on desktop, estimated to be done first, in 425 s"
 }
 
 test_estimate_shadow_records_and_changes_nothing() {
@@ -104,6 +105,7 @@ estimate_unusable() {
   estimated
   assert_chosen laptop '["self-hosted","laptop-box"]' idle
   assert_log "no estimate, so the rules decide: $1"
+  assert_no_log "estimate (shadow)"
   assert_eq "report" "$(posted decisions .estimate)" "$(jq -nc --arg u "$1" '{mode: "on", rules: "laptop", unused: $u}')"
 }
 

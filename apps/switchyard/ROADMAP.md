@@ -83,6 +83,18 @@ Value: a job lands on a machine that can build it, or waits for one.
 
 Value: whether a machine with free slots really has room, and the data for an estimate of when a job would be done.
 
+## Phase 6 (0.5, with runner-route 1.5): the machine that is done first
+
+**Built,** not released. The design is in [DESIGN.md](DESIGN.md#estimated-finish-time-05-with-runner-route-15).
+
+- Server: an estimate per candidate from history, slots and load, `POST /estimate`, slots held for jobs just routed, decisions kept.
+- `runner-route`: `estimate` with the modes `off`, `shadow` and `on`, and `sources` with limits and conditions for hosted runners.
+- UI: the Routing page.
+- **Order of the move:** the server first, then `runner-route` in any order with the config. Some days of `shadow`, then `on`.
+- **Still to check,** live: how far the estimates are off, and whether the guessed slowdown fits real machines.
+
+Value: a job no longer goes to a loaded machine because it has a free slot, and hosted minutes are used where they help.
+
 ## Later, if wanted
 
 - Webhooks that wake a poll.

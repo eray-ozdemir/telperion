@@ -110,6 +110,26 @@ func TestReservations(t *testing.T) {
 	}
 }
 
+// The last run of a job grows too old for the model while a slot is held for it.
+func TestReservationsOutliveTheModel(t *testing.T) {
+	for name, named := range map[string][]string{"known": {"build"}, "like the others": nil} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			w.past("build", "desktop", 10, 4, 4, 4)
+			w.refresh()
+			first := request(1, "desktop", "laptop")
+			first.Jobs = named
+			w.ask(first)
+			w.ran = nil
+			w.past("test", "laptop", 10, 2, 2)
+			w.refresh()
+			if c, _ := w.ask(request(2, "desktop", "laptop")).Of("desktop"); c.Seconds == nil {
+				t.Errorf("no estimate: %+v", c)
+			}
+		})
+	}
+}
+
 func TestQueueWait(t *testing.T) {
 	w := newWorld(t)
 	w.past("build", "desktop", 0, 10, 10, 10)

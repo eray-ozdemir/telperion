@@ -18,8 +18,7 @@ const (
 // reservation holds the slots of jobs that were routed and are not there yet.
 type reservation struct {
 	id      string // of the run and its route
-	runID   int64
-	repo    string
+	of      decisions.Decision
 	machine string
 	labels  []string
 	task    task
@@ -56,13 +55,20 @@ func (rs reservations) find(id string) (reservation, bool) {
 	return rs[i], true
 }
 
+// rework finds the jobs again in a new model.
+func (rs reservations) rework(m *model) {
+	for i := range rs {
+		rs[i].task = m.routed(rs[i].of)
+	}
+}
+
 // settle ends those that are over: their jobs are among the unfinished ones, or
 // too much time has passed.
 func (rs *reservations) settle(open []jobs.Placed, now time.Time) {
 	for i, r := range *rs {
 		there := 0
 		for _, j := range open {
-			if j.RunID == r.runID && strings.EqualFold(j.Repo, r.repo) && !j.Created.Before(r.at.Add(-skew)) && decisions.SameLabels(j.Labels, r.labels) {
+			if j.RunID == r.of.RunID && strings.EqualFold(j.Repo, r.of.Repo) && !j.Created.Before(r.at.Add(-skew)) && decisions.SameLabels(j.Labels, r.labels) {
 				there++
 			}
 		}

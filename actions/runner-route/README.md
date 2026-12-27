@@ -3,7 +3,8 @@
 A composite GitHub Action that decides **where a later job runs**. The job says what it needs
 (`linux`, `android`, `xcode`), each group of your self-hosted runners says what it offers, and the
 action picks the best match: a group that has room, else a GitHub-hosted runner, else a group to
-wait for. The owner can be an organization or a personal account (see [Owners](#owners)).
+wait for. With [estimated finish times](#estimated-finish-times) it can pick the machine that would be done
+first instead. The owner can be an organization or a personal account (see [Owners](#owners)).
 
 The rules stay in one config file on the runner that runs this action, so changing one (order,
 machines, what they offer, the quota) never touches the workflows that use it.
@@ -23,7 +24,7 @@ jobs:
       runner: ${{ steps.route.outputs.runner }}
     steps:
       - id: route
-        uses: telperiontech/telperion/actions/runner-route@runner-route-v1.4.0
+        uses: telperiontech/telperion/actions/runner-route@runner-route-v1.5.0
         with:
           profile: ci
           needs: linux android # leave it out for an ordinary Linux job
@@ -59,6 +60,7 @@ container's environment), so the workflows only name a profile and what they nee
 | --- | --- | --- |
 | `profile` | `default` | Key in the config's `profiles`: the machines to consider, in order of preference. |
 | `needs` | `linux` | What the job needs, see [above](#needs). |
+| `job` | | Only for [estimates](#estimated-finish-times): the names of the later jobs this decision is for, one a line. Usually not needed. |
 | `config` | env `RUNNER_ROUTE_CONFIG` | Path of the JSON config on the runner. |
 | `token` | env `RUNNER_ROUTE_TOKEN` | Token that can list the owner's self-hosted runners and, with `fallback_quota`, read its billing usage. See [Owners](#owners) for the permissions. |
 | `owner` | `github.repository_owner` | Organization or personal account whose runners are listed. |
@@ -140,12 +142,14 @@ fetched for another reason than the token, it logs a warning and goes on without
 | `hosted.<name>` | Optional. A GitHub-hosted runner: `runs_on` (a label or an array), `offers`, `usd_per_minute`. Every profile may use every one of them. Without it, `fallback` is the only one. |
 | `when_busy` | Optional. `"fallback"` (default) or `"queue"`: whether a busy machine is preferred to a hosted runner of unknown cost. See [The decision](#the-decision). |
 | `fallback_quota` | Optional, only with `when_busy: "queue"`: `{"included_usd": <n>, "reserve_usd": <n>}`. See [The hosted quota](#the-hosted-quota). |
+| `estimate` | Optional: `{"mode": "off" \| "shadow" \| "on", "url": "<url>"}`. See [Estimated finish times](#estimated-finish-times). |
+| `sources` | Optional, only for `estimate`: limits and conditions for hosted runners. See [Sources](#sources). |
 | `report_url` | Optional. Where the decision is posted, see [Reporting the decision](#reporting-the-decision). |
 
 The config is checked before anything else; all problems of its shape are reported at once.
 A profile naming an unknown target and an `accept`, `free` or `capacity` rule that is not
-valid jq are errors too. v1.0.0 to v1.3.0 ignore `hosted`, `groups` and `report_url`, so one file
-serves old and new versions.
+valid jq are errors too. v1.0.0 to v1.3.0 ignore `hosted`, `groups` and `report_url`, and v1.4.0 `estimate` and
+`sources`, so one file serves old and new versions.
 
 `hosted` is for GitHub's standard runners. Larger runners cost money for public repositories too,
 which the quota rule does not know. GitHub's `ubuntu-24.04` image has the Android SDK, so it can offer
@@ -259,6 +263,80 @@ runner-route: profile 'ci' tries: laptop, desktop; the job needs linux
 runner-route: target=desktop group=desktop runner=["self-hosted","desktop-box"] decision=queue
 ```
 
+### Estimated finish times
+
+A free slot says little: a machine with room can be so loaded that another one is done first. With `estimate` the action asks
+a service when each candidate would finish the job. [Switchyard](../../apps/switchyard/README.md#estimated-finish-times) (0.5 and later) answers:
+
+```json
+"report_url": "http://panel.example.com/decisions",
+"estimate": { "mode": "shadow", "url": "http://panel.example.com/estimate" }
+```
+
+| `mode` | Who decides |
+| --- | --- |
+| `off` (default) | [the rules](#the-decision); nothing is asked |
+| `shadow` | the rules; what the estimates would have chosen is logged and reported |
+| `on` | the estimates; the rules when there is no usable answer |
+
+With `on`, the machine with the **shortest estimate** gets the job, even if it has to queue there while another one has a
+free slot. Equal ones: the fewest offers not asked for, then profile order. A hosted runner gets it when a [source](#sources) joins.
+
+```
+runner-route: profile 'ci' tries: laptop, desktop; the job needs linux
+  estimate for laptop: 800 s (waits 8 s, then 240 s × 3.3; history)
+  estimate for desktop: 425 s (waits 95 s, then 300 s × 1.1; elsewhere)
+  desktop: chosen, estimated to be done first, in 425 s
+```
+
+- **No usable answer** is: none within 3 seconds, not `200`, not the expected JSON, or no estimate for a candidate that is up. The rules
+  then decide exactly as with `off`; the log and the report say why.
+- A machine that is off or refused is not considered. If all are and no source joins, the rules decide where the job waits.
+- **Which job** a decision is for is learned from earlier runs, which needs `report_url`. Name them in the input `job` when two routes of
+  one workflow choose the same runner: the names as shown on the run, without what a matrix adds.
+- No token is sent. The request has the names of the repo, the workflow and its jobs, and the labels.
+
+#### Sources
+
+A source says which runners may take jobs up to which amount a month, and when it joins. Without `sources` the defaults apply,
+here for 12 USD included and a reserve of 1:
+
+```json
+"sources": {
+  "own":           { "runners": "targets" },
+  "included":      { "runners": "hosted", "monthly_usd": 6, "joins": { "slower_than": 3, "saves_minutes": 4 } },
+  "included_rest": { "runners": "hosted", "monthly_usd": 5, "joins": { "own_full": true } },
+  "paid":          { "runners": "hosted", "monthly_usd": 0, "joins": { "slower_than": 5 } }
+}
+```
+
+So the first half of the included quota is used when every own machine would take more than 3 times the job's normal duration
+and a hosted runner is done at least 4 minutes earlier; the rest, up to the reserve, when no own machine has a free slot; and nothing is
+paid. Write only what differs. This adds up to 20 USD of paid minutes a month, for jobs that every own machine would slow down more than 5 times:
+
+```json
+"sources": { "paid": { "monthly_usd": 20 } }
+```
+
+| Field | Description |
+| --- | --- |
+| `runners` | `"targets"` or `"hosted"`. Needed for a source with another name than the four. |
+| `monthly_usd` | How much of the month's use the source is for. The amounts are stacked in this order, your own sources last. `0` is off, `null` no limit. |
+| `joins.slower_than` | Every own machine's estimate is more than this many times the normal duration, and the hosted one is shorter |
+| `joins.saves_minutes` | The hosted estimate is at least this much shorter than the best own one |
+| `joins.own_full` | `true`: no own machine that is up has a free slot |
+
+- All conditions of `joins` must hold; `null` takes one of the defaults away. A source without any never joins, except when no own machine is up: then
+  no condition counts, only the amount.
+- **Below half of the quota,** full machines alone are no reason for a hosted runner: the job queues while that is estimated to be quick enough. To
+  change that, set `included.monthly_usd` to `0`; `included_rest` then has the whole quota.
+- **Without `fallback_quota`** hosted runners join when the own ones are full with `when_busy: "fallback"`, and never with `"queue"`.
+- **The month's use** is that of [the hosted quota](#the-hosted-quota). The report lags by hours, so for the last 3 days the
+  minutes Switchyard saw count where they are more, at `usd_per_minute`. If the report cannot be read, no source with a limit joins.
+- **An amount is where new jobs stop, not a hard cap:** running jobs go on, and Switchyard sees only the repos it watches. Set a budget
+  at GitHub as well before you allow paid minutes.
+- For a public repository standard runners are free, so no amount counts.
+
 ### Autoscaled runners
 
 With an autoscaler (GitHub runner scale sets and the tools built on them), a runner is
@@ -360,8 +438,20 @@ the jobs that wait.
   "decision": "queue", "reason": "all busy; queued on desktop/android (capacity 2)" }
 ```
 
-When nothing offers the needs, `decision` is `none` and `runner` is empty. It waits 2 seconds at most
+Since 1.5 it also has `workflow`, `route_job` and `jobs` (the input `job`), and with `estimate` the comparison:
+
+```json
+"estimate": { "mode": "shadow", "id": "k3v9", "rules": "desktop/android", "choice": "laptop/android", "source": "own" }
+```
+
+`unused` in it says why there was no usable answer. When nothing offers the needs, `decision` is `none` and `runner` is empty. It waits 2 seconds at most
 and sends no token. A failure is one line in the log and changes nothing.
+
+### Upgrading from 1.4
+
+Change the version in `uses`. Without `estimate` in the config every decision is the same, and nothing more is asked;
+only the report has the workflow's and the route job's name besides. For estimates, update Switchyard first, set `shadow` for some days, look
+at its Routing page, then set `on`.
 
 ### Upgrading from 1.3
 
@@ -417,11 +507,11 @@ Layout: `action.yml` (inputs, outputs, one bash step) → `src/route.sh` (the de
 → `src/lib/` (`config.sh` validation, `needs.sh` the input, `owner.sh` the owner's kind and
 endpoints, `runners.sh` the runner list, `status.sh` the status endpoint, `groups.sh` one target's
 groups and their state, `hosted.sh` and `quota.sh` the hosted runners, `choice.sh` the decision
-table, `report.sh`, `api.sh` GitHub API calls, `log.sh`).
+table, `estimate.sh` and `sources.sh` the estimated finish times, `report.sh`, `api.sh` GitHub API calls, `log.sh`).
 
 ## Releases
 
-Tags `runner-route-v<semver>`. Pin a tag, e.g. `@runner-route-v1.4.0`; a release never
+Tags `runner-route-v<semver>`. Pin a tag, e.g. `@runner-route-v1.5.0`; a release never
 moves an existing tag. Breaking changes to inputs, outputs or the config raise the major
 version.
 
