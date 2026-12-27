@@ -64,7 +64,7 @@ export function registryToken(registry, { env = process.env, npmrc = readText(jo
 export async function installDependencies({ root, image, config, packages }) {
 	const request = installRequest(root, config, packages);
 	const volume = dependencyVolume(config.name, request);
-	await ensure('volume', volume, config.name);
+	await ensure('volume', volume, { [LABELS.project]: config.name });
 
 	const inVolume = ['--volume', `${volume}:/workspace`];
 	if (await quiet(...CONFINED_RUN, '--network', 'none', ...inVolume, image, 'test', '-e', '/workspace/.complete') !== null) {
@@ -76,7 +76,7 @@ export async function installDependencies({ root, image, config, packages }) {
 	}
 
 	const network = `${config.name}-install`;
-	await ensure('network', network, config.name);
+	await ensure('network', network, { [LABELS.project]: config.name });
 	// Install scripts are third-party code, so both steps are behind the same firewall as an app
 	const firewall = await quiet('run', '--detach', '--rm', '--init', '--read-only', '--cap-drop', 'ALL', '--cap-add', 'NET_ADMIN', '--security-opt', 'no-new-privileges:true', '--user', 'root',
 		'--pull', 'never', '--tmpfs', '/tmp', '--tmpfs', '/run', '--memory', '64m', '--network', network, '--env', 'EGRESS=public', '--label', `${LABELS.project}=${config.name}`, image, 'confine-network');

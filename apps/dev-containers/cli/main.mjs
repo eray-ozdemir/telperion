@@ -1,9 +1,7 @@
 // The CLI of the development containers (README.md). It comes out of the image that also holds the containers' scripts,
 // and a project's bootstrap file runs it on the host. Only Node built-ins: nothing from npm runs here.
 
-import { statSync } from 'node:fs';
-import { basename, join } from 'node:path';
-
+import { checkoutName, composeProjects } from './checkout.mjs';
 import { commands } from './commands.mjs';
 import { readConfig } from './config.mjs';
 import { DevError } from './errors.mjs';
@@ -16,12 +14,12 @@ const USAGE = `Commands:
   tunnel [stop]        make the apps and services with a subdomain public, or stop that
   stop [app...]        stop this checkout's app containers
   recreate [app...]    delete them with their source copy and caches; the next run makes them again
+  info                 this checkout's environment as JSON: slot, addresses, Compose projects
+  exec <service> <command...>
+                       run a command in the container of a service, or of an app
+  list                 the environments of all checkouts, and who has which slot
+  prune [checkout...]  show what worktrees that no longer exist left behind; "prune --delete" deletes it
   clean                delete dependency volumes and images that no container uses any more`;
-
-/** `main` for the main checkout, the folder's name for a linked worktree (its .git is a file) */
-const checkoutName = (root) => statSync(join(root, '.git'), { throwIfNoEntry: false })?.isFile()
-	? basename(root).toLowerCase().replace(/[^a-z0-9_-]+/g, '-')
-	: 'main';
 
 /** @param {{ image: string, root: string, args: string[] }} options the image this CLI came from, and the checkout */
 export async function main({ image, root, args: [command, ...args] }) {
@@ -32,7 +30,7 @@ export async function main({ image, root, args: [command, ...args] }) {
 		const packages = readPackages(root);
 		const config = readConfig(root, packages);
 		const checkout = checkoutName(root);
-		await commands[command]({ image, root, packages, config, checkout, project: `${config.name}-${checkout}` }, ...args);
+		await commands[command]({ image, root, packages, config, checkout, projects: composeProjects(config.name, checkout) }, ...args);
 	} catch (error) {
 		if (!(error instanceof DevError)) {
 			throw error;

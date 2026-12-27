@@ -23,6 +23,10 @@ node .workspace/dev.mjs infra stop           # stop it; "infra reset" also delet
 node .workspace/dev.mjs tunnel               # make the apps and services with a subdomain public; "tunnel stop" ends it
 node .workspace/dev.mjs stop [app...]        # stop this checkout's apps from another terminal
 node .workspace/dev.mjs recreate [app...]    # delete the containers with their source copy and caches; the next run makes them again
+node .workspace/dev.mjs info                 # this checkout's environment as JSON: slot, addresses, Compose projects
+node .workspace/dev.mjs exec <service> <command...>   # run a command in the container of a service, or of an app
+node .workspace/dev.mjs list                 # the environments of all checkouts, and who has which slot
+node .workspace/dev.mjs prune [checkout...]  # show what deleted worktrees left behind; "prune --delete" deletes it
 node .workspace/dev.mjs clean                # delete dependency volumes and dev-containers images that no container uses any more
 ```
 
@@ -83,7 +87,8 @@ one. Paths are relative to the root of the repository. The packages come from `p
 | --- | --- |
 | `name` | Prefix of the project's containers, volumes and networks; unique on the machine |
 | `registry` | A private npm registry: `host` (with a path if it has one), `scope`, and `tokenEnv`, a variable that holds the token. Without it the token is the `//<host>/:_authToken` line of `~/.npmrc`; no other line is used. |
-| `infrastructure` | The Compose file that `infra` starts, as the Compose project `name` |
+| `slots` | How many checkouts can run at the same time, 1 to 6, default 4. See [Environments](#environments). |
+| `infrastructure` | The Compose file that `infra` starts, for every checkout on its own |
 | `services.<service>.ports` | The ports of a service in that file, written as an app's. The first is its address. See [Infrastructure](#infrastructure). |
 | `services.<service>.subdomain` | Its name in the tunnel |
 | `tunnel` | `server`, `zone` and `identity`, see [Tunnel](#tunnel) |
@@ -97,10 +102,91 @@ one. Paths are relative to the root of the repository. The packages come from `p
 | `apps.<app>.uses` | The `services` it connects to; needs `egress` `public` |
 | `apps.<app>.debugPorts` | The same, but refused from everywhere except this machine |
 | `apps.<app>.envFile` | The app's `.env`, read as Node reads it. The container gets the values, not the file. |
-| `apps.<app>.env` | Variables that differ inside Docker; they win over `envFile`. No secrets: this file is committed. |
+| `apps.<app>.env` | Variables that differ inside Docker; they win over `envFile`. `${DEV_<NAME>_URL}` and `_HOST` are addresses, as in a [template](#the-env-files). No secrets: this file is committed. |
 | `apps.<app>.egress` | `none` (default) or `public`, see [Isolation](#isolation) |
 | `apps.<app>.memory` | Default `3g` |
 | `apps.<app>.export` | `{ "from": ..., "to": ... }`, see [Exporting a build](#exporting-a-build) |
+
+### Environments
+
+Every checkout of the repository, the main one and each git worktree, has an environment of its own: its apps, its infrastructure
+with its own databases, its networks and its tunnel. Several run at the same time, and an app reaches only what is in its own.
+
+**Addresses belong to a slot, data to the checkout.** Redirect URIs and webhooks have to be registered by name somewhere, so there
+are few names and they are used again. A running checkout has one of the `slots`:
+
+| | Slot 1 | Slot 2 | Slot n |
+| --- | --- | --- | --- |
+| Host port, for `"4010:3000"` | 4010 | 14010 | + (n - 1) × 10000 |
+| Port in the container | 3000 | 3000 | the same |
+| Device in the tunnel | `pc` | `pc-2` | `pc-<n>` |
+| Address | `https://api.pc.alice.dev.shop.example.com` | `https://api.pc-2.alice.dev.shop.example.com` | |
+
+- **A checkout gets a slot** with `run`, `infra`, `tunnel` or `env`, and keeps it while anything of it runs. After that the slot is
+  free. `infra` keeps running until `infra stop`, so it keeps the slot too.
+- **Which one:** the one it holds, else its last one if that is free, else the first free one. Worktrees come to slot 1 last, so the
+  main checkout usually has it; it is not reserved.
+- **When all are taken**, the command fails and names the checkouts that have them. Nobody's environment is stopped for another's.
+- **`env` while nothing runs** picks a slot in the same way and writes its addresses, but does not hold it. If another checkout
+  takes it before the next start, that start gets another slot and corrects the `.env` files.
+- **The addresses follow.** `run`, `infra` and `tunnel` first bring the `.env` files up to date: a line changes only if it is exactly
+  what `env` writes for another slot. Secrets, filled-in values and lines somebody changed stay; a changed address is reported.
+- **Ports of all slots must be free** and valid: `slots` × 10000 above the highest one at most 65535, and no port of a slot may be
+  another one of the project.
+- Do not end `DEV_DEVICE` in a number (`pc-2`): that is the name of a slot of `pc`.
+
+Who has which slot is not written down anywhere: it is what Docker runs, by the containers' labels. The CLI chooses under a lock
+(the container `<name>-slot-lock`, which ends with the CLI) and holds the slot with a small container until the first real one runs,
+so two checkouts can start at the same moment. `<name>-<checkout>-slot` is a container that never starts and remembers the last slot.
+
+An address that is *stored*, in a database for example (the redirect URI of an OIDC client), does not follow. Register the
+addresses of all slots there, or set it from the `.env` when the service starts. The same goes for other services' consoles, and for
+a secret that belongs to one address, like a webhook's: it is another one in each slot.
+
+#### For scripts
+
+Container names, ports and Compose projects differ from checkout to checkout. `info` prints them as JSON, and nothing else on stdout:
+
+```json
+{
+  "name": "shop",
+  "checkout": "task-a",
+  "path": "/home/alice/shop/worktrees/task-a",
+  "slot": 2,
+  "running": true,
+  "base": "pc-2.alice.dev.shop.example.com",
+  "composeProjects": { "apps": "shop-task-a", "infrastructure": "shop-task-a-infra" },
+  "addresses": { "DEV_API_URL": "https://api.pc-2.alice.dev.shop.example.com", "DEV_API_HOST": "api.pc-2.alice.dev.shop.example.com", "DEV_POSTGRES_URL": "http://localhost:14030", "DEV_POSTGRES_HOST": "localhost:14030" },
+  "apps": {
+    "api": { "url": "https://api.pc-2.alice.dev.shop.example.com", "host": "api.pc-2.alice.dev.shop.example.com", "ports": [{ "host": 14010, "container": 3000 }], "debugPorts": [], "running": false, "container": null }
+  },
+  "services": {
+    "postgres": { "url": "http://localhost:14030", "host": "localhost:14030", "ports": [{ "host": 14030, "container": 5432 }], "running": true, "container": "shop-task-a-infra-postgres-1" }
+  }
+}
+```
+
+`base` is `null` without a tunnel, `url` and `host` without a port. `running` says that the checkout holds the slot; otherwise it is
+its last one, still free. `info` takes no slot: a checkout that never had one, or whose last one is another's now, gets an error
+instead of addresses that lead elsewhere. It has no value of a `.env` file and no token.
+
+`exec` replaces `docker exec <container name>`, with its input, output and exit code:
+
+```bash
+node .workspace/dev.mjs exec postgres psql -U admin -d shop < seed.sql
+```
+
+For logs: `docker compose --project-name <composeProjects.infrastructure> logs`.
+
+#### What a deleted worktree leaves
+
+`git worktree remove` does not know of containers and volumes. `list` shows every environment, and `prune` the containers, networks
+and volumes of those whose folder is gone. It deletes them only as `prune --delete`, databases included, and nothing ever runs it by
+itself. An environment whose folder Docker does not tell is deleted only by name, one that still has its folder never: there,
+`infra reset` and `recreate` do that.
+
+An environment is named after the worktree as git knows it (`.git/worktrees/<name>`), so it stays the same when the folder moves. A
+new worktree with the name of a deleted one gets what that one left: prune first.
 
 ### Several packages in one container
 
@@ -177,12 +263,14 @@ declared once, in `dev-containers.json`:
 }
 ```
 
-The Compose file then has the services without `ports` and without the apps' networks; the CLI adds both when it starts them.
+The Compose file then has the services without `ports` and without the apps' networks; the CLI adds both when it starts them. Every
+checkout starts the file for itself, so it cannot have what is the same for all: `container_name`, published `ports`, `network_mode:
+host`, and volumes or networks that are `external` or have a `name`. `infra` refuses these and says what to change.
 
 - **An address is the same everywhere.** `localhost:4013` is the identity provider in the browser, for tools on the host and
-  inside the containers of the apps that use it. An OIDC issuer has to be one address for the browser and the server, and one
+  inside the containers of the apps that use it; in slot 2 it is `localhost:14013` in all three. An OIDC issuer has to be one address for the browser and the server, and one
   `.env` fits the container and a build that runs on the host.
-- **An app reaches only what it `uses`.** Every app has a network of its own, `<name>-app-<app>`, and a service joins those of
+- **An app reaches only what it `uses`.** Every app has a network of its own, `<name>-<checkout>-app-<app>`, and a service joins those of
   its users, so the apps do not reach each other. There a service also has its own name (`postgres:5432`).
 - **A service is named as in the Compose file.** One with `network_mode: service:<other>` is found through that other one.
 
@@ -208,7 +296,9 @@ with this image, which `infra` passes in as `DEV_CONTAINERS_IMAGE`:
     depends_on: { postgres-net: { condition: service_healthy, restart: true } }
 ```
 
-Other commands on the same file (`docker compose ... logs`) do not know the variable; that is what the default after `:-` is
+The file can also use the addresses, by the names they have in a [template](#the-env-files): `ISSUER_URL: ${DEV_IDP_URL:-}`.
+
+Other commands on the same file (`docker compose ... config`) do not know these variables; that is what the default after `:-` is
 for.
 
 ### Tunnel
@@ -228,7 +318,7 @@ DEV_DEVICE=pc
 FRP_GATE_TOKEN=...
 ```
 
-`tunnel` then makes them public at `https://<subdomain>.pc.alice.dev.shop.example.com`, and prints the addresses. The subdomain
+`tunnel` then makes them public at `https://<subdomain>.pc.alice.dev.shop.example.com`, and prints the addresses; in another [slot](#environments) than the first, `pc-2` and so on. The subdomain
 `""` is the domain itself. A list gives one app several: `["api", "npm"]`. Without a `dev.env` everything is on localhost. **A
 name in the tunnel is open to the whole internet**: give no database a `subdomain`. Debug ports are never tunnelled.
 
@@ -259,14 +349,16 @@ PAYMENT_API_KEY=<the key of your sandbox account>
 | any other `<…>` | The same, and `env` lists it while it is empty |
 | anything else | As it is |
 
-A key that only the `.env` has is kept, at the end. In a worktree without a `.env`, the main checkout's is the current one: they
-share one database, whose content may need the same secrets. Values are never printed. After `env`, start the apps and `infra`
-again: they read the files at their start.
+A key that only the `.env` has is kept, at the end. What a developer filled in (`<optional: …>` and any other `<…>`) comes from the
+main checkout's `.env` while the worktree's does not have the key. Generated and shared secrets do not: a worktree has databases of
+its own, so it has secrets of its own. Neither do the keys that are not in the template, which can hold another environment's address.
+Values are never printed. After `env`, start the apps and `infra` again: they read the files at their start.
 
 ## How it works
 
-The apps of a checkout are one Compose project: `<name>-main` for the main checkout, `<name>-<folder>` for a worktree. An app
-has three containers, kept between runs:
+The apps of a checkout are one Compose project: `<name>-main` for the main checkout, `<name>-<worktree>` for a worktree. Its
+infrastructure is another: `<name>` for the main checkout, `<name>-<worktree>-infra` for a worktree. An app has three containers, kept
+between runs; only `<app>-net` and the networks go when nothing of the checkout runs, as Docker has a limited number of networks:
 
 | Container | |
 | --- | --- |
@@ -293,10 +385,56 @@ versions baked into the image would need a new image for every project's update.
 
 **Tool caches** in `node_modules` (`.cache`, `.vite`, `.vite-temp`, `.astro`, `.tmp`) are kept in the app's volume.
 
-**Worktrees** run side by side as long as they run different apps, because an app's ports are fixed. Starting an app that
-another checkout runs stops with that checkout's name.
+**Worktrees** run side by side, each in its own [environment](#environments).
 
 **The CLI** is copied out of the image into `~/.cache/dev-containers/<image id>` on first use.
+
+## From 0.3 to 0.4
+
+In 0.3 all checkouts shared one infrastructure and one set of addresses.
+
+1. **The Compose file:** remove `container_name`, published `ports` (they go to `services` in `dev-containers.json`), and `external` and
+   `name` of volumes and networks. `infra` lists what is left to do.
+2. **Ports:** those of all slots must be valid and free, or set `slots`. With `"slots": 1` only one checkout runs at a time.
+3. **Scripts:** use `info` and `exec` instead of container names, ports and `docker compose --project-name <name>`.
+4. **Whatever has addresses registered** needs those of every slot.
+5. **Run `infra` once in the main checkout**, also if it runs: the services join the new networks and get the labels of the slot.
+6. **In every worktree** run `env` and `infra`, and create its database as for a new developer.
+
+**The data:** nothing is moved or deleted. The main checkout's infrastructure keeps the Compose project `<name>`, so it goes on with the
+volumes that all checkouts shared. A worktree starts with empty ones.
+
+A volume that had a `name` of its own or was `external` stays where it is, but the main checkout uses `<name>_<key>` from now on. To
+take the data along, stop what uses the old one and copy it:
+
+```bash
+docker volume create --label com.docker.compose.project=shop --label com.docker.compose.volume=postgres_data shop_postgres_data
+docker run --rm -v old_name:/from:ro -v shop_postgres_data:/to alpine cp -a /from/. /to
+```
+
+**Checkouts that still have 0.3** can run next to those with 0.4. They know no slots: they always have the addresses of slot 1 and share the
+Compose project `<name>`, which is the main checkout's infrastructure. A checkout with 0.4 sees them and takes another slot.
+
+- **0.4 has slot 1, and 0.3 starts the same app:** 0.3 refuses, and names the checkout that runs it.
+- **0.4 has slot 1, and 0.3 starts another app:** 0.3 does not notice, and both are behind one set of addresses. The next `run`, `infra`,
+  `tunnel` or `env` of the checkout with 0.4 stops with the name of the other. Stop one of the two.
+- **0.4 has slot 1, and 0.3 starts `infra`:** Docker reports a port that is taken, unless that infrastructure is the main checkout's (below).
+
+What the commands of 0.3 do to what 0.4 runs:
+
+| 0.3 command | A worktree with 0.4 | The main checkout with 0.4 |
+| --- | --- | --- |
+| `run` | safe | safe |
+| `stop`, `recreate` | safe: only their own checkout's apps, never a database | safe |
+| `clean` | safe: only what no container uses. An image or dependency volume that is unused right now is fetched again. | the same |
+| `infra` | safe, or a taken port in slot 1 | **takes its services over**: the data stays, but they are at slot 1 and on the networks of 0.3, so its apps do not reach them. `infra` in the main checkout takes them back. |
+| `infra stop` | safe | **stops its services** |
+| `infra reset` | safe | **deletes its data** |
+| `tunnel`, `tunnel stop` | safe | **replaces or stops its tunnel** |
+
+So while branches with 0.3 need the infrastructure, leave the main checkout's to them, and work with 0.4 in worktrees. Once the main
+checkout runs its own with 0.4, do not use `infra` and `tunnel` of 0.3 any more, and merge the update into the branches you still work
+on. `clean` of 0.4 deletes the old networks when nothing uses them.
 
 ## Isolation
 
@@ -306,7 +444,7 @@ Docker socket, no token, no other app's source or variables, and cannot change `
 | | `egress: none` | `egress: public` |
 | --- | --- | --- |
 | Internet, DNS | no | yes |
-| Home network, this machine, other projects' containers | no | no |
+| Home network, this machine, containers of other projects and checkouts | no | no |
 | The services it `uses`, and other containers on its own network | no, but they reach the app | yes |
 
 **Not blocked:**
@@ -336,7 +474,8 @@ DEV_CONTAINERS_IMAGE=dev-containers:local node .workspace/dev.mjs run web   # in
 The ports and networks of a service come from `uses` ([forward-ports](image/bin/forward-ports),
 [infrastructure.mjs](cli/infrastructure.mjs)).
 
-The integration test makes projects named `dc-fixture-*`, uses the ports 10590-10595 and deletes what it made.
+The integration tests make projects named `dc-fixture-*` (one plays 0.3 with its labels and lookups), use the ports 10590-10595 and, for the second slot, 20590-20595, and delete
+what they made.
 
 A tag `dev-containers-v<x.y.z>` publishes `ghcr.io/telperiontech/dev-containers`; the summary of that run has the `IMAGE` line
 for the bootstrap file.

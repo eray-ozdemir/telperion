@@ -35,9 +35,15 @@
 				}
 			}
 		},
+		"slots": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 6,
+			"description": "How many checkouts can run at the same time. Each has the ports below plus 10000 for every slot after the first, and a tunnel device of its own: pc, pc-2, ... Default: 4."
+		},
 		"infrastructure": {
 			"$ref": "#/definitions/path",
-			"description": "The Compose file of the databases and the like, started by `infra`. What the apps use of it is in `services`."
+			"description": "The Compose file of the databases and the like, started by `infra`. Every checkout has its own. What the apps use of it is in `services`; it has no `container_name`, no published ports and no `external` or named volumes and networks."
 		},
 		"services": {
 			"type": "object",
@@ -47,7 +53,7 @@
 		},
 		"tunnel": {
 			"type": "object",
-			"description": "An frp server that makes apps and services with a `subdomain` public: https://<subdomain>.<device>.<user>.<zone>",
+			"description": "An frp server that makes apps and services with a `subdomain` public: https://<subdomain>.<device>.<user>.<zone>, with <device>-2, ... in the other slots",
 			"required": ["server", "zone"],
 			"additionalProperties": false,
 			"properties": {
@@ -105,7 +111,7 @@
 			}
 		},
 		"port": {
-			"description": "A port, or \"<host port>:<container port>\" when they differ. Always published on 127.0.0.1 only.",
+			"description": "A port, or \"<host port>:<container port>\" when they differ. Always published on 127.0.0.1 only. The host port is that of slot 1.",
 			"type": ["integer", "string"],
 			"minimum": 1,
 			"maximum": 65535,
@@ -145,7 +151,7 @@
 				"env": {
 					"type": "object",
 					"additionalProperties": { "type": "string" },
-					"description": "Variables that differ inside Docker, over those of `envFile`. This file is committed: no secrets."
+					"description": "Variables that differ inside Docker, over those of `envFile`. `${DEV_<NAME>_URL}` and `${DEV_<NAME>_HOST}` are addresses, as in `envTemplates`. This file is committed: no secrets."
 				},
 				"egress": {
 					"enum": ["none", "public"],

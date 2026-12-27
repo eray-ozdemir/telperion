@@ -37,6 +37,7 @@ const INFRASTRUCTURE = `services:
     network_mode: service:echo-net
     depends_on: { echo-net: { condition: service_healthy } }
     command: ["node", "-e", "require('http').createServer((q, s) => s.end(JSON.stringify(q.headers))).listen(8080)"]
+    user: root
     volumes: ["data:/data"]
   frps:
     image: ghcr.io/telperiontech/docker-frp:1.3.2-server
@@ -45,13 +46,14 @@ volumes:
   data:
 `;
 
-export const files = ({ name, port, linker }) => ({
+export const files = ({ name, port, linker, slots = 2 }) => ({
 	'.gitignore': 'node_modules/\ndist/\n.env\n*.secret\ndev.env\n',
 	'.npmrc': `node-linker=${linker}\n`,
 	'package.json': { name: 'fixture', private: true, packageManager: 'pnpm@10.30.0', engines: { node: '>=22' }, pnpm: { onlyBuiltDependencies: ['esbuild'] } },
 	'pnpm-workspace.yaml': "packages:\n  - 'apps/*'\n  - 'libs/*'\n",
 	'dev-containers.json': {
 		name,
+		slots,
 		registry: { host: 'registry.example.com', scope: '@example', tokenEnv: 'FIXTURE_TOKEN' },
 		infrastructure: 'infrastructure.yml',
 		services: { echo: { ports: [`${port + 2}:8080`], subdomain: 'echo.shop' } },

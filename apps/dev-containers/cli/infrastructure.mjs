@@ -2,7 +2,8 @@
 // It goes to Compose over stdin, as a second file on top of the project's.
 
 import { endpointsOf, tunnelled } from './addresses.mjs';
-import { appNetwork } from './docker.mjs';
+import { MAIN } from './checkout.mjs';
+import { appNetwork, checkoutLabels, environmentLabels, LABELS } from './docker.mjs';
 import { DevError } from './errors.mjs';
 
 /** The frp client of the tunnel: https://github.com/telperiontech/telperion/tree/main/apps/docker-frp */
@@ -58,10 +59,22 @@ export function frpcConfig(config, identity) {
 }
 
 /**
- * @param composed the project's Compose file as `docker compose config` shows it
- * @param identity whose tunnel (addresses.mjs), or undefined for none
+ * The labels of the file's volumes. Compose offers to delete a volume whose definition changed, so one that exists keeps the
+ * labels it was made with, whatever they are. The main checkout's get none, as 0.3 gave them none and may start the same file.
  */
-export function infrastructureDefinition(config, composed, identity) {
+const volumeLabels = (composed, existing, fresh) => Object.fromEntries(Object.entries(composed.volumes ?? {}).map(([key, { name }]) => {
+	const made = existing.find((volume) => volume.name === name);
+	const labels = made ? Object.fromEntries(Object.entries(LABELS).map(([label, id]) => [id, made[label]])) : fresh;
+	return [key, { labels: Object.fromEntries(Object.entries(labels).filter(([, value]) => value)) }];
+}));
+
+/**
+ * @param context what main.mjs knows about the checkout, with its slot; `identity` says whose tunnel, undefined for none
+ * @param composed the project's Compose file as `docker compose config` shows it
+ * @param existing the volumes of this Compose project that there are (environments.mjs)
+ */
+export function infrastructureDefinition(context, composed, existing = []) {
+	const { config, identity } = context;
 	const apps = Object.values(config.apps);
 	const services = Object.values(config.services).map((service) => ({ ...service, owner: networkOwner(composed, service.name) }));
 	const users = (name) => apps.filter(({ uses }) => uses.includes(name));
@@ -74,11 +87,13 @@ export function infrastructureDefinition(config, composed, identity) {
 		return [name, { ports: its.flatMap(({ ports }) => ports.map(publish)), networks: Object.fromEntries([...Object.keys(its[0].owner.networks).map((key) => [key, { aliases: its.map((service) => service.name) }]), ...joined]) }];
 	}));
 
+	const labels = environmentLabels(context, 'infrastructure');
 	const targets = new Set(endpointsOf(config).filter(({ subdomain }) => subdomain !== undefined).map(({ target }) => target));
 	const tunnel = identity && {
 		services: {
 			frpc: {
 				image: FRPC_IMAGE,
+				labels,
 				profiles: ['tunnel'],
 				restart: 'unless-stopped',
 				env_file: [identity.file],
@@ -94,8 +109,9 @@ export function infrastructureDefinition(config, composed, identity) {
 	};
 
 	return {
-		services: { ...owners, ...tunnel?.services },
-		networks: Object.fromEntries(apps.map(({ name }) => [networkKey(name), { external: true, name: appNetwork(config.name, name) }])),
+		services: { ...Object.fromEntries(Object.keys(composed.services).map((name) => [name, { labels, ...owners[name] }])), ...tunnel?.services },
+		volumes: volumeLabels(composed, existing, context.checkout === MAIN ? {} : checkoutLabels(context)),
+		networks: Object.fromEntries(apps.map(({ name }) => [networkKey(name), { external: true, name: appNetwork(context, name) }])),
 		...(tunnel && { configs: tunnel.configs }),
 	};
 }

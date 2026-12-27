@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { placeholdersOf, readIdentity } from '../../cli/addresses.mjs';
+import { composeProjects } from '../../cli/checkout.mjs';
 import { composeDefinition } from '../../cli/compose.mjs';
 import { readConfig } from '../../cli/config.mjs';
 import { frpcConfig, infrastructureDefinition } from '../../cli/infrastructure.mjs';
@@ -22,7 +23,7 @@ const read = ({ apps = APPS, files = {}, ...rest } = {}) => {
 	});
 	const packages = readPackages(root);
 	const config = readConfig(root, packages);
-	return { root, packages, config, identity: readIdentity(root, config), image: 'i', checkout: 'main', project: 'shop-main' };
+	return { root, packages, config, identity: readIdentity(root, config), image: 'i', checkout: 'main', projects: composeProjects('shop', 'main') };
 };
 
 describe('config', () => {
@@ -73,13 +74,14 @@ describe('addresses', () => {
 
 describe('infrastructure', () => {
 	const context = read();
-	const { services, networks, configs } = infrastructureDefinition(context.config, COMPOSED, context.identity);
+	const { services, networks, configs } = infrastructureDefinition(context, COMPOSED);
+	const wiring = ({ ports, networks: its }) => ({ ports, networks: its });
 
 	test('a service joins the apps that use it, on the container that has its network', () => {
-		assert.deepEqual(services.idp, { ports: ['127.0.0.1:4013:8080'], networks: { back: { aliases: ['idp'] }, 'app-api': { aliases: ['idp'] } } });
-		assert.deepEqual(services['postgres-net'], { ports: ['127.0.0.1:4030:5432'], networks: { default: { aliases: ['postgres'] }, 'app-api': { aliases: ['postgres'] } } });
-		assert.equal(services.postgres, undefined);
-		assert.deepEqual(networks['app-api'], { external: true, name: 'shop-app-api' });
+		assert.deepEqual(wiring(services.idp), { ports: ['127.0.0.1:4013:8080'], networks: { back: { aliases: ['idp'] }, 'app-api': { aliases: ['idp'] } } });
+		assert.deepEqual(wiring(services['postgres-net']), { ports: ['127.0.0.1:4030:5432'], networks: { default: { aliases: ['postgres'] }, 'app-api': { aliases: ['postgres'] } } });
+		assert.deepEqual(wiring(services.postgres), { ports: undefined, networks: undefined });
+		assert.deepEqual(networks['app-api'], { external: true, name: 'shop-main-app-api' });
 	});
 	test('the tunnel reaches what has a subdomain and nothing else', () => {
 		assert.deepEqual(Object.keys(services.frpc.networks), ['app-web', 'app-api', 'back']);
@@ -89,15 +91,15 @@ describe('infrastructure', () => {
 		]);
 	});
 	test('the token stays in dev.env', () => assert.ok(!JSON.stringify([services, configs, context.identity]).includes('must-not-leak')));
-	test('no tunnel without a dev.env', () => assert.equal(infrastructureDefinition(context.config, COMPOSED, undefined).services.frpc, undefined));
+	test('no tunnel without a dev.env', () => assert.equal(infrastructureDefinition({ ...context, identity: undefined }, COMPOSED).services.frpc, undefined));
 	test('the server and its port', () => assert.match(frpcConfig(context.config, context.identity), /^serverAddr = "gate\.example\.com"\nserverPort = 7000\n/));
 	test('a service the file does not have, or that has no network, is named', () => {
-		assert.throws(() => infrastructureDefinition(context.config, { services: {} }, undefined), /services\.idp: the infrastructure file has no service "idp"/);
-		assert.throws(() => infrastructureDefinition(context.config, { services: { idp: { network_mode: 'host' } } }, undefined), /"idp" is on no network/);
+		assert.throws(() => infrastructureDefinition(context, { services: {} }), /services\.idp: the infrastructure file has no service "idp"/);
+		assert.throws(() => infrastructureDefinition(context, { services: { idp: { network_mode: 'host' } } }), /"idp" is on no network/);
 	});
-	test('an app finds them on its own localhost, at the ports of the host', () => {
+	test('an app finds them and itself on its own localhost, at the ports of the host', () => {
 		const forwards = (name) => JSON.parse(composeDefinition(context, context.config.apps[name], 'serve', 'deps').services[`${name}-app`].environment.FORWARD_PORTS);
-		assert.deepEqual(forwards('api'), [{ port: 4013, host: 'idp', to: 8080 }, { port: 4030, host: 'postgres', to: 5432 }]);
+		assert.deepEqual(forwards('api'), [{ port: 4013, host: 'idp', to: 8080 }, { port: 4030, host: 'postgres', to: 5432 }, { port: 4010, host: '127.0.0.1', to: 3000 }]);
 		assert.deepEqual(forwards('web'), []);
 	});
 });
