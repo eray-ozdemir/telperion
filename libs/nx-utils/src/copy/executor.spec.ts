@@ -3,10 +3,10 @@ import { existsSync } from 'fs';
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
-import sharp = require('sharp');
 
 import executor from './executor';
 import { resizeTargets } from './resize-targets';
+import { sharp } from './sharp';
 import { CopyExecutorSchema } from './schema';
 
 vi.setConfig({ testTimeout: 20_000 });
