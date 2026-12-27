@@ -18,6 +18,14 @@ Keywords: rxjs, rxjs-operators, observable, operators, reactive, reactive-progra
 - `CacheByKey` *interface* — The cache of {@link cacheByKey}
 - `CacheByKeyOptions` *interface* — Options of {@link cacheByKey}
 
+## `@telperion/rx-utils/current-value`
+
+- `currentValue` *function* — Reads what an Observable has to say right now: the last value it emits while being subscribed, or `fallback` when it emits none. It subscribes and leaves at once.
+
+## `@telperion/rx-utils/defer-abortable`
+
+- `deferAbortable` *function* — Creates an Observable of work that listens to an `AbortSignal`, and aborts it when the subscriber leaves before the work has ended.
+
 ## `@telperion/rx-utils/defer-maybe-async`
 
 - `deferMaybeAsync` *function* — Creates an Observable that calls `factory` on each subscription and lifts what it returns (a value, a Promise or an Observable) with {@link fromMaybeAsync}.
@@ -47,6 +55,7 @@ Keywords: rxjs, rxjs-operators, observable, operators, reactive, reactive-progra
 - `FinalErrorClassifier` *type* — Tells whether an error is final: why it is (any value but `null` or `undefined`, e.g. a reason code), or `null`/`undefined` for an error worth retrying. It may answer at once, as a Promise or as an Observable (its first value counts; one that completes without a value means "not final"), e.g. when the reason is in a response body that must be read first. The answer is lifted with `fromMaybeAsync`, so even one given at once arrives a microtask later.
 - `holdTrue` *function* — Lets `true` through at once and `false` only after it has held for `holdTime`: a hysteresis for flags that should not flicker, e.g. "speaking" through the pauses between words, or "busy" between requests.
 - `mapTo` *function* — Maps every source value to the same constant: shorthand for `map(() => value)`.
+- `oneByOne` *function* — Hands on one value at a time: a value that arrives while the subscriber still handles an earlier one waits until that is done. For a stream whose subscriber feeds it, such as commands that cause commands.
 - `pluck` *function* — Emits the value found by following `keys` into each source value: `pluck('a', 'b')` emits `value?.a?.b`.
 - `retryUnlessFinal` *function* — Resubscribes to the source after every error, after `delay(attempt, error)` milliseconds, except a final one: an error that `classify` gives a reason for passes on at once.
 - `shareLast` *function* — Shares one subscription to the source and replays its last value to every new subscriber.

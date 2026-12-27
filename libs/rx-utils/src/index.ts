@@ -1,5 +1,7 @@
 export * from './acquire';
 export * from './from-abortable';
+export * from './current-value';
+export * from './defer-abortable';
 export * from './defer-maybe-async';
 export * from './from-callback';
 export * from './from-maybe-async';
