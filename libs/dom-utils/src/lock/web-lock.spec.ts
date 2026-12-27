@@ -1,4 +1,4 @@
-import { firstValueFrom, lastValueFrom } from 'rxjs';
+import { concat, firstValueFrom, lastValueFrom, type Observable, of, Subject, throwError, toArray } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { WebLocksUnavailableError } from './errors';
@@ -119,6 +119,173 @@ describe('WebLock', () => {
 
     await expect(firstValueFrom(lock.hold())).rejects.toBe(error);
     await expect(firstValueFrom(lock.held())).rejects.toBe(error);
+  });
+
+  describe('run()', () => {
+    const lockOf = () => new WebLock('lock', { locks: new FakeLocks().context() });
+    const isHeld = (lock: WebLock) => firstValueFrom(lock.held());
+
+    it('calls the work only once it holds the lock, on each subscription', async () => {
+      const lock = lockOf();
+      const work = vi.fn(async () => isHeld(lock));
+      const holder = lock.hold().subscribe();
+      const run$ = lock.run(work);
+
+      await settled();
+      expect(work).not.toHaveBeenCalled();
+
+      const first = firstValueFrom(run$);
+
+      await settled();
+      expect(work).not.toHaveBeenCalled();
+
+      holder.unsubscribe();
+      await expect(first).resolves.toBe(true);
+      expect(work).toHaveBeenCalledTimes(1);
+
+      await lastValueFrom(run$);
+      expect(work).toHaveBeenCalledTimes(2);
+    });
+
+    it('relays every value, and lets go when the work completes', async () => {
+      const lock = lockOf();
+      const work = new Subject<number>();
+      const observer = { next: vi.fn(), complete: vi.fn() };
+
+      lock.run(() => work).subscribe(observer);
+      await settled();
+      work.next(1);
+      work.next(2);
+      await settled();
+      expect(observer.next.mock.calls).toEqual([[1], [2]]);
+      expect(observer.complete).not.toHaveBeenCalled();
+      expect(await isHeld(lock)).toBe(true);
+
+      work.complete();
+      await settled();
+      expect(observer.complete).toHaveBeenCalledTimes(1);
+      expect(await isHeld(lock)).toBe(false);
+    });
+
+    it.each<[string, () => Promise<number> | Observable<number>, number[]]>([
+      ['a Promise', async () => 1, [1]],
+      ['a synchronous Observable', () => of(1, 2, 3), [1, 2, 3]],
+      ['an empty Observable', () => of(), []],
+    ])('completes and lets go after %s', async (_, work, values) => {
+      const lock = lockOf();
+
+      await expect(lastValueFrom(lock.run(work).pipe(toArray()))).resolves.toEqual(values);
+      await settled();
+      expect(await isHeld(lock)).toBe(false);
+    });
+
+    it.each<[string, (error: Error) => Promise<number> | Observable<number>]>([
+      ['rejects', error => Promise.reject(error)],
+      ['errors', error => concat(of(1), throwError(() => error))],
+      ['throws', error => { throw error; }],
+    ])('passes on the error and lets go when the work %s', async (_, fail) => {
+      const lock = lockOf();
+      const error = new Error('boom');
+      const work = vi.fn(() => fail(error));
+
+      await expect(lastValueFrom(lock.run(work, { unavailable: 'run' }))).rejects.toBe(error);
+      await settled();
+      expect(await isHeld(lock)).toBe(false);
+      expect(work).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the queue on unsubscribe, and never starts the work', async () => {
+      const locks = new FakeLocks().context();
+      const lock = new WebLock('lock', { locks });
+      const work = vi.fn(async () => 1);
+      const error = vi.fn();
+      const holder = lock.hold().subscribe();
+      const waiting = lock.run(work).subscribe({ error });
+
+      await settled();
+      waiting.unsubscribe();
+      expect((await locks.query()).pending).toEqual([]);
+
+      holder.unsubscribe();
+      await settled();
+      expect(work).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+    });
+
+    it('stops the work and lets go on unsubscribe', async () => {
+      const lock = lockOf();
+      const work = new Subject<number>();
+      const running = lock.run(() => work).subscribe();
+
+      await settled();
+      expect(work.observed).toBe(true);
+
+      running.unsubscribe();
+      expect(work.observed).toBe(false);
+      await settled();
+      expect(await isHeld(lock)).toBe(false);
+    });
+
+    it('runs the work of two contexts one after the other', async () => {
+      const locks = new FakeLocks();
+      const [a, b] = [new Subject<string>(), new Subject<string>()];
+      const works = { a: vi.fn(() => a), b: vi.fn(() => b) };
+      const values: string[] = [];
+
+      new WebLock('lock', { locks: locks.context() }).run(works.a).subscribe(value => values.push(value));
+      new WebLock('lock', { locks: locks.context() }).run(works.b).subscribe(value => values.push(value));
+      await settled();
+      expect(works.a).toHaveBeenCalledTimes(1);
+      expect(works.b).not.toHaveBeenCalled();
+
+      a.next('a');
+      a.complete();
+      await settled();
+      expect(works.b).toHaveBeenCalledTimes(1);
+
+      b.next('b');
+      expect(values).toEqual(['a', 'b']);
+    });
+
+    it.each([undefined, {}, { unavailable: 'error' }] as const)('errors without starting the work where there are no Web Locks, with the options %o', async options => {
+      vi.stubGlobal('navigator', {});
+
+      const work = vi.fn(async () => 1);
+
+      await expect(lastValueFrom(new WebLock('lock').run(work, options))).rejects.toThrow(WebLocksUnavailableError);
+      expect(work).not.toHaveBeenCalled();
+    });
+
+    it('runs the work without the lock where there are no Web Locks, when told to', async () => {
+      vi.stubGlobal('navigator', {});
+
+      const work = vi.fn(() => of(1, 2));
+
+      await expect(lastValueFrom(new WebLock('lock').run(work, { unavailable: 'run' }).pipe(toArray()))).resolves.toEqual([1, 2]);
+      expect(work).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['with locks', () => ({ locks: new FakeLocks().context() })],
+      ['without locks', () => ({})],
+    ])('does not take an error of the work for missing locks, %s', async (_, navigator) => {
+      vi.stubGlobal('navigator', navigator());
+
+      const error = new WebLocksUnavailableError();
+      const work = vi.fn(() => Promise.reject(error));
+
+      await expect(lastValueFrom(new WebLock('lock').run(work, { unavailable: 'run' }))).rejects.toBe(error);
+      expect(work).toHaveBeenCalledTimes(1);
+    });
+
+    it('passes on an error of the browser without starting the work', async () => {
+      const error = new DOMException('sandboxed', 'SecurityError');
+      const locks = { request: () => Promise.reject(error), query: () => Promise.reject(error) };
+      const work = vi.fn(async () => 1);
+
+      await expect(lastValueFrom(new WebLock('lock', { locks }).run(work, { unavailable: 'run' }))).rejects.toBe(error);
+      expect(work).not.toHaveBeenCalled();
+    });
   });
 
   it('uses navigator.locks by default', async () => {

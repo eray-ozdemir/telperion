@@ -46,4 +46,20 @@ describe('Difference Function', () => {
     expect(difference(foo, bar)).toEqual([3, 3]);
     expect(difference(foo, bar, true)).toEqual([3, 1, 2, 3]);
   });
+
+  it('should find NaN', () => {
+    expect(difference([NaN, 1, NaN], [NaN])).toEqual([1]);
+    expect(difference([NaN, 1, NaN], [NaN], true)).toEqual([1, NaN]);
+  });
+
+  it('should remove a value as often as the substraction has it', () => {
+    expect(difference([1, 1, 1, 2], [1, 1], true)).toEqual([1, 2]);
+  });
+
+  it('should take readonly lists', () => {
+    const foo: readonly number[] = [1, 2];
+    const bar: ReadonlySet<number> = new Set([1]);
+
+    expect(difference(foo, bar)).toEqual([2]);
+  });
 });

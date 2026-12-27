@@ -1,27 +1,34 @@
 import type { HttpClient } from '@angular/common/http';
 import type { Signal } from '@angular/core';
+import type { ActionContext as WorkContext, ActionResult, ActionStrategy } from '@telperion/action';
 import type { FetcherSignal } from '@telperion/ng-pack/fetcher-signal';
 import type { ErrorCodeMessages, Fetcher, FetcherError } from '@telperion/ng-pack/utils';
 import type { Observable, ObservableInput } from 'rxjs';
 
-/**
- * How an {@link ActionSignal} handles a run that arrives while another one is in flight
- *
- * - `exhaust` (default): ignores it, like a button that can't be pressed twice (`exhaustMap`)
- * - `concat`: queues it and starts it once the earlier runs settled (`concatMap`)
- * - `merge`: starts it at once, next to the others (`mergeMap`)
- * - `switch`: cancels the running one and starts the new one (`switchMap`)
- */
-export type ActionStrategy = 'exhaust' | 'concat' | 'merge' | 'switch';
+export type {
+  ActionFailure,
+  ActionInput,
+  ActionResult,
+  ActionStrategy,
+  ActionSuccess,
+  ActionValue,
+} from '@telperion/action';
 
 /**
- * What a request may use, each resolved when the request reads it: a request that reads neither
+ * What a request may use. `http` and `fetcher` are resolved when the request reads them: a request that reads neither
  * (`getUserMedia`, a messenger request, IndexedDB, …) needs no `HttpClient`. When a read fails
  * (no `provideHttpClient()`), the run fails with the injector's error, in `error` and `message`.
  *
  * @template E Error type of the fetcher's results
  */
-export interface ActionContext<E = FetcherError> {
+export interface ActionContext<E = FetcherError> extends WorkContext {
+  /**
+   * Aborted when the run is cancelled during its request: a newer run takes its place (`switch`) or
+   * the injector is destroyed. An `Observable` is unsubscribed anyway; pass it to work that returns
+   * a `Promise` (`fetch`, …), or call `signal.throwIfAborted()` between the calls of a request.
+   */
+  readonly signal: AbortSignal;
+
   /**
    * Angular's `HttpClient`: an `Observable` whose error fails the run when it is returned
    */
@@ -48,12 +55,14 @@ export interface ActionSignalOptions<Input, Result, E = FetcherError> {
    * when it completes without one).
    *
    * @param input The input of the run
-   * @param context `http` and `fetcher`, resolved when read
+   * @param context `http` and `fetcher`, resolved when read, and the `signal` of the run
    */
   request: (input: Input, context: ActionContext<E>) => ObservableInput<Result>;
 
   /**
-   * What happens to a run while another one is in flight
+   * What happens to a run while another one is in flight: it is ignored (`exhaust`), waits for its
+   * turn (`concat`), runs next to it (`merge`) or replaces it (`switch`); with `trailing` only the
+   * newest waiting run is kept. `join` shares the run in flight, which looks like `exhaust` here.
    *
    * @default 'exhaust'
    */
@@ -67,7 +76,8 @@ export interface ActionSignalOptions<Input, Result, E = FetcherError> {
   reloads?: readonly FetcherSignal<unknown>[];
 
   /**
-   * Inputs that run the action, next to `run()`: e.g. a `Subject` the template feeds
+   * Inputs that run the action, next to `run()`: e.g. a `Subject` the template feeds. Its
+   * error is reported as uncaught; `run()` goes on working.
    */
   runs?: Observable<Input>;
 
@@ -123,30 +133,6 @@ export type RejectTryCatchResult<Result> = IsTryCatchResult<Result> extends true
   : unknown;
 
 /**
- * A successful run: its input and its result
- */
-export interface ActionSuccess<Input, Result> {
-  readonly input: Input;
-  readonly value: Result;
-  readonly error?: never;
-}
-
-/**
- * A failed run: its input and its error
- */
-export interface ActionFailure<Input> {
-  readonly input: Input;
-  readonly error: unknown;
-  readonly value?: never;
-}
-
-/**
- * How a run ended. Every run gives a new object, so it can be the `source` of a `linkedSignal`
- * that resets after each run (e.g. closing a confirmation dialog).
- */
-export type ActionResult<Input, Result> = ActionSuccess<Input, Result> | ActionFailure<Input>;
-
-/**
  * A mutation (POST, PATCH, DELETE, …) or other work a user triggers, as signals: call the signal for the last successful result.
  *
  * - `run(input)` — starts a run (subject to `strategy`); safe to pass around, it does not use `this`
@@ -156,7 +142,8 @@ export type ActionResult<Input, Result> = ActionSuccess<Input, Result> | ActionF
  * - `error` — the error of the last run, `null` once a new run starts or after a success
  * - `message` — `error` as a message for the user (the `codes` option's text for its body's code,
  *   else the `messages` option's text for its status, else `describeHttpError`), or `null`
- * - `result` — how the last run ended, or `null`
+ * - `result` — how the last run ended, or `null`; a new object for every run, so it can be the `source`
+ *   of a `linkedSignal` that resets after each run (e.g. closing a confirmation dialog)
  * - `started` — emits the input of each run as it starts, before its request is sent
  * - `succeeded` — emits the result of each successful run
  * - `failed` — emits the error of each failed run, e.g. for `[tngResetOn]`; its input is in `settled`
@@ -175,13 +162,3 @@ export type ActionSignal<Input, Result> = Signal<Result | undefined> & {
   readonly failed: Observable<unknown>;
   readonly settled: Observable<ActionResult<Input, Result>>;
 };
-
-/**
- * The input type of an {@link ActionSignal}; of a union of actions, the union of their inputs
- */
-export type ActionInput<A> = A extends ActionSignal<infer Input, unknown> ? Input : never;
-
-/**
- * The result type of an {@link ActionSignal}; of a union of actions, the union of their results
- */
-export type ActionValue<A> = A extends ActionSignal<unknown, infer Result> ? Result : never;

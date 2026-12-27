@@ -4,6 +4,7 @@ export * from '@telperion/js-utils/array/chosen-or-first';
 export * from '@telperion/js-utils/array/chunk';
 export * from '@telperion/js-utils/array/compact';
 export * from '@telperion/js-utils/array/difference';
+export * from '@telperion/js-utils/array/drain';
 export * from '@telperion/js-utils/array/find-by-key';
 export * from '@telperion/js-utils/array/gather';
 export * from '@telperion/js-utils/array/intersection';

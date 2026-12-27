@@ -6,6 +6,7 @@ export * from './detect-final';
 export * from './exponential-moving-average';
 export * from './hold-true';
 export * from './map-to';
+export * from './one-by-one';
 export * from './pluck';
 export * from './retry-unless-final';
 export * from './share-last';

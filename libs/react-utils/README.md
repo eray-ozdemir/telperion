@@ -17,6 +17,32 @@ npm install @telperion/react-utils
 
 Import from the sub-path of the module you need, e.g. `@telperion/react-utils/hooks/previous.hook`.
 
+## Actions
+
+`useAction` binds an action of [`@telperion/action`](https://www.npmjs.com/package/@telperion/action) to a component: work started by a press, a submit or a stream, with one rule for overlapping starts and its state for the render. A double press sends one request. Needs React 18 or later; works in React Native too.
+
+```tsx
+import { useAction } from '@telperion/react-utils/hooks/action.hook';
+
+function RemoveButton({ teamId, user }: { teamId: string; user: User }) {
+  const removing = useAction((userId: string) => api.removeMember(teamId, userId), { after: () => members.reload() });
+
+  return (
+    <>
+      <button disabled={removing.pending} onClick={() => removing.run(user.id)}>Remove</button>
+      {removing.error !== null && <p role="alert">{describe(removing.error)}</p>}
+    </>
+  );
+}
+```
+
+- **State:** `pending`, `inputs`, `value`, `error`, `result`. **Methods:** `run`, `call`, `cancel`, `reset`. **Streams:** `started`, `succeeded`, `failed`, `settled`.
+- **No `useCallback`:** `work`, `by` and `after` are taken from the latest render when the action calls them. `strategy` is read once, on the first render.
+- **`runs`** is followed while the component is mounted, and anew when it changes: pass a stable Observable.
+- **Unmounting cancels.** An Observable is unsubscribed and `signal` is aborted. A Promise that does not listen to `signal` finishes in the background and its outcome is dropped.
+
+See [Actions](https://open-source.telperion.tr/react-utils/guides/actions).
+
 ## Fetching
 
 `useAutoFetch` loads data with the component and again when a dependency changes. A new load aborts the one still in flight, so a slow answer to an old query never overwrites a newer one.

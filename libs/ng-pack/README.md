@@ -281,7 +281,7 @@ Mutations (POST, PATCH, DELETE, …) as signals: the counterpart of `fetcherSign
 #### Key Features
 
 - 🚦 `pending`, `inputs`, `error`, `message`, `result` signals, and the last result as the signal's value
-- 🔒 `exhaust` by default (no double submits); `concat`, `merge` and `switch` strategies
+- 🔒 `exhaust` by default (no double submits); `concat`, `merge`, `switch` and `trailing` strategies
 - 🔁 Reloads the given `fetcherSignal`s after a success, pending until they have their new values
 - 🧩 One `request` returning an `Observable`/`Promise`; its context gives `http` and a `fetcher`, resolved only when read, so `getUserMedia` or a messenger request needs no `HttpClient`
 - 🛡️ Returning a fetcher's `[error, value]` tuple does not compile, so a failed call never passes as a success

@@ -39,7 +39,7 @@ pnpm add @telperion/dom-utils
 - 🛎️ **Custom events** — `defineEvent` makes events that work like native ones, running their source only while listened; ready ones for scrolling, size changes, pointer drags and close requests, along logical axes (`block`/`inline`, `start`/`end`)
 - ⚓ **`anchorPosition`** — Place a floating element next to its anchor where CSS anchor positioning is missing, with flipping
 - 🗄️ **Storage quota and persistence** — `storageUsage`, `storageUsages`, `persistStorage` and `storagePersisted` over `navigator.storage`, in windows, workers and Service Workers
-- 🔒 **`WebLock`** — A lock shared by every tab and worker of the origin, held while you are subscribed, e.g. to elect a leader; with `FakeLocks` for tests
+- 🔒 **`WebLock`** — A lock shared by every tab and worker of the origin, held while you are subscribed or while a piece of work runs, e.g. to elect a leader or refresh a session once; with `FakeLocks` for tests
 - 📶 **`meteredConnection`** — Whether the visitor likely pays for their traffic (cellular or data saver), as far as the browser says, and every change of it
 - 📐 **Iframe auto-sizing** — `IframeAutoSizeClient` / `IframeAutoSizeHost` size an `<iframe>` to its content, over `@telperion/messenger`
 - 📦 Tree-shakable imports by topic (`@telperion/dom-utils/media`) or per file (`@telperion/dom-utils/media/audio/audio-level`), see [Entry points](#entry-points)
@@ -526,18 +526,34 @@ const leader = new WebLock('my-app/leader');
 leader.hold().pipe(switchMap(() => connection$)).subscribe();
 ```
 
+For work that ends, `run` holds the lock just as long as the work takes:
+
+```typescript
+import { WebLock } from '@telperion/dom-utils/lock';
+import { fromFetch } from 'rxjs/fetch';
+
+// One tab at a time refreshes the session, also in browsers without Web Locks
+new WebLock('my-app/refresh')
+  .run(() => fromFetch('/api/session/refresh', { method: 'POST' }), { unavailable: 'run' })
+  .subscribe();
+```
+
 ```typescript
 new WebLock(name: string, options?: { locks?: WebLockManager }); // navigator.locks by default
 
 hold(): Observable<void>; // emits when this subscription has the lock, and holds it until unsubscribe
+run<T>(work: () => Promise<T> | Observable<T>, options?: { unavailable?: 'error' | 'run' }): Observable<T>; // the work's values, under the lock
 free(): Observable<void>; // emits once nobody holds it, then completes
 held(): Observable<boolean>; // whether somebody holds it now, then completes
 ```
 
 - Every subscription is a request of its own, also within one tab. Unsubscribing while it waits leaves the queue.
+- **`run` calls `work` once, when it has the lock**, and relays all its values. It lets go when the work completes or errors, or when you unsubscribe; unsubscribing while it waits means the work never starts. The tab that had the lock before may have done the job already, so check that inside the work.
+- Return an Observable from `work` when it must stop on unsubscribe: a Promise cannot be cancelled and goes on without the lock. Do not wait for the same lock inside the work: it would wait for itself.
 - **`free` waits in the same queue as `hold`:** when another tab waited for the lock before, that one gets it first, and `free` emits only after that one let go too.
 - `held` is a snapshot. To do something only while nobody else does, use `hold`.
-- **No Web Locks → `WebLocksUnavailableError`** from every method: a page that is not a secure context, Node before 24.5, an old browser. `hold` also errors when other code takes the lock away with `steal`.
+- **No Web Locks → `WebLocksUnavailableError`** from every method: a page that is not a secure context, Node before 24.5, an old browser. `run` with `unavailable: 'run'` runs the work without the lock instead; every other error, of the work or of the browser (e.g. a `SecurityError`), is passed on and never starts the work again.
+- `hold` and `run` also error, with an `AbortError`, when other code takes the lock away with `steal`.
 
 For tests, `FakeLocks` keeps the locks in memory, with contexts that can die as tabs do:
 

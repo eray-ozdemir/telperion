@@ -42,7 +42,8 @@ export function SessionStorageContextProvider({ appName, children }: PropsWithCh
  *
  * @param storeName - The store: saved as one sessionStorage key, `<appName>/<storeName>`
  * @param key - The key in the store
- * @param defaultValue - The value until the store has one
+ * @param defaultValue - The value while the store has none: until the first write, and again after `delete()`.
+ *   A stored `null`, `false`, `0` or `''` is a value. Read once per key, as `useState` reads its initial value
  * @returns `[value, set, { patch, delete, drop, push }]`
  */
 export function useSessionStorage<T>(storeName: string, key: string, defaultValue?: T) {

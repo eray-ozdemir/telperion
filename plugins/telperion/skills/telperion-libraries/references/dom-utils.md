@@ -106,6 +106,7 @@ Keywords: dom, utilities, utils, parents, web, html, elements, manipulation, sel
 - `WebLock` *class* — A Web Lock of the origin by name, as Observables: held for as long as you are subscribed.
 - `WebLockManager` *type* — The part of `navigator.locks` that {@link WebLock} uses
 - `WebLockOptions` *interface* — Options of {@link WebLock}
+- `WebLockRunOptions` *interface* — Options of {@link WebLock.run}
 - `WebLocksUnavailableError` *class* — There are no Web Locks here: Node before 24.5, a page that is not a secure context (`https:` or `localhost`), or an old browser. Nothing is known about other tabs then; decide whether to go on as if this context were the only one.
 
 ## `@telperion/dom-utils/media`

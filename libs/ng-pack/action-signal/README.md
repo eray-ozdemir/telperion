@@ -2,17 +2,19 @@
 
 Mutations (POST, PATCH, DELETE, …) as signals: the counterpart of [`fetcherSignal`](../fetcher-signal/README.md) for requests a user triggers. Work that is not an HTTP request (a message to another window, `getUserMedia`, IndexedDB, …) fits too.
 
+It is an [`action`](../../action/README.md) of `@telperion/action` bound to Angular: that package owns the runs, the strategies and the state, this one adds signals, `HttpClient`, reloads and messages.
+
 ## Features
 
 - 🚦 **Signals for every state** — `pending`, `inputs`, `error`, `message`, `result`, and the last result as the signal's value
-- 🔒 **No double submits** — runs go through `exhaustMap` by default; `concat`, `merge` and `switch` are one option away
+- 🔒 **No double submits** — a run during another one is ignored by default; `concat`, `merge`, `switch` and `trailing` are one option away
 - 🔁 **Reloads after success** — give the `fetcherSignal`s that show the changed data; the action stays pending until they have their new values
 - 🧩 **One request, any work** — `request` returns an `Observable` or a `Promise`; its context gives `http` and a `fetcher`, resolved only when read, so work that is not an HTTP request needs no `HttpClient`
 - 🛡️ **No silent successes** — returning a fetcher's `[error, value]` tuple does not compile
 - 📝 **Template-driven forms** — `(tngValidSubmit)="invite.run($event)"`, and `[tngResetOn]="invite.succeeded"` clears the form after a success
 - 💬 **Messages by code and status** — `codes: { LAST_OWNER: 'Keep one owner' }` and `messages: { 404: 'This board was deleted' }` word `message` for known refusals
 - 🧮 **State from several actions** — `foldActions(initial, [onSuccess(create, …), onSuccess(revoke, …)])` folds their outcomes into one signal
-- 🌊 **Reactive inside** — runs are a stream (`Subject` → strategy operator → `scan`); no flags are set in one method and read in another
+- 🌊 **Reactive inside** — the state is folded from the runs; no flags are set in one method and read in another
 
 ## Installation
 
@@ -100,12 +102,13 @@ export class MembersService {
 `request(input, context)` returns an `Observable` or a `Promise`: an error or a rejection fails the
 run, the last value is the result, and a run that completes without a value succeeds with `undefined`.
 
-The context has two getters, each resolved when the request reads it, not when the action is created:
+`http` and `fetcher` of the context are resolved when the request reads them, not when the action is created:
 
 | `context` | What it is |
 | --- | --- |
 | `http` | Angular's `HttpClient` |
 | `fetcher` | A [`constructFetcher()`](../utils/README.md) fetcher without retries, so a mutation is never sent twice (`fetcher.withRetry(…)` for retries) |
+| `signal` | An `AbortSignal`, aborted when the run is cancelled during its request: see [Cancelling a Promise](#cancelling-a-promise) |
 
 A request that reads neither needs no `HttpClient`; one that reads them without a provider fails that
 run with the injector's error.
@@ -180,8 +183,24 @@ export class CallComponent {
 }
 ```
 
-Use `exhaust` (the default) or `concat` for such work: `switch` and a destroyed injector unsubscribe
-from the run, which stops an `Observable` but cannot take back a `Promise` that has already started.
+### Cancelling a Promise
+
+`switch` and a destroyed injector cancel the request in flight. An `Observable` (`http`) is
+unsubscribed; a `Promise` goes on unless its work gets the context's `signal`:
+
+```ts
+readonly search = actionSignal({
+  strategy: 'switch',
+  request: async (text: string, { signal }) => {
+    const response = await fetch(`/api/search?q=${encodeURIComponent(text)}`, { signal });
+    return (await response.json()) as Found[];
+  },
+});
+```
+
+The calls of `fetcher` take no signal. In a request with several of them, `signal.throwIfAborted()`
+between two calls keeps a cancelled run from sending the next one. For work that cannot be stopped at
+all, use `exhaust` (the default) or `concat`: its result would be dropped, but the work still happens.
 
 ### Strategies
 
@@ -191,6 +210,23 @@ from the run, which stops an `Observable` but cannot take back a `Promise` that 
 | `'concat'` | waits and runs after the earlier ones | the running one |
 | `'merge'` | runs at once, in parallel | every running one |
 | `'switch'` | cancels the running request and replaces it | the new one |
+| `'trailing'` | waits, but only the newest waiting one is kept and runs next | the running one |
+| `'join'` | shares the running one: no second request is sent | at most one |
+
+`trailing` suits saving while someone types: at most one request at a time, and the last text always
+arrives. `join` differs from `exhaust` only for a caller that awaits the answer of its run, which an
+`actionSignal` has no method for: with `run()` they look the same. Use an `action` of `@telperion/action`
+and its `call()` for that.
+
+```ts
+readonly saveDraft = actionSignal({
+  strategy: 'trailing',
+  request: (text: string, { http }) => http.put<void>('/api/draft', { text }),
+});
+```
+
+A run started by a subscriber of `started`, `succeeded`, `failed` or `settled` is handled once every
+subscriber heard of that event, so the run that just settled is no longer in its way.
 
 ### Closing a dialog after a success
 
@@ -217,13 +253,18 @@ readonly removing = linkedSignal<ActionResult<string, void> | null, Member | nul
 
 Next to `run()`, the `runs` option takes an `Observable` of inputs, e.g. a `Subject` the template feeds.
 
+An error of that stream ends the stream, not the action: it is reported as uncaught (RxJS's
+`reportUnhandledError`, which Angular's `provideBrowserGlobalErrorListeners()` hands to the
+`ErrorHandler`), the signals stay readable and `run()` goes on working. Before `@telperion/action` it
+was thrown wherever a signal of the action was read. Put a `catchError` on the stream to handle it.
+
 ### Use outside an injection context
 
 Pass an `Injector` as the second argument.
 
 ### When the injector is destroyed
 
-No new runs start, and a request still in flight is cancelled. A run whose request already
+No new runs start, and a request still in flight is cancelled, with `pending` back to `false`. A run whose request already
 succeeded still reloads its fetchers and settles, so `succeeded` and `settled` reach subscribers
 outside the component even when a reload removes the component that holds the action (e.g. a
 deleted row).
@@ -424,9 +465,9 @@ readonly project = foldActions<Project>(initialProject, [
 | Option | Type | Description |
 | --- | --- | --- |
 | `request` | `(input, context: ActionContext<E>) => ObservableInput<Result>` | The request; an error or rejection fails the run, the last value is the result. See [The request](#the-request) |
-| `strategy` | `'exhaust' \| 'concat' \| 'merge' \| 'switch'` | See [Strategies](#strategies); default `'exhaust'` |
+| `strategy` | `'exhaust' \| 'concat' \| 'merge' \| 'switch' \| 'trailing' \| 'join'` | See [Strategies](#strategies); default `'exhaust'` |
 | `reloads` | `readonly FetcherSignal<unknown>[]` | Reloaded in parallel after each success; a failed reload does not fail the action |
-| `runs` | `Observable<Input>` | More inputs, next to `run()` |
+| `runs` | `Observable<Input>` | More inputs, next to `run()`. See [Inputs from a stream](#inputs-from-a-stream) |
 | `messages` | `Partial<Record<number, string>>` | `message` texts by HTTP status, before `describeHttpError`; over the `statuses` of `provideHttpErrorMessages` |
 | `codes` | `ErrorCodeMessages` | `message` texts (or functions of the body) by the body's `code`, before `messages`; over the `codes` of `provideHttpErrorMessages` |
 | `offline` | `string` | `message` when the request never got an answer (status `0`); default the provider's, else `'Cannot reach the server'` |
@@ -438,6 +479,7 @@ readonly project = foldActions<Project>(initialProject, [
 | --- | --- | --- |
 | `http` | `HttpClient` | Injected when read |
 | `fetcher` | `Fetcher<E>` | Made when read, without retries; `E` is `actionSignal`'s third type argument (`FetcherError` by default) |
+| `signal` | `AbortSignal` | Aborted when the run is cancelled during its request |
 
 ### `ActionSignal<Input, Result>`
 
@@ -448,7 +490,7 @@ readonly project = foldActions<Project>(initialProject, [
 | `reset()` | `void` | Forgets the last result, value and error; runs in flight go on |
 | `pending` | `Signal<boolean>` | Whether a run is in flight |
 | `inputs` | `Signal<readonly Input[]>` | Inputs of the runs in flight |
-| `error` | `Signal<unknown>` | The last run's error; `null` once a new run starts and after a success |
+| `error` | `Signal<unknown>` | The last run's error; `null` once a new run starts and after a success. A run that fails with `null` or `undefined` shows only in `message`, `result`, `failed` and `settled` |
 | `message` | `Signal<string \| null>` | `error` as the `codes` text for its body's code, else the `messages` text for its status, else through [`describeHttpError`](../utils/README.md#describe-http-error) |
 | `result` | `Signal<ActionResult \| null>` | `{ input, value }` or `{ input, error }` of the last run |
 | `started` | `Observable<Input>` | The input of each run as it starts (a run the `strategy` ignores never starts) |

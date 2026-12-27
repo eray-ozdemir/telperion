@@ -1,11 +1,11 @@
 /**
  * @jest-environment jsdom
  */
-import { BehaviorSubject, firstValueFrom } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, type Observable } from 'rxjs';
 import type { ReactiveStorageLookup } from './reactive-storage';
 import { ReactiveWebStorage } from './reactive-web-storage';
 
-/** Reading a store whose key changes over time: `lookup()`, and `get()` with an Observable key */
+/** Reading a store with `lookup()`, and with `get()` by a plain, a Promise and an Observable key */
 describe('ReactiveStorage key changes', () => {
 	let storage: ReactiveWebStorage;
 
@@ -53,6 +53,32 @@ describe('ReactiveStorage key changes', () => {
 			storage.lookup('device').subscribe((latest) => (read = latest)).unsubscribe();
 
 			expect(read?.('alice.id')).toBe('id-alice');
+		});
+	});
+
+	describe('get with a plain key', () => {
+		/** Everything `source` emits while it is being subscribed */
+		const emittedAtOnce = (source: Observable<unknown>) => {
+			const values: unknown[] = [];
+
+			source.subscribe((value) => values.push(value)).unsubscribe();
+
+			return values;
+		};
+
+		it('emits at once, synchronously, once the storage has answered', async () => {
+			await firstValueFrom(storage.lookup('device'));
+
+			expect(emittedAtOnce(storage.get('device', 'alice.id'))).toEqual(['id-alice']);
+			expect(emittedAtOnce(storage.get('device'))).toEqual([{ alice: { id: 'id-alice' }, bob: { id: 'id-bob' } }]);
+			expect(emittedAtOnce(storage.get('device', 'carol.id'))).toEqual([undefined]);
+		});
+
+		it('emits later while the storage has not answered yet', async () => {
+			const cold = new ReactiveWebStorage(localStorage, 'spec');
+
+			expect(emittedAtOnce(cold.get('device', 'alice.id'))).toEqual([]);
+			await expect(firstValueFrom(cold.get('device', 'alice.id'))).resolves.toBe('id-alice');
 		});
 	});
 

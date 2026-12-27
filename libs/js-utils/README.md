@@ -120,6 +120,21 @@ difference(base, ["a", "b"]); // ["c", "d", "c", "d"]
 difference(base, ["a", "b"], true); // ["c", "d", "a", "b", "c", "d"]
 ```
 
+Values compare as in a `Set`, so `NaN` is found too.
+
+#### [Drain](https://open-source.telperion.tr/js-utils/array/drain)
+Takes the items out of an array one by one until it is empty. Items added while the loop runs are taken as well, so it suits a queue or the nodes still to visit.
+
+```typescript
+import { drain } from "@telperion/js-utils/array";
+
+const pending = [root];
+
+for (const folder of drain(pending)) {
+  pending.push(...folder.children); // visited too
+}
+```
+
 #### [Find By Key](https://open-source.telperion.tr/js-utils/modules/_array_find_by_key_.html)
 Finds an object in an array by matching the value set on the key
 

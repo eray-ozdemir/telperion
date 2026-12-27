@@ -1,0 +1,45 @@
+{
+  "name": "action",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/action/src",
+  "projectType": "library",
+  "tags": ["publish:npm"],
+  "// targets": "to see all targets run: nx show project action --web",
+  "targets": {
+    "build": {
+      "executor": "@telperion/nx-utils:ts-builder",
+      "outputs": ["{options.outputPath}"],
+      "options": {
+        "tsConfigPath": "libs/action/tsconfig.lib.json",
+        "outputPath": "dist/libs/action",
+        "name": "action",
+        "formats": {
+          "esm": { "perFile": true, "flat": true },
+          "cjs": { "perFile": true, "flat": false },
+          "types": { "dts": true, "dcts": true }
+        }
+      }
+    },
+    "test": {
+      "executor": "@nx/vite:test",
+      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
+      "options": {
+        "configFile": "libs/action/vitest.config.ts",
+        "passWithNoTests": true
+      }
+    },
+    "test/coverage": {
+      "executor": "@nx/vite:test",
+      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
+      "options": {
+        "configFile": "libs/action/vitest.config.ts",
+        "passWithNoTests": true,
+        "coverage": true
+      }
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint",
+      "outputs": ["{options.outputFile}"]
+    }
+  }
+}

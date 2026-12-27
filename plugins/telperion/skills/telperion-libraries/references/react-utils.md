@@ -6,7 +6,7 @@ React hooks and components for fetching, forms and reactive storage
 
 Source and README: https://github.com/telperiontech/telperion/tree/main/libs/react-utils
 
-Keywords: react, react-hooks, hooks, fetch, bearer-token, refresh-token, react-hook-form, forms, rxjs, observable, localstorage, sessionstorage, typescript
+Keywords: react, react-hooks, hooks, action, mutation, fetch, bearer-token, refresh-token, react-hook-form, forms, rxjs, observable, localstorage, sessionstorage, typescript
 
 ## `@telperion/react-utils/form`
 
@@ -28,6 +28,8 @@ Keywords: react, react-hooks, hooks, fetch, bearer-token, refresh-token, react-h
 - `ParamType` *type* — The type of the parameters of a request.
 - `QueryType` *type* — The type of the query parameters of a request.
 - `RequestType` *interface* — The type of a request configuration object.
+- `useAction` *function* — An action of `@telperion/action` that belongs to the component: work started by a press, a submit or a stream, with one rule for overlapping starts (the `strategy`) and its state for the render: `pending`, `inputs`, `value`, `error` and `result`.
+- `UseActionReturn` *interface* — What {@link useAction} returns: the state of the action as of this render, its methods and its streams. The methods and the streams are the same on every render, and the methods work when passed around detached.
 - `useAuthAutoFetch` *function* — A custom hook for making HTTP requests with Bearer token and automatically fetching data. It automatically refreshes the token if it is expired.
 - `useAuthFetch` *function* — A custom hook for making HTTP requests with bearer token. It automatically refreshes the token if it is expired.
 - `useAutoFetch` *function* — A custom hook for making HTTP requests with fetch and automatically fetching data.

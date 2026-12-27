@@ -20,6 +20,7 @@ Keywords: predicate, rules, filter, condition, query, standard schema, lattice, 
 - `chunk` *function* — Splits an array into lists of at most `size` items, in order; the last one holds what is left. For work that takes a limited number of items at a time, such as the ids of one request. The given array stays as it is.
 - `compact` *function* — Filters falsy values of the given array * does not modify the original array * Values to be filtered: `[undefined, null, "", 0, false, NaN]` * The result type drops the falsy members of `T` (see {@link Truthy}): `compact([track])` with `track: MediaStreamTrack | null` is a `MediaStreamTrack[]`
 - `difference` *function* — Gets the difference of the two arrays or sets
+- `drain` *function* — Takes the items out of an array one by one, from the first on, until it is empty
 - `findByKey` *function* — Finds an object in an array by matching the value set on the key
 - `gather` *function* — Iterates over the array and groups items that share the same value for the given key. Returns a `Map` where each key is a unique value of the specified property and each value is an array of matching items.
 - `Inclusion` *type* — Intersection Inclusion Type

@@ -14,17 +14,17 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 
 ## `@telperion/ng-pack/action-signal`
 
-- `ActionContext` *interface* — What a request may use, each resolved when the request reads it: a request that reads neither (`getUserMedia`, a messenger request, IndexedDB, …) needs no `HttpClient`. When a read fails (no `provideHttpClient()`), the run fails with the injector's error, in `error` and `message`.
+- `ActionContext` *interface* — What a request may use. `http` and `fetcher` are resolved when the request reads them: a request that reads neither (`getUserMedia`, a messenger request, IndexedDB, …) needs no `HttpClient`. When a read fails (no `provideHttpClient()`), the run fails with the injector's error, in `error` and `message`.
 - `ActionFailure` *interface* — A failed run: its input and its error
-- `ActionInput` *type* — The input type of an {@link ActionSignal}; of a union of actions, the union of their inputs
+- `ActionInput` *type* — The input type of an {@link Action} (or anything with its `started`); of a union, the union of their inputs
 - `ActionReducer` *type* — A stream of state updates for {@link foldActions}: each emission is a function from the held state to the next one. Made with {@link on} or the action helpers built on it (`onSuccess`, `onFailure`, `onRun`, `onSettled`, `onChange`).
-- `ActionResult` *type* — How a run ended. Every run gives a new object, so it can be the `source` of a `linkedSignal` that resets after each run (e.g. closing a confirmation dialog).
-- `actionSignal` *function* — Creates a mutation (POST, PATCH, DELETE, …) exposed as signals: the counterpart of `fetcherSignal` for requests (and other work) a user triggers.
+- `ActionResult` *type* — How a run ended. Every run gives a new object.
+- `actionSignal` *function* — Creates a mutation (POST, PATCH, DELETE, …) exposed as signals: the counterpart of `fetcherSignal` for requests (and other work) a user triggers. It is an `action` of `@telperion/action`, bound to Angular.
 - `ActionSignal` *type* — A mutation (POST, PATCH, DELETE, …) or other work a user triggers, as signals: call the signal for the last successful result.
 - `ActionSignalOptions` *interface* — Options of {@link actionSignal }
-- `ActionStrategy` *type* — How an {@link ActionSignal} handles a run that arrives while another one is in flight
+- `ActionStrategy` *type* — What happens to a call that arrives while a run is going on (of the same key, with `by`)
 - `ActionSuccess` *interface* — A successful run: its input and its result
-- `ActionValue` *type* — The result type of an {@link ActionSignal}; of a union of actions, the union of their results
+- `ActionValue` *type* — The result type of an {@link Action} (or anything with its `succeeded`); of a union, the union of their results
 - `foldActions` *function* — Holds a state that the outcomes of actions (and other events) update: starts at `initial` and folds every update of `reducers` into it, in the order they arrive. The state is only derived (`merge` + `scan` + `toSignal`), never set from outside.
 - `isActionFailure` *function* — Whether a run failed: narrows an {@link ActionResult} to its {@link ActionFailure}. Works as a `filter` predicate on `settled`.
 - `isActionSuccess` *function* — Whether a run succeeded: narrows an {@link ActionResult} to its {@link ActionSuccess}, also for a `void` action whose value is `undefined`. Works as a `filter` predicate on `settled`.

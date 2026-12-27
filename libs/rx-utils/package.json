@@ -22,7 +22,7 @@
     "@telperion/extra-ts-types": "^1.6.0",
     "tslib": "*",
     "rxjs": "*",
-    "@telperion/js-utils": "^4.0.0"
+    "@telperion/js-utils": "^4.30.0"
   },
   "type": "module",
   "module": "./index.js",
@@ -35,6 +35,8 @@
     "from-callback",
     "from-abortable",
     "from-maybe-async",
+    "current-value",
+    "defer-abortable",
     "defer-maybe-async",
     "replay-by-key",
     "cache-by-key",
@@ -48,6 +50,7 @@
     "operators/exponential-moving-average",
     "operators/hold-true",
     "operators/map-to",
+    "operators/one-by-one",
     "operators/pluck",
     "operators/retry-unless-final",
     "operators/share-last",

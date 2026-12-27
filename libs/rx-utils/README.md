@@ -28,6 +28,8 @@ This library provides useful utilities for working with RxJS Observables:
 - **fromCallback**: Convert callback-based functions into Observables
 - **fromMaybeAsync** / **deferMaybeAsync**: Lift a value, a Promise or an Observable into one Observable (arrays and strings stay whole), eagerly or per subscription
 - **fromAbortable**: Convert an abortable async iterable into an Observable that aborts it on unsubscribe
+- **deferAbortable**: Turn work that takes an `AbortSignal` (a `fetch`) into an Observable that aborts it when the subscriber leaves early
+- **currentValue**: Read what a replaying Observable has to say right now, synchronously
 - **acquire**: Hold an asynchronously created resource (a mounted app, a camera track, a wake lock) while subscribed and release it exactly once, even when it arrives too late
 - **collectByKey**: RxJS operator that keeps a keyed collection (`ReadonlyMap`) from snapshots, upserts and removals
 - **replayByKey**: Split a stream by key and replay the latest values of each key, like a `ReplaySubject` per key
@@ -36,6 +38,7 @@ This library provides useful utilities for working with RxJS Observables:
 - **exponentialMovingAverage**: RxJS operator that smooths a number stream with an exponential moving average
 - **auditFrame**: RxJS operator that lets through the latest value once per animation frame (pointer, scroll and resize streams that drive rendering)
 - **holdTrue**: RxJS operator that lets `true` through at once and `false` only after it held for a time (hysteresis against flicker)
+- **oneByOne**: RxJS operator that hands on a value only once the subscriber has handled the earlier one, for streams whose subscriber feeds them
 - **retryUnlessFinal** / **detectFinal**: RxJS operators that retry a stream until an error a classifier calls final, and turn that final error into its reason
 - **untilLast**: RxJS operator that emits up to and including the last value of a session, then completes
 - **alongside**: RxJS operator that runs background streams (keep-alive, lease renewal) beside the source and stops them when it completes
@@ -285,6 +288,33 @@ const speaking$ = level$.pipe(
 **Returns:**
 - `MonoTypeOperatorFunction<boolean>`
 
+### oneByOne (Operator)
+
+Hands on one value at a time: a value that arrives while the subscriber still handles an earlier one waits until that is done. For a stream whose subscriber feeds it, such as commands that cause commands.
+
+```typescript
+import { Subject } from 'rxjs';
+import { oneByOne } from '@telperion/rx-utils/operators';
+
+const steps$ = new Subject<number>();
+
+steps$.pipe(oneByOne()).subscribe(step => {
+  console.log(step, 'starts');
+  if (step < 2) steps$.next(step + 1);
+  console.log(step, 'ends');
+});
+
+steps$.next(1); // 1 starts, 1 ends, 2 starts, 2 ends
+```
+
+- Everything stays synchronous: a value that arrives while nothing is handled passes at once
+- A long chain of values that each cause the next does not grow the stack, which `concatMap` would
+- Completion waits for the waiting values; an error passes at once and drops them
+- It waits for the subscriber's synchronous work only; for asynchronous work use `concatMap`
+
+**Returns:**
+- `MonoTypeOperatorFunction<T>`
+
 ### retryUnlessFinal (Operator)
 
 Resubscribes after every error, after `delay(attempt, error)` milliseconds, except an error that `classify` calls final: that one passes on at once. Attempts count from 1 again after each value (`resetOnSuccess`), so a long-lived stream that fails now and then starts its back-off over.
@@ -402,6 +432,50 @@ const devices$ = fromAbortable(signal => mediaDevices({ signal }));
 
 **Returns:**
 - `Observable<T>`
+
+### deferAbortable
+
+Turns work that listens to an `AbortSignal` into an Observable, and aborts it when the subscriber leaves before the work has ended. The work may return a value, a Promise or an Observable, as with `deferMaybeAsync`.
+
+```typescript
+import { deferAbortable } from '@telperion/rx-utils/defer-abortable';
+
+const search = (term: string) => deferAbortable(async signal => {
+  const response = await fetch(`/api/search?q=${encodeURIComponent(term)}`, { signal });
+
+  return response.json();
+});
+
+// A new term aborts the request of the last one
+const results$ = term$.pipe(switchMap(search));
+```
+
+The signal stays quiet once the work completed or failed: the result may still use it, as the body of a `fetch` response does. For an async iterable use `fromAbortable`.
+
+**Parameters:**
+- `start: (signal: AbortSignal) => MaybeAsync<T>` - Starts the work of one subscription
+
+**Returns:**
+- `Observable<T>`
+
+### currentValue
+
+Reads the last value an Observable emits while being subscribed, or `fallback` when it emits none, and leaves at once. For code that needs a value and not a stream, such as the snapshot of React's `useSyncExternalStore`.
+
+```typescript
+import { currentValue } from '@telperion/rx-utils/current-value';
+
+const theme = currentValue(theme$, 'light');
+```
+
+It suits sources that replay their state (`BehaviorSubject`, `shareReplay()`). A cold source does its work for this one read, and an asynchronous one always gives `fallback`.
+
+**Parameters:**
+- `source: Observable<T>` - The Observable to read
+- `fallback: Fallback` - The answer when nothing is emitted synchronously
+
+**Returns:**
+- `T | Fallback`; throws the error when the source errors at once
 
 ### acquire
 
