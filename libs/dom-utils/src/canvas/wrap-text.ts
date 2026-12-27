@@ -19,6 +19,7 @@ function charactersOf(text: string): string[] {
   return Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment);
 }
 
+/** The words of a text, split where a line may break; a no-break space keeps its neighbours in one word */
 export function wordsOf(text: string): string[] {
   return text.split(BREAKS).filter(Boolean);
 }
