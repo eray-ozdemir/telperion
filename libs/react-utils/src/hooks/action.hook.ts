@@ -1,6 +1,7 @@
 import { action, type Action, type ActionOptions, type ActionState, type ActionWork } from "@telperion/action";
+import { currentValue } from "@telperion/rx-utils/current-value";
 import { useEffect, useInsertionEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { BehaviorSubject, EMPTY } from "rxjs";
+import { EMPTY } from "rxjs";
 
 import { useConstant } from "./constant.hook";
 import { useSubscribe } from "./subscribe.hook";
@@ -61,12 +62,7 @@ export function useAction<Input = void, Result = unknown>(
         return () => subscription.unsubscribe();
       },
       // `state` answers during `subscribe`, with the same object until something changes
-      read: () => {
-        const current = new BehaviorSubject<ActionState<Input, Result>>(null!);
-        state.subscribe(current).unsubscribe();
-
-        return current.value;
-      },
+      read: (): ActionState<Input, Result> => currentValue(state, null!),
     };
   });
   const { run, cancel } = handle;

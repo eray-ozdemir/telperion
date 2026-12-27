@@ -1,6 +1,6 @@
 import type { ReactiveWebStorage } from "@telperion/reactive-storage/reactive-web-storage";
+import { currentValue } from "@telperion/rx-utils/current-value";
 import { Context, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
-import { BehaviorSubject } from "rxjs";
 
 import type { StorageItem } from "./storage.type";
 
@@ -29,12 +29,7 @@ export function useStorage<T>(context: Context<ReactiveWebStorage>, storeName: s
         return () => subscription.unsubscribe();
       },
       // What the storage answers at once: `undefined` until it has been read
-      read: () => {
-        const latest = new BehaviorSubject<T | undefined>(undefined);
-        value$.subscribe(latest).unsubscribe();
-
-        return latest.value;
-      },
+      read: () => currentValue(value$, undefined),
     };
   }, [store, storeName, key]);
   // Read while rendering, so a component that comes back, or changes its key, starts with the stored value
