@@ -44,5 +44,6 @@ func (p *Policy) Ping(ctx context.Context, inst store.Instance, in *plugin.PingC
 	if err := p.Store.TouchClaims(ctx, c.ID, claimed); err != nil {
 		p.Log.Warn("record claims failed", "err", err)
 	}
+	p.wantCertificate(c, grants, in.User.Metas, claimed)
 	return allow()
 }

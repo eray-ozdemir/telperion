@@ -41,6 +41,36 @@ func TestNilIsSafe(t *testing.T) {
 	var m *Metrics
 	m.PluginOp("Login", true, "")
 	m.Ask(true, "")
+	m.DNSQuery("NOERROR", false)
+	m.CertificateOrder(true)
+}
+
+func TestDelegatedOnlyWhenUsed(t *testing.T) {
+	m := New("1.3.0")
+	written := func() string {
+		var b strings.Builder
+		m.Write(&b, nil)
+		return b.String()
+	}
+	if out := written(); strings.Contains(out, "frp_gate_dns") || strings.Contains(out, "frp_gate_certificate") {
+		t.Errorf("shown without use:\n%s", out)
+	}
+	m.DNSQuery("NOERROR", false)
+	m.DNSQuery("NOERROR", false)
+	m.DNSQuery("REFUSED", true)
+	m.CertificateOrder(true)
+	m.CertificateOrder(false)
+	out := written()
+	for _, want := range []string{
+		`frp_gate_dns_answers_total{rcode="NOERROR",truncated="false"} 2`,
+		`frp_gate_dns_answers_total{rcode="REFUSED",truncated="true"} 1`,
+		`frp_gate_certificate_orders_total{result="ok"} 1`,
+		`frp_gate_certificate_orders_total{result="error"} 1`,
+	} {
+		if !strings.Contains(out, want+"\n") {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
 }
 
 func TestHandler(t *testing.T) {

@@ -1,0 +1,11 @@
+zones: [dev.test.example, old.test.example]
+instances:
+  default: { server_addr: "frps:7000", zones: [dev.test.example, old.test.example] }
+groups: [devs]
+clients:
+  alice: { token_env: ALICE_TOKEN, groups: [devs] }
+  bob: { token_env: BOB_TOKEN, groups: [devs] }
+  dave: { token_env: DAVE_TOKEN, groups: [devs] }
+grants:
+  - { group: devs, kind: host, zone: dev.test.example, pattern: "*.{client}" }
+  - { group: devs, kind: host, zone: old.test.example, pattern: "*.{client}" }

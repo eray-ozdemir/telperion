@@ -51,6 +51,13 @@
         }
       }
     },
+    "test-certificates": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "bash test/certificates/run.sh",
+        "cwd": "apps/frp-gate"
+      }
+    },
     "run": {
       "executor": "nx:run-commands",
       "options": {

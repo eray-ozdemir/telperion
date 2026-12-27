@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -58,6 +59,12 @@ func serve() error {
 	internal.Handle("GET /metrics", met.Handler(sessionCounts(st, cfg.SessionTimeout)))
 	internal.Handle("GET /healthz", health.Handler(st.Ping))
 
+	names, err := startDelegated(cfg, pol, met, log)
+	if err != nil {
+		return err
+	}
+	internal.Handle("GET /tls/certificate", names.certificateHandler())
+
 	adm, err := admin.New(ctx, admin.Options{
 		Store: st, Password: cfg.AdminPassword, PluginAddr: cfg.PluginAddr,
 		SessionTimeout: cfg.SessionTimeout, Log: log,
@@ -69,10 +76,20 @@ func serve() error {
 	log.Info("frp-gate started", "version", version, "internal", cfg.InternalAddr, "admin", cfg.AdminAddr,
 		"db", cfg.DBPath, "ask_mode", cfg.AskMode, "config", cfg.ConfigFile)
 
-	go pruneLoop(ctx, st, cfg, log)
+	go pruneLoop(ctx, st, cfg, names.prune, log)
 
+	// Either both serve or frp-gate stops, and is started again.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	dnsDone := make(chan error, 1)
+	go func() {
+		dnsDone <- names.run(ctx)
+		cancel()
+	}()
 	err = httpserver.Run(ctx, 10*time.Second,
 		httpserver.New(cfg.InternalAddr, internal), httpserver.New(cfg.AdminAddr, adm))
+	cancel()
+	err = errors.Join(err, <-dnsDone)
 	log.Info("frp-gate stopped")
 	return err
 }
@@ -139,8 +156,8 @@ func sessionCounts(st *store.Store, timeout time.Duration) metrics.SessionCounts
 }
 
 // pruneLoop forgets sessions frps never closed (e.g. frps restarted), claims
-// older than the retention window and old audit log entries.
-func pruneLoop(ctx context.Context, st *store.Store, cfg config.Config, log *slog.Logger) {
+// older than the retention window, old audit log entries, and what more prunes.
+func pruneLoop(ctx context.Context, st *store.Store, cfg config.Config, more func(), log *slog.Logger) {
 	t := time.NewTicker(10 * time.Minute)
 	defer t.Stop()
 	for {
@@ -156,6 +173,7 @@ func pruneLoop(ctx context.Context, st *store.Store, cfg config.Config, log *slo
 		if _, err := st.PruneAudit(ctx, auditKeep); err != nil {
 			log.Warn("prune audit log failed", "err", err)
 		}
+		more()
 		select {
 		case <-ctx.Done():
 			return

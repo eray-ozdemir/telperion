@@ -1,0 +1,121 @@
+# Certificate test: the real frp-gate, frps, frpc and Caddy with a test CA
+# (Pebble), and names that a recursive resolver finds through the NS record of
+# the parent zone. Driven by run.sh; not for production. No port is published.
+name: frp-gate-certs-it
+
+x-frp-build: &frp-build
+  context: ../../../docker-frp
+  args:
+    FRP_VERSION: ${FRP_VERSION:-0.72.0}
+
+x-dns: &dns
+  build: ./dns
+  image: frp-gate-it/dns
+
+x-frpc: &frpc
+  build:
+    <<: *frp-build
+    target: client
+  image: frp-gate-it/frpc:${FRP_VERSION:-0.72.0}
+  networks: [gate]
+  depends_on: [frps, backend]
+
+networks:
+  gate:
+    ipam: { config: [{ subnet: 10.213.78.0/24, ip_range: 10.213.78.128/25 }] }
+
+volumes:
+  ca:
+  certificates:
+
+services:
+  parent:
+    <<: *dns
+    # Pebble's root goes to those that speak to its API.
+    command: sh -c 'cp /pebble.minica.pem /ca/ && exec nsd -d -c /etc/nsd/nsd.conf'
+    volumes: [ca:/ca]
+    healthcheck: { test: ["CMD", "test", "-e", "/ca/pebble.minica.pem"], interval: 1s }
+    networks: { gate: { ipv4_address: 10.213.78.2 } }
+
+  resolver:
+    <<: *dns
+    command: unbound -d -c /etc/unbound/unbound.conf
+    networks: { gate: { ipv4_address: 10.213.78.3 } }
+    depends_on: { parent: { condition: service_healthy } }
+
+  pebble:
+    image: ghcr.io/letsencrypt/pebble:2.10.3
+    command: ["-config", "/pebble.json", "-dnsserver", "10.213.78.3:53"]
+    environment: { PEBBLE_VA_NOSLEEP: "1" }
+    volumes: ["./pebble.json:/pebble.json:ro"]
+    networks: [gate]
+    depends_on: [resolver]
+
+  frp-gate:
+    build:
+      context: ../..
+      additional_contexts:
+        workspace: ../../../..
+    image: frp-gate-it/frp-gate
+    environment:
+      FRP_GATE_ADMIN_PASSWORD: ${FRP_GATE_ADMIN_PASSWORD:?}
+      FRP_GATE_INSTANCE_KEY: ${FRP_GATE_INSTANCE_KEY:?}
+      FRP_GATE_CONFIG: /config/gate.yaml
+      FRP_GATE_LOG_LEVEL: debug
+      ALICE_TOKEN: ${ALICE_TOKEN:?}
+      BOB_TOKEN: ${BOB_TOKEN:?}
+      DAVE_TOKEN: ${DAVE_TOKEN:?}
+      FRP_GATE_DNS_ZONES: dev.test.example
+      FRP_GATE_DNS_ADDR: ":53"
+      FRP_GATE_DNS_NAMESERVER: ns.gate.test.example
+      FRP_GATE_DNS_IPS: 10.213.78.12
+      FRP_GATE_ACME_DIRECTORY: https://pebble:14000/dir
+      FRP_GATE_ACME_CA_FILE: /ca/pebble.minica.pem
+    volumes:
+      - ./gate.yaml:/config/gate.yaml:ro
+      - ca:/ca:ro
+      - certificates:/data
+    networks: { gate: { ipv4_address: 10.213.78.10 } }
+    depends_on: { parent: { condition: service_healthy } }
+
+  caddy:
+    image: caddy:${CADDY_VERSION:-2.10.2}-alpine
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ca:/ca:ro
+    networks: { gate: { ipv4_address: 10.213.78.12 } }
+    depends_on: { parent: { condition: service_healthy } }
+
+  frps:
+    build:
+      <<: *frp-build
+      target: server
+    image: frp-gate-it/frps:${FRP_VERSION:-0.72.0}
+    environment: { FRP_GATE_INSTANCE_KEY: "${FRP_GATE_INSTANCE_KEY:?}" }
+    volumes: ["./frps:/app/configs:ro"]
+    networks: [gate]
+    depends_on: [frp-gate]
+
+  backend:
+    image: traefik/whoami:v1.10.3
+    networks: [gate]
+
+  frpc-alice:
+    <<: *frpc
+    environment: { FRP_TOKEN: "${ALICE_TOKEN:?}" }
+    volumes: ["./frpc/alice:/app/configs:ro"]
+  frpc-bob:
+    <<: *frpc
+    environment: { FRP_TOKEN: "${BOB_TOKEN:?}" }
+    volumes: ["./frpc/bob:/app/configs:ro"]
+  frpc-dave:
+    <<: *frpc
+    environment: { FRP_TOKEN: "${DAVE_TOKEN:?}" }
+    volumes: ["./frpc/dave:/app/configs:ro"]
+
+  browser: # asks as a browser would: the resolver for names, then Caddy
+    <<: *dns
+    command: sleep 3600
+    init: true
+    dns: [10.213.78.3]
+    networks: [gate]

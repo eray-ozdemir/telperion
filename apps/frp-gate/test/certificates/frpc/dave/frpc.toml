@@ -1,0 +1,16 @@
+# dave: in a zone that is not delegated to frp-gate, and one name without a domain of his own.
+serverAddr = "frps"
+serverPort = 7000
+user = "dave"
+metadatas.token = "{{ .Envs.FRP_TOKEN }}"
+metadatas.wildcard_domain = "pc.dave.old.test.example"
+loginFailExit = false
+transport.heartbeatInterval = 5
+transport.heartbeatTimeout = 20
+
+[[proxies]]
+name = "p1"
+type = "http"
+localIP = "backend"
+localPort = 80
+customDomains = ["api.pc.dave.old.test.example"]

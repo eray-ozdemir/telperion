@@ -3,7 +3,7 @@
 //
 // Label values are bounded: op is one of frps' plugin ops, result is
 // allow/reject, reason is a fixed code from policy.Decision.Code, and client
-// is a client name.
+// is a client name. DNS response codes come from frp-gate's own answers.
 package metrics
 
 import (
@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -24,11 +25,14 @@ type Metrics struct {
 	mu     sync.Mutex
 	plugin map[[3]string]uint64 // op, result, reason
 	ask    map[[2]string]uint64 // result, reason
+	dns    map[[2]string]uint64 // rcode, truncated
+	orders map[string]uint64    // result
 }
 
 // New returns empty counters.
 func New(version string) *Metrics {
-	return &Metrics{version: version, plugin: map[[3]string]uint64{}, ask: map[[2]string]uint64{}}
+	return &Metrics{version: version, plugin: map[[3]string]uint64{}, ask: map[[2]string]uint64{},
+		dns: map[[2]string]uint64{}, orders: map[string]uint64{}}
 }
 
 func result(allow bool) string {
@@ -63,6 +67,26 @@ func (m *Metrics) Ask(allow bool, reason string) {
 	}
 	m.mu.Lock()
 	m.ask[[2]string{result(allow), reason}]++
+	m.mu.Unlock()
+}
+
+// DNSQuery counts one answer of the DNS server.
+func (m *Metrics) DNSQuery(rcode string, truncated bool) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.dns[[2]string{rcode, strconv.FormatBool(truncated)}]++
+	m.mu.Unlock()
+}
+
+// CertificateOrder counts one finished ACME order.
+func (m *Metrics) CertificateOrder(ok bool) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.orders[map[bool]string{true: "ok", false: "error"}[ok]]++
 	m.mu.Unlock()
 }
 
@@ -110,17 +134,34 @@ func (m *Metrics) Write(w io.Writer, sessions map[string]int) {
 	}
 
 	promtext.Header(w, "frp_gate_tls_ask_total", "counter", "Caddy on-demand TLS asks by result and reason code.")
-	ak := make([][2]string, 0, len(m.ask))
-	for k := range m.ask {
-		ak = append(ak, k)
-	}
-	slices.SortFunc(ak, func(a, b [2]string) int { return strings.Compare(a[0]+"\x00"+a[1], b[0]+"\x00"+b[1]) })
-	for _, k := range ak {
+	for _, k := range sortedPairs(m.ask) {
 		promtext.Sample(w, "frp_gate_tls_ask_total", float64(m.ask[k]), "result", k[0], "reason", k[1])
+	}
+
+	if len(m.dns) > 0 {
+		promtext.Header(w, "frp_gate_dns_answers_total", "counter", "Answers of the DNS server by response code, and whether cut to be asked again over TCP.")
+		for _, k := range sortedPairs(m.dns) {
+			promtext.Sample(w, "frp_gate_dns_answers_total", float64(m.dns[k]), "rcode", k[0], "truncated", k[1])
+		}
+	}
+	if len(m.orders) > 0 {
+		promtext.Header(w, "frp_gate_certificate_orders_total", "counter", "Finished certificate orders by result.")
+		for _, k := range sortedKeys(m.orders) {
+			promtext.Sample(w, "frp_gate_certificate_orders_total", float64(m.orders[k]), "result", k)
+		}
 	}
 }
 
-func sortedKeys(m map[string]int) []string {
+func sortedPairs(m map[[2]string]uint64) [][2]string {
+	keys := make([][2]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.SortFunc(keys, func(a, b [2]string) int { return strings.Compare(a[0]+"\x00"+a[1], b[0]+"\x00"+b[1]) })
+	return keys
+}
+
+func sortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)

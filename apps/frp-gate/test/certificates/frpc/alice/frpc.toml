@@ -1,0 +1,30 @@
+# alice: names its own domain, and has a name two labels below it.
+serverAddr = "frps"
+serverPort = 7000
+user = "alice"
+metadatas.token = "{{ .Envs.FRP_TOKEN }}"
+metadatas.wildcard_domain = "pc.alice.dev.test.example"
+loginFailExit = false
+transport.heartbeatInterval = 5
+transport.heartbeatTimeout = 20
+
+[[proxies]]
+name = "p1"
+type = "http"
+localIP = "backend"
+localPort = 80
+customDomains = ["pc.alice.dev.test.example"]
+
+[[proxies]]
+name = "p2"
+type = "http"
+localIP = "backend"
+localPort = 80
+customDomains = ["api.pc.alice.dev.test.example"]
+
+[[proxies]]
+name = "p3"
+type = "http"
+localIP = "backend"
+localPort = 80
+customDomains = ["calendar.shop.pc.alice.dev.test.example"]
