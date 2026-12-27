@@ -33,6 +33,7 @@ Messenger provides a unified, decorator-based API for cross-context messaging in
 - 👷 **Web Workers** - Main thread and worker communication
 - 📡 **Broadcast Channel** - Tab-to-tab messaging
 - 🔗 **WebRTC DataChannel** - Peer-to-peer messaging over RTCDataChannel
+- 🖥️ **Electron** - A window's page and the main process
 
 ## Core Concepts
 
@@ -150,6 +151,7 @@ Where an event goes:
 | Iframe | the target frame given, or `window.parent` without one (client and host alike) | the target frame only, or any window without one |
 | Chrome client | the extension's host | the host |
 | Chrome host | every connected port of its name | any connected port (not relayed to the other ports) |
+| Electron | the page of the window given, or the main process from inside a page | the same page, or the main process |
 | WebRTC | the peer | the peer |
 
 The design and its reasons: [Pub/sub design](https://github.com/telperiontech/telperion/blob/main/libs/messenger/docs/PUB-SUB.md).
@@ -338,6 +340,70 @@ class BackgroundScript extends ChromeMessageHost {
 
 const background = new BackgroundScript();
 ```
+
+---
+
+### Electron
+
+Communicate between a window's page and the main process of an Electron app. Name the window in the main process and nothing in the page, as with a worker. The page needs no access to Electron: the main process registers a small preload script that opens the way. Needs Electron 44.10, 45.1 or later.
+
+```mermaid
+sequenceDiagram
+  participant P as Page
+  participant M as Main process
+  P->>M: connects with a MessagePort (preload script)
+  Note over M: compares the page's origin
+  P->>M: { path: "read", body, id }
+  M-->>P: { id, body, completed: false }
+  M-->>P: { id, completed: true }
+```
+
+The origin, reloads, several channels, apps that ship without `node_modules`, and large data: [Electron guide](https://open-source.telperion.tr/messenger/guides/electron).
+
+#### Main Process
+
+```typescript
+import { ElectronMessageService, Listen, Request } from '@telperion/messenger/electron';
+
+class App extends ElectronMessageService {
+  @Request('theme', { single: true })
+  theme(): Promise<string> {
+    return null!;
+  }
+
+  @Listen('read')
+  read(range: { id: string; from: number; length: number }): Promise<Uint8Array> {
+    return readRange(range);
+  }
+}
+
+// Before the window loads the page
+const app = new App({ window, origin: 'app://my-app' });
+
+await app.theme(); // waits until the page is there
+```
+
+#### Page
+
+```typescript
+import { ElectronMessageService, Listen, Request } from '@telperion/messenger/electron';
+
+class App extends ElectronMessageService {
+  @Request('read', { single: true })
+  read(range: { id: string; from: number; length: number }): Promise<Uint8Array> {
+    return null!;
+  }
+
+  @Listen('theme')
+  theme(): string {
+    return document.documentElement.dataset.theme ?? 'light';
+  }
+}
+
+const app = new App();
+```
+
+The script runs only in pages of the origin given. A request fails when nothing listens on its path, when its body or answer cannot be copied, and when the page goes away before it answers.
 
 ---
 
@@ -819,6 +885,25 @@ constructor(connectionName?: string)
 const client = new ChromeMessageClient('extension-port');
 ```
 
+#### Electron
+
+**`ElectronMessageClient` / `ElectronMessageHost` / `ElectronMessageService`**
+
+```typescript
+constructor(options?: { window: BrowserWindow, origin: string, name?: string, preload?: false } | { name?: string })
+```
+
+- **`window`**: The window to communicate with
+  - **In the main process**: Must provide the window, or anything else with `webContents`
+  - **In a page**: Omit
+- **`origin`**: The origin of the app's page, required with `window`
+- **`name`** (optional): Channel name, the same on both sides. Default: `'MessengerElectronChannelDefault'`
+- **`preload`** (optional): `false` when the window's own preload script imports `@telperion/messenger/electron/preload`
+
+**Methods:**
+- **`ElectronMessageClient.isExposed()`** *(static)* - whether the page can reach a main process: `false` in a browser
+- **`terminate()`** *(host/service only)* - stops answering requests
+
 #### WebRTC
 
 **`RTCMessageClient` / `RTCMessageHost` / `RTCMessageService`**
@@ -879,6 +964,9 @@ service.initialize(peerConnection);
 - **`IframeMessageService`** - Bidirectional iframe communication
 - **`ChromeMessageClient`** - Chrome extension client
 - **`ChromeMessageHost`** - Chrome extension host
+- **`ElectronMessageClient`** - Electron client
+- **`ElectronMessageHost`** - Electron host
+- **`ElectronMessageService`** - Bidirectional Electron communication
 - **`WorkerMessageService`** - Bidirectional worker communication
 - **`BroadcastMessageClient`** - Broadcast channel client
 - **`BroadcastMessageHost`** - Broadcast channel host
@@ -925,6 +1013,7 @@ pnpm nx run messenger:test/chrome        # Chrome extension tests (Browser)
 pnpm nx run messenger:test/broadcast     # Broadcast Channel tests (Browser)
 pnpm nx run messenger:test/iframe        # Iframe communication tests (Browser)
 pnpm nx run messenger:test/rtc           # WebRTC DataChannel tests (Browser)
+pnpm nx run messenger:test/electron      # Electron tests (Node.js, with a fake Electron)
 
 # Run all tests with coverage and merge reports
 pnpm nx run messenger:test/coverage
