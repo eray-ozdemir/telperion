@@ -10,8 +10,8 @@ cd "$(dirname "$0")"
 
 secret() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
 export FRP_GATE_ADMIN_PASSWORD="certificate-test-password"
-FRP_GATE_INSTANCE_KEY=$(secret); ALICE_TOKEN=$(secret); BOB_TOKEN=$(secret); DAVE_TOKEN=$(secret)
-export FRP_GATE_INSTANCE_KEY ALICE_TOKEN BOB_TOKEN DAVE_TOKEN
+FRP_GATE_INSTANCE_KEY=$(secret); ALICE_TOKEN=$(secret); BOB_TOKEN=$(secret); DAVE_TOKEN=$(secret); FRP_GATE_CERTIFICATE_KEY=$(secret)
+export FRP_GATE_INSTANCE_KEY ALICE_TOKEN BOB_TOKEN DAVE_TOKEN FRP_GATE_CERTIFICATE_KEY
 FAILED=0
 PC=pc.alice.dev.test.example
 
@@ -81,6 +81,8 @@ expect "it is for D, *.D and the deeper name" "$(cut -d' ' -f1 <<<"$FIRST" | tr 
 expect "api has the same one" "$(certificate "api.$PC")" "$FIRST"
 expect "the deeper name too" "$(certificate "calendar.shop.$PC")" "$FIRST"
 expect "that was one order" "$(ordered)" 1
+expect "and counts for the week" "$(metric frp_gate_certificate_orders_week)" 1
+expect "without the key there is no certificate" "$(in_browser curl -s -o /dev/null -w '%{http_code}' "http://frp-gate:7600/tls/certificate?server_name=$PC")" 204
 wait_for 15 "the CA's renewal time" logged frp-gate 'got renewal info' && pass "frp-gate asked the CA when to renew (ARI)"
 
 echo ""
@@ -93,6 +95,7 @@ compose start frpc-alice >/dev/null 2>&1
 wait_for 60 "alice's name again" bash -c "docker compose exec -T browser curl -sk --max-time 5 https://$PC/ | grep -q Hostname"
 expect "with the tunnel again: the same" "$(certificate "$PC")" "$FIRST"
 expect "and no new order" "$(ordered)" ""
+expect "the old one still counts" "$(metric frp_gate_certificate_orders_week)" 1
 
 echo ""
 echo "🧪 Without a certificate here, Caddy gets one on demand"
@@ -110,6 +113,7 @@ echo ""
 echo "🧪 Keys stay inside"
 SECRETS=$(compose logs frp-gate 2>&1 | grep -c 'PRIVATE KEY' || true)
 expect "no key in the log" "$SECRETS" 0
+expect "nor the one of Caddy's URL" "$(compose logs frp-gate 2>&1 | grep -c "$FRP_GATE_CERTIFICATE_KEY" || true)" 0
 
 echo ""
 if [ "$FAILED" -eq 0 ]; then pass "All certificate tests passed 🎉"; else fail "Some certificate tests failed"; fi

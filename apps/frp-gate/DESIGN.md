@@ -204,9 +204,30 @@ it serves anyway. The price: port 53 is open, and the names do not resolve while
 **The server** (`miekg/dns`) is authoritative only. A name outside the zones is `REFUSED`, as are `ANY` and
 transfers. Every name of a zone exists, like with a wildcard record at its top, so a missing type is an
 empty answer with the `SOA` and never `NXDOMAIN`, which would deny the names below as well. Names keep
-the letter case of the question (resolvers, the CA's too, mix it to detect forgeries). Above 50 questions a
-second from a /24 or /56, UDP answers are empty with the truncated bit: useless for amplification, while a
-real resolver comes back over TCP.
+the letter case of the question (resolvers, the CA's too, mix it to detect forgeries).
+
+**Its work is bounded**, as the port is open to everybody and frps' logins depend on the same process. One goroutine reads, answers and
+forgets one packet after the other, so nothing can pile up (`miekg/dns` would start a goroutine for each). It reads at most 20000 a
+second; the kernel drops the rest for much less than reading it would cost. Above 20 questions a second from a /24 or /56 (100 at
+once), answers are empty with the truncated bit: no larger than the question, so useless for amplification, while a real resolver
+comes back over TCP. These hints have one cap, 10000 a second for all together, and none for a network, as a UDP sender's address
+proves nothing. The counters are a table of fixed size. Over TCP there are 8 connections for a network, 128 in all, 5 seconds each. What
+is too many is closed, not left to wait.
+
+A packet's shape is checked before it is unpacked: one question, nothing else but an EDNS record, 512 bytes at most. A panic costs
+the packet that made it its answer, and nothing else.
+
+Measured for 11 s with 1 CPU and 128 MB:
+
+| Load | Result |
+| --- | --- |
+| 400000 questions/s from 60000 networks | 21 MB, 16% of the CPU, `/healthz` and `/tls/ask` within 11 ms |
+| 400000/s from one network | 19 MB, within 5 ms |
+| 10000/s from 60000 networks | every other UDP question answered, median 0.3 ms |
+| 200 TCP connections from one address | everybody else is answered over TCP |
+
+**Without its port** the server tries again, and says so in `/healthz`, but nothing else stops: the names of one zone are worth less than
+all tunnels. The same goes for a certificate folder or CA file that cannot be read.
 
 **D comes from the client**, in `metadatas.wildcard_domain`. frp-gate sees names and cannot tell which belong to
 one environment. Both `D` and `*.D` must be granted, and one accepted proxy must serve a name in it. If
@@ -214,21 +235,38 @@ not, nothing is refused: Caddy's on-demand certificates still work, as with an f
 the key. So clients can always send it.
 
 **No timers.** An accepted NewProxy and every accepted Ping say "D is in use, with these names". What
-is missing or due is ordered then. A failed order is therefore tried again (after 5 minutes, doubling to 6 hours; the CA
+is missing or due is ordered then. A failed order is therefore tried again (after 5 minutes, doubling to an hour; the CA
 allows five failures per name and hour), and unused domains are not renewed. An order waits one
 second, as frps announces a tunnel's proxies one by one. Names are only added to a certificate, up
-to 50: two tunnels with one D would otherwise replace each other's.
+to 50, and those it has go first: two tunnels with one D would otherwise replace each other's. Only a renewal of a full
+certificate makes room for the names in use.
+
+**Limits.** Heartbeats ask without end, so what is ordered must have one. The weekly limits guard Let's Encrypt's "New Certificates per
+Registered Domain", 50 in seven days for a domain that may hold more than this zone; 25 leave half of them. Its page says that "all
+new order requests" count, but Boulder counts when a certificate is issued (`countCertificateIssued` in `ra/ra.go`), and not
+renewals. So an order counts from the start, for the case that a restart cuts it off, and no longer once it failed before the CA was
+asked to make the certificate. After that point it goes on counting, whatever the error. Failed orders have other limits at the CA (5
+failed validations an hour for a name), which the pauses keep; 50 a day for a client bound the rest. At first they counted
+like the others, and five clients used up the week while the DNS was broken.
+
+One client gets 15, and the last 10 of the 25 are only for clients with fewer than 3. So one or two clients cannot take all of it; many
+clients together still can. An order is written to `orders.json` before it is made, and one that cannot be written is not made, so
+a crash loop does not order again and again. That stops renewals too, so `/healthz` says it. Entries from the future (a clock that
+was wrong) do not count. At a limit a due certificate is renewed for the names it has. Nothing is ordered while the DNS server
+does not listen.
 
 **Renewal** follows ARI (RFC 9773) with `replaces`, which exempts it from the limits; without ARI, after two
 thirds of the lifetime. A second try goes without `replaces`, in case that was what the CA refused.
 
 **Caddy** asks its certificate managers on every handshake and caches nothing, so answers come from memory. `204`
-makes it go on to on demand. A handshake waits for an order that is on its way, up to 30 seconds. An expired certificate is
+makes it go on to on demand; an error or a closed connection makes it refuse the handshake. A handshake waits for an order that is
+on its way, up to 20 seconds, well before the HTTP server's own 30. An expired certificate is
 never served. Measured with `test/certificates`: 0.7 s for the first request with a CA that validates at once (a
 real one takes longer), below 20 ms after that.
 
-**Not covered.** A client can use up the weekly limit with many domains, as it could with many names
-before; clients are trusted that far. The endpoint has no secret of its own: whoever reaches `:7600` gets keys.
+**Not covered.** frp-gate's limits are for its own orders. Caddy's on demand are not in them, so a client can still use up the CA's
+weekly limit with many names; clients are trusted that far. Without `FRP_GATE_CERTIFICATE_KEY`, whoever reaches `:7600` gets keys. The
+key is in the URL because Caddy's `get_certificate http` can send nothing else, and Caddy logs the URL when the request fails.
 
 **Library.** `acmez`, which Caddy uses. Go's `x/crypto/acme` failed with Pebble at the finalize step (it needs a
 `Location` header there). CertMagic, one level above, makes one certificate per name.

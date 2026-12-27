@@ -13,7 +13,7 @@ const MetaWildcardDomain = "wildcard_domain"
 
 // Certificates gets the certificate of a domain that a tunnel uses.
 type Certificates interface {
-	Wanted(domain string, hosts []string)
+	Wanted(client, domain string, hosts []string)
 }
 
 // wantCertificate asks for the certificate of the domain a client named. The
@@ -38,6 +38,6 @@ func (p *Policy) wantCertificate(c store.Client, grants []store.Grant, metas map
 		}
 	}
 	if len(inside) > 0 {
-		p.Certificates.Wanted(domain, inside)
+		p.Certificates.Wanted(c.Name, domain, inside)
 	}
 }

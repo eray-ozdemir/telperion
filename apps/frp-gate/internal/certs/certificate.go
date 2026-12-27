@@ -65,12 +65,13 @@ func namesFor(domain string, hosts []string) []string {
 	return out
 }
 
-// merged returns wanted and, while there is room, what is there already: two
-// tunnels with one domain would otherwise replace each other's certificate
-// forever.
-func merged(wanted, existing []string) []string {
-	out := slices.Clone(wanted)
-	for _, name := range existing {
+// merged returns the first names and, while there is room, the others. What
+// a certificate has comes first when it gets more names: two tunnels with one
+// domain would otherwise replace each other's forever. A name that finds no
+// room is served by Caddy's certificate on demand.
+func merged(first, others []string) []string {
+	out := slices.Clone(first)
+	for _, name := range others {
 		if !slices.Contains(out, name) {
 			out = append(out, name)
 		}
@@ -78,15 +79,9 @@ func merged(wanted, existing []string) []string {
 	return out[:min(len(out), maxNames)]
 }
 
-// covers reports whether names has all of the wanted ones, as far as one
-// certificate can.
-func covers(names, wanted []string) bool {
-	for _, w := range wanted[:min(len(wanted), maxNames)] {
-		if !slices.Contains(names, w) {
-			return false
-		}
-	}
-	return true
+// sameNames compares two lists without their order.
+func sameNames(a, b []string) bool {
+	return slices.Equal(slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b)))
 }
 
 // serves reports whether a certificate with these names is for host.

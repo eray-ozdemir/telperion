@@ -32,13 +32,19 @@ func TestDNSAndACME(t *testing.T) {
 	if err != nil || !c.ACME.Enabled() || filepath.ToSlash(c.ACME.Dir) != "/data/certificates" {
 		t.Errorf("with certificates: %+v %v", c.ACME, err)
 	}
+	if c.ACME.WeeklyLimit != 25 || c.ACME.ClientWeeklyLimit != 15 || c.ACME.Key != "" {
+		t.Errorf("defaults: %d %d %q", c.ACME.WeeklyLimit, c.ACME.ClientWeeklyLimit, c.ACME.Key)
+	}
 
 	for name, m := range map[string]map[string]string{
-		"FRP_GATE_DNS_NAMESERVER": {"FRP_GATE_DNS_NAMESERVER": ""},
-		"FRP_GATE_DNS_IPS is":     {"FRP_GATE_DNS_IPS": ""},
-		"FRP_GATE_DNS_IPS: ":      {"FRP_GATE_DNS_IPS": "gateway"},
-		"FRP_GATE_DNS_ZONES: ":    {"FRP_GATE_DNS_ZONES": "*.example.com"},
-		"must be an https":        {"FRP_GATE_ACME_DIRECTORY": "http://ca.example.com"},
+		"FRP_GATE_DNS_NAMESERVER":           {"FRP_GATE_DNS_NAMESERVER": ""},
+		"FRP_GATE_DNS_IPS is":               {"FRP_GATE_DNS_IPS": ""},
+		"FRP_GATE_DNS_IPS: ":                {"FRP_GATE_DNS_IPS": "gateway"},
+		"FRP_GATE_DNS_ZONES: ":              {"FRP_GATE_DNS_ZONES": "*.example.com"},
+		"FRP_GATE_ACME_WEEKLY_LIMIT":        {"FRP_GATE_ACME_WEEKLY_LIMIT": "0"},
+		"FRP_GATE_ACME_CLIENT_WEEKLY_LIMIT": {"FRP_GATE_ACME_CLIENT_WEEKLY_LIMIT": "many"},
+		"FRP_GATE_CERTIFICATE_KEY":          {"FRP_GATE_CERTIFICATE_KEY": "short"},
+		"must be an https":                  {"FRP_GATE_ACME_DIRECTORY": "http://ca.example.com"},
 	} {
 		if _, err := load(on, m); err == nil || !strings.Contains(err.Error(), name) {
 			t.Errorf("%s: %v", name, err)

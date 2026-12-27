@@ -27,12 +27,17 @@ type Metrics struct {
 	ask    map[[2]string]uint64 // result, reason
 	dns    map[[2]string]uint64 // rcode, truncated
 	orders map[string]uint64    // result
+
+	dnsDropped   map[string]uint64  // reason
+	dnsListening map[string]float64 // "" once there is a DNS server
+	orderWeek    map[string]float64 // used, limit
 }
 
 // New returns empty counters.
 func New(version string) *Metrics {
 	return &Metrics{version: version, plugin: map[[3]string]uint64{}, ask: map[[2]string]uint64{},
-		dns: map[[2]string]uint64{}, orders: map[string]uint64{}}
+		dns: map[[2]string]uint64{}, orders: map[string]uint64{},
+		dnsDropped: map[string]uint64{}, dnsListening: map[string]float64{}, orderWeek: map[string]float64{}}
 }
 
 func result(allow bool) string {
@@ -77,6 +82,37 @@ func (m *Metrics) DNSQuery(rcode string, truncated bool) {
 	}
 	m.mu.Lock()
 	m.dns[[2]string{rcode, strconv.FormatBool(truncated)}]++
+	m.mu.Unlock()
+}
+
+// DNSDropped counts what the DNS server left without an answer: a question
+// far above the rate, a malformed one, a connection too many.
+func (m *Metrics) DNSDropped(reason string) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.dnsDropped[reason]++
+	m.mu.Unlock()
+}
+
+// DNSListening says whether the DNS server listens.
+func (m *Metrics) DNSListening(yes bool) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.dnsListening[""] = map[bool]float64{true: 1}[yes]
+	m.mu.Unlock()
+}
+
+// CertificateWeek says how many orders count for the weekly limit.
+func (m *Metrics) CertificateWeek(used, limit int) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.orderWeek["used"], m.orderWeek["limit"] = float64(used), float64(limit)
 	m.mu.Unlock()
 }
 
@@ -143,6 +179,22 @@ func (m *Metrics) Write(w io.Writer, sessions map[string]int) {
 		for _, k := range sortedPairs(m.dns) {
 			promtext.Sample(w, "frp_gate_dns_answers_total", float64(m.dns[k]), "rcode", k[0], "truncated", k[1])
 		}
+	}
+	for _, v := range m.dnsListening {
+		promtext.Header(w, "frp_gate_dns_listening", "gauge", "Whether the DNS server listens.")
+		promtext.Sample(w, "frp_gate_dns_listening", v)
+	}
+	if len(m.dnsDropped) > 0 {
+		promtext.Header(w, "frp_gate_dns_dropped_total", "counter", "Packets and connections the DNS server did not answer, by reason.")
+		for _, k := range sortedKeys(m.dnsDropped) {
+			promtext.Sample(w, "frp_gate_dns_dropped_total", float64(m.dnsDropped[k]), "reason", k)
+		}
+	}
+	if len(m.orderWeek) > 0 {
+		promtext.Header(w, "frp_gate_certificate_orders_week", "gauge", "New certificates of the last seven days, which count for FRP_GATE_ACME_WEEKLY_LIMIT.")
+		promtext.Sample(w, "frp_gate_certificate_orders_week", m.orderWeek["used"])
+		promtext.Header(w, "frp_gate_certificate_orders_week_limit", "gauge", "FRP_GATE_ACME_WEEKLY_LIMIT.")
+		promtext.Sample(w, "frp_gate_certificate_orders_week_limit", m.orderWeek["limit"])
 	}
 	if len(m.orders) > 0 {
 		promtext.Header(w, "frp_gate_certificate_orders_total", "counter", "Finished certificate orders by result.")

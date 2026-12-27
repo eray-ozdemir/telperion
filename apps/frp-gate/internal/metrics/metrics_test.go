@@ -43,6 +43,9 @@ func TestNilIsSafe(t *testing.T) {
 	m.Ask(true, "")
 	m.DNSQuery("NOERROR", false)
 	m.CertificateOrder(true)
+	m.DNSDropped("rate")
+	m.DNSListening(true)
+	m.CertificateWeek(1, 25)
 }
 
 func TestDelegatedOnlyWhenUsed(t *testing.T) {
@@ -60,10 +63,17 @@ func TestDelegatedOnlyWhenUsed(t *testing.T) {
 	m.DNSQuery("REFUSED", true)
 	m.CertificateOrder(true)
 	m.CertificateOrder(false)
+	m.DNSDropped("rate")
+	m.DNSListening(false)
+	m.CertificateWeek(3, 25)
 	out := written()
 	for _, want := range []string{
 		`frp_gate_dns_answers_total{rcode="NOERROR",truncated="false"} 2`,
 		`frp_gate_dns_answers_total{rcode="REFUSED",truncated="true"} 1`,
+		`frp_gate_dns_listening 0`,
+		`frp_gate_dns_dropped_total{reason="rate"} 1`,
+		`frp_gate_certificate_orders_week 3`,
+		`frp_gate_certificate_orders_week_limit 25`,
 		`frp_gate_certificate_orders_total{result="ok"} 1`,
 		`frp_gate_certificate_orders_total{result="error"} 1`,
 	} {

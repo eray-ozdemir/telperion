@@ -9,14 +9,15 @@ import (
 )
 
 type wanted struct {
+	client string
 	domain string
 	hosts  []string
 }
 
 type recorder struct{ calls []wanted }
 
-func (r *recorder) Wanted(domain string, hosts []string) {
-	r.calls = append(r.calls, wanted{domain, hosts})
+func (r *recorder) Wanted(client, domain string, hosts []string) {
+	r.calls = append(r.calls, wanted{client, domain, hosts})
 }
 
 func TestWildcardDomain(t *testing.T) {
@@ -60,7 +61,7 @@ func TestWildcardDomain(t *testing.T) {
 				t.Fatalf("wanted %v", rec.calls)
 			}
 			for _, got := range rec.calls {
-				if got.domain != pc || !slices.Equal(got.hosts, c.want) {
+				if got.client != "alice" || got.domain != pc || !slices.Equal(got.hosts, c.want) {
 					t.Errorf("got %v, want %v", got, c.want)
 				}
 			}

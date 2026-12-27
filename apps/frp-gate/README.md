@@ -219,7 +219,8 @@ domain** when a tunnel starts, before the first request comes. A wildcard certif
 through DNS, so frp-gate becomes the DNS server of the zone. It needs no API token of your DNS
 provider, and the records of the rest of your domain are out of its reach.
 
-All of this is off unless configured, and works per zone. frp-gate 1.3 or later.
+All of this is off unless configured, and works per zone. frp-gate 1.4 or later: whoever serves
+DNS with 1.3.0 should update, as only 1.4 bounds the work of the DNS server.
 
 **1. Delegate the zone.** At the DNS provider of `example.com`:
 
@@ -249,6 +250,9 @@ ports:
 
 With `network_mode: host` there are no `ports`: set `FRP_GATE_DNS_ADDR: 203.0.113.7:53`, and let the container's user, who is not root,
 have that port (on the host, sysctl `net.ipv4.ip_unprivileged_port_start=53`).
+
+If the port cannot be had, frp-gate runs without its DNS server and tries again, at least every minute. `/healthz` stays `200` and says
+so in its text, as do the log and `frp_gate_dns_listening`.
 
 Setting the directory accepts the CA's terms of service. Try it with
 `https://acme-staging-v02.api.letsencrypt.org/directory` first; every CA has a folder of its own, so no
@@ -280,18 +284,35 @@ domain of two labels or more in the zone). Otherwise the line has no effect.
 What to know:
 
 - **On demand stays the fallback**: for clients without `wildcard_domain`, zones that are not delegated,
-  and when an order failed. frp-gate then tries again after 5 minutes, and later after longer pauses.
+  and when an order failed.
 - **Deeper names.** `*.D` covers one label. For a proxy at `calendar.shop.D`, `*.shop.D` goes into the
   certificate too.
 - **Caddy asks frp-gate on every new TLS connection**, so while frp-gate is down these names do not
-  answer. A request that comes before the certificate waits for it, at most 30 seconds.
+  answer. A request that comes before the certificate waits for it, at most 20 seconds.
 - **Certificates are kept** in `FRP_GATE_CERT_DIR` after a tunnel has gone, and used again when it comes
   back. They are renewed when the CA says so (ARI, which does not count towards the weekly limit),
   and only while a tunnel uses them.
+- **New certificates have limits**, as Let's Encrypt's 50 a week are shared with everything else below `example.com`: 25 in
+  seven days, 15 of them for one client (both can be changed, see [Configuration](#configuration)), and for each domain one order in
+  5 minutes and 5 certificates a day. The last 10 of the 25 are for clients that have fewer than 3 yet, so that nobody is locked
+  out. A restart does not reset the count. At a limit the certificate there is stays, and is still renewed; new names get
+  certificates on demand. **Those are Caddy's and are not counted here.** The log names the limit, and
+  `frp_gate_certificate_orders_week` shows how much is used. The count is in `orders.json` in the CA's folder: to start again at
+  zero, stop frp-gate and delete it.
+- **Failed orders** do not use up these limits. A domain waits 5 minutes after the first one, and up to an hour after more, and a client
+  can have 50 a day. While the DNS server does not listen, nothing is ordered or renewed.
+- **At most 50 names** are in one certificate. What finds no room is served on demand.
 - **Private keys.** `GET /tls/certificate` hands them to whoever can reach `:7600`. Never publish
-  that port. `frp-gate backup` does not contain them; a lost folder means new orders.
+  that port. Where others can reach it, set `FRP_GATE_CERTIFICATE_KEY` for frp-gate and Caddy, and end the URL in the Caddyfile with
+  `/tls/certificate?key={$FRP_GATE_CERTIFICATE_KEY}`. With a missing or wrong key names get certificates on demand,
+  and `/healthz` says so in its text.
+  Caddy writes the URL, and so the key, to its log when frp-gate does not answer. `frp-gate backup` does not contain the certificates; a lost folder means new orders.
 - The DNS server answers `A`, `AAAA`, `NS`, `SOA` and the `TXT` records of its own challenges, for its zones
   only. It resolves nothing for others.
+- **Load.** A network (/24 or /56) gets 20 answers a second over UDP, and above that the hint to ask over TCP, where it has 8
+  connections at once. In all, 20000 UDP questions a second are read and 10000 hints are sent, and the rest is dropped. Above that, names of the
+  zone resolve badly or not at all, while tunnels and Caddy go on. Measured with 1 CPU and 400000 questions a second: 21 MB of memory. On a small server set
+  a memory limit for the container and `GOMEMLIMIT` somewhat below it (128 MB and `100MiB` are plenty).
 
 ## Concepts
 
@@ -466,8 +487,11 @@ the like. The newest 10,000 entries are kept.
 | `frp_gate_sessions_connected` | `client` | Sessions with a heartbeat within `FRP_GATE_SESSION_TIMEOUT`. Every client is listed, `0` when not connected, so `frp_gate_sessions_connected{client="home-pi"} == 0` makes a good alert. |
 | `frp_gate_plugin_ops_total` | `op`, `result`, `reason` | frps plugin calls (`Login`, `NewProxy`, `Ping`, …), `allow` or `reject`, with a short reason code: `bad_token`, `disabled`, `no_grants`, `host_not_granted`, `port_not_granted`, `name_in_use`, `subdomain`, `unknown_instance`, … |
 | `frp_gate_tls_ask_total` | `result`, `reason` | Caddy's TLS asks: `not_granted`, `not_claimed`, `bad_name`, … |
+| `frp_gate_dns_listening` | | `0` while the DNS server cannot listen. Only there with zones. |
+| `frp_gate_dns_dropped_total` | `reason` | What got no answer: `rate` (more hints to use TCP than there are for all), `malformed` (no question as resolvers send it), `connections` (too many over TCP), `panic` (a bug; the log has it). The kernel's drops are not in it. |
 | `frp_gate_dns_answers_total` | `rcode`, `truncated` | Answers of the DNS server. `truncated="true"`: cut, to be asked again over TCP, which is also what a network above the rate limit gets. |
 | `frp_gate_certificate_orders_total` | `result` | Finished certificate orders, `ok` or `error`. |
+| `frp_gate_certificate_orders_week`, `…_week_limit` | | New certificates of the last seven days, which count for `FRP_GATE_ACME_WEEKLY_LIMIT`, and that limit. |
 | `frp_gate_build_info` | `version` | Always 1. |
 
 Counters start at zero when frp-gate starts. Scrape it from the gateway itself
@@ -498,6 +522,9 @@ All settings are environment variables.
 | `FRP_GATE_ACME_DIRECTORY` | (none) | The CA's ACME directory URL. If set, frp-gate gets certificates for the domains that clients name in `metadatas.wildcard_domain`. |
 | `FRP_GATE_ACME_EMAIL` | (none) | Contact for the account at the CA. |
 | `FRP_GATE_ACME_CA_FILE` | (none) | PEM file with the root of a private CA's own API. |
+| `FRP_GATE_ACME_WEEKLY_LIMIT` | `25` | New certificates frp-gate may get in seven days, for all clients. Renewals and failed orders do not count. |
+| `FRP_GATE_ACME_CLIENT_WEEKLY_LIMIT` | `15` | The same for one client. |
+| `FRP_GATE_CERTIFICATE_KEY` | (none) | If set (at least 32 characters), `/tls/certificate` gives certificates only with `?key=` and this. `_FILE` variant supported. |
 | `FRP_GATE_CERT_DIR` | (none) | Where account, certificates and keys are kept. Without it: `certificates` next to the database. |
 | `FRP_GATE_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`. Decisions to refuse are logged at `info`. |
 

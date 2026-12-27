@@ -11,31 +11,31 @@ import (
 	"time"
 
 	"github.com/miekg/dns"
-
-	"github.com/telperiontech/telperion/libs/go-kit/ratelimit"
 )
 
 func start(t *testing.T, change ...func(*Server)) (*Server, *Zones) {
 	t.Helper()
 	zones := New([]string{"dev.example.com", "dev.example.net"}, "ns.gate.example.com",
 		[]netip.Addr{netip.MustParseAddr("203.0.113.7"), netip.MustParseAddr("2001:db8::7")}, 1)
-	srv, err := Listen("127.0.0.1:0", zones, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	srv := NewServer("127.0.0.1:0", zones, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	for _, c := range change {
 		c(srv)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() { done <- srv.Run(ctx) }()
-	t.Cleanup(func() {
-		cancel()
-		if err := <-done; err != nil {
-			t.Errorf("Run: %v", err)
-		}
-	})
+	done := make(chan struct{})
+	go func() { srv.Run(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	listens(t, srv)
 	return srv, zones
+}
+
+func listens(t *testing.T, srv *Server) {
+	t.Helper()
+	for end := time.Now().Add(20 * time.Second); srv.Err() != nil; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal(srv.Err())
+		}
+	}
 }
 
 func ask(t *testing.T, srv *Server, network, name string, qtype uint16, change ...func(*dns.Msg)) *dns.Msg {
@@ -146,19 +146,6 @@ func TestLongAnswerGoesOverTCP(t *testing.T) {
 	}
 	if r := ask(t, srv, "tcp", "_acme-challenge.dev.example.com.", dns.TypeTXT); r.Truncated || len(r.Answer) != 40 {
 		t.Errorf("TCP: truncated %v, %d answers", r.Truncated, len(r.Answer))
-	}
-}
-
-func TestRateLimit(t *testing.T) {
-	srv, _ := start(t, func(s *Server) { s.limiter = &ratelimit.Limiter{Rate: 0.001, Burst: 2} })
-	for i, limited := range []bool{false, false, true, true} {
-		r := ask(t, srv, "udp", "dev.example.com.", dns.TypeA)
-		if r.Truncated != limited || (len(r.Answer) == 0) != limited {
-			t.Errorf("question %d: %v", i, r)
-		}
-	}
-	if r := ask(t, srv, "tcp", "dev.example.com.", dns.TypeA); len(r.Answer) != 1 {
-		t.Errorf("TCP is not limited: %v", r)
 	}
 }
 
