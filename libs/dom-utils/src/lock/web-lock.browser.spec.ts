@@ -1,4 +1,4 @@
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { WebLock } from './web-lock';
@@ -63,5 +63,19 @@ describe('WebLock in a browser', () => {
     await navigator.locks.request(name, { steal: true }, () => undefined);
 
     await vi.waitFor(() => expect(error).toHaveBeenCalledWith(expect.objectContaining({ name: 'AbortError' })));
+  });
+
+  // `FakeLocks` cannot steal
+  it('stops the work of run() when the lock is stolen', async () => {
+    const name = nameOf();
+    const work = new Subject<void>();
+    const error = vi.fn();
+
+    new WebLock(name).run(() => work, { unavailable: 'run' }).subscribe({ error });
+    await vi.waitFor(() => expect(work.observed).toBe(true));
+    await navigator.locks.request(name, { steal: true }, () => undefined);
+
+    await vi.waitFor(() => expect(error).toHaveBeenCalledWith(expect.objectContaining({ name: 'AbortError' })));
+    expect(work.observed).toBe(false);
   });
 });

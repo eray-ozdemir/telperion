@@ -1,6 +1,7 @@
-import { defer, map, Observable, of, switchMap, take, throwError } from 'rxjs';
+import { catchError, defer, dematerialize, map, materialize, Observable, of, switchMap, take, throwError } from 'rxjs';
 
 import { WebLocksUnavailableError } from '@telperion/dom-utils/lock/errors';
+import { deferMaybeAsync } from '@telperion/rx-utils/defer-maybe-async';
 
 /**
  * The part of `navigator.locks` that {@link WebLock} uses
@@ -20,6 +21,19 @@ export interface WebLockOptions {
 }
 
 /**
+ * Options of {@link WebLock.run}
+ */
+export interface WebLockRunOptions {
+  /**
+   * What happens where there are no Web Locks: `error` errors with {@link WebLocksUnavailableError} and never starts
+   * the work, `run` runs it without the lock, as if this context were the only one
+   *
+   * @default 'error'
+   */
+  unavailable?: 'error' | 'run';
+}
+
+/**
  * A Web Lock of the origin by name, as Observables: held for as long as you are subscribed.
  *
  * Every context of the origin (tabs, frames, workers, Service Workers) shares the names. The browser frees the lock of
@@ -27,8 +41,9 @@ export interface WebLockOptions {
  *
  * - Every method returns a cold Observable: nothing is requested before you subscribe, and each subscription is a
  *   request of its own, also within one context.
- * - Where there are no Web Locks, every method errors with {@link WebLocksUnavailableError}. Errors of the browser
- *   itself (e.g. a `SecurityError` in a sandboxed frame) are passed on.
+ * - Where there are no Web Locks, every method errors with {@link WebLocksUnavailableError}, unless {@link run} is told
+ *   to go on without the lock. Errors of the browser itself (e.g. a `SecurityError` in a sandboxed frame) are
+ *   passed on.
  *
  * ```ts
  * import { WebLock } from '@telperion/dom-utils/lock';
@@ -59,6 +74,12 @@ export class WebLock {
     });
   }
 
+  /** What {@link run} does instead of waiting for the lock, where there are no Web Locks */
+  static readonly #withoutLocks: Record<NonNullable<WebLockRunOptions['unavailable']>, (error: WebLocksUnavailableError) => Observable<void>> = {
+    error: error => throwError(() => error),
+    run: () => of(undefined),
+  };
+
   /** The locks, looked up on every subscription; an error where there are none */
   readonly #locks$: Observable<WebLockManager>;
 
@@ -83,6 +104,43 @@ export class WebLock {
    */
   hold(): Observable<void> {
     return this.#request('exclusive');
+  }
+
+  /**
+   * Waits for the lock, runs `work` while it is held, and relays all its values. The lock is let go when the work
+   * completes or errors, or when you unsubscribe.
+   *
+   * ```ts
+   * import { WebLock } from '@telperion/dom-utils/lock';
+   * import { fromFetch } from 'rxjs/fetch';
+   *
+   * // One tab at a time refreshes the session, also in browsers without Web Locks
+   * new WebLock('my-app/refresh')
+   *   .run(() => fromFetch('/api/session/refresh', { method: 'POST' }), { unavailable: 'run' })
+   *   .subscribe();
+   * ```
+   *
+   * - `work` is called once per subscription, and only when the lock is held. Check in it whether the context that had
+   *   the lock before already did the job.
+   * - Unsubscribing while it waits leaves the queue, and the work never starts.
+   * - Unsubscribing while it runs unsubscribes from the work and lets the lock go. A Promise cannot be cancelled: it goes
+   *   on without the lock, so return an Observable when that matters.
+   * - Errors of the work and of the browser are passed on and never start the work again; `unavailable` is only about
+   *   missing Web Locks. When other code takes the lock away with the `steal` option, it unsubscribes from the work and
+   *   errors with an `AbortError`.
+   * - Do not wait for the same lock inside the work: it would wait for itself.
+   *
+   * @param work Starts the work and returns its Promise or Observable
+   * @param options What to do where there are no Web Locks
+   */
+  run<T>(work: () => Promise<T> | Observable<T>, { unavailable = 'error' }: WebLockRunOptions = {}): Observable<T> {
+    return this.hold().pipe(
+      // Before the work joins the stream, so an error of the work never gets here
+      catchError((error: unknown) => (error instanceof WebLocksUnavailableError ? WebLock.#withoutLocks[unavailable](error) : throwError(() => error))),
+      // `hold` never completes: the work's completion travels as a value and ends the whole stream, which lets go
+      switchMap(() => deferMaybeAsync(work).pipe(materialize())),
+      dematerialize(),
+    );
   }
 
   /**
