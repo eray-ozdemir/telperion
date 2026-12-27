@@ -34,7 +34,7 @@ RUN echo '{}' > nx.json \
     && pnpm exec nx run-many -t test,check-budget -p switchyard-ui --skip-nx-cache
 
 # The Go sources without the UI, which the agent does not need.
-FROM --platform=$BUILDPLATFORM golang:1.25-alpine AS src
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS src
 # The module sits at its repo path: go.mod replaces go-kit with ../../libs/go-kit.
 WORKDIR /src/apps/switchyard
 # hadolint ignore=DL3022

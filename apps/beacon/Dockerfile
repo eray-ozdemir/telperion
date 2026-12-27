@@ -32,7 +32,7 @@ RUN echo '{}' > nx.json \
     && find libs -name project.json -not -path libs/nx-utils/project.json -delete \
     && pnpm exec nx run beacon-ui:check-budget --skip-nx-cache
 
-FROM --platform=$BUILDPLATFORM golang:1.25-alpine AS src
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS src
 # The module sits at its repo path: go.mod replaces go-kit with ../../libs/go-kit.
 WORKDIR /src/apps/beacon
 # hadolint ignore=DL3022
