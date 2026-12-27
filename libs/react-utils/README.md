@@ -15,11 +15,13 @@ React hooks and components for fetching, forms and reactive storage.
 npm install @telperion/react-utils
 ```
 
+It uses the React of your app: version 18 or later, also in React Native. Before 2.0 it installed React 18.3.1 of its own, which broke its hooks in an app on another version ("Invalid hook call").
+
 Import from the sub-path of the module you need, e.g. `@telperion/react-utils/hooks/previous.hook`.
 
 ## Actions
 
-`useAction` binds an action of [`@telperion/action`](https://www.npmjs.com/package/@telperion/action) to a component: work started by a press, a submit or a stream, with one rule for overlapping starts and its state for the render. A double press sends one request. Needs React 18 or later; works in React Native too.
+`useAction` binds an action of [`@telperion/action`](https://www.npmjs.com/package/@telperion/action) to a component: work started by a press, a submit or a stream, with one rule for overlapping starts and its state for the render. A double press sends one request.
 
 ```tsx
 import { useAction } from '@telperion/react-utils/hooks/action.hook';
