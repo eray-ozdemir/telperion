@@ -1,5 +1,5 @@
 /** The live demos: each runs in a lab frame, `lab/index.html?demo=<name>` */
-export type DemoName = 'observable' | 'previous' | 'interval' | 'debounce' | 'fetch' | 'auth' | 'storage' | 'form';
+export type DemoName = 'action' | 'observable' | 'previous' | 'interval' | 'debounce' | 'fetch' | 'auth' | 'storage' | 'form';
 
 /** Which demo a lab frame runs: the docs page names it in the frame's URL */
 export class Demo {
