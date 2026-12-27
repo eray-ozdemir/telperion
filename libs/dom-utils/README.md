@@ -29,6 +29,7 @@ pnpm add @telperion/dom-utils
 - 🎨 **`adoptStyles`** / **`adoptDocumentStyles`** — Adopt constructed stylesheets (or Lit `css` results) once into the root an element is in (the document or a shadow root), or into the document, without `<style>` nodes
 - 🪞 **`DomClone`** — Deep-clone an element and keep the clone in sync with subsequent mutations (attributes, child nodes, text, inline styles)
 - 💾 **`downloadBlob`** — Save a `Blob` the page received (e.g. fetched with a bearer token) as a file download
+- 📤 **`fileDelivery`** — Hand a file to the visitor through the share sheet where the browser can, else as a download, knowing beforehand which it will be
 - 🔠 **`fitText`** — Wrap a text at the largest font size at which it fits a box, with balanced lines and an ellipsis when it is too long, for text you draw yourself (canvas, SVG, PDF)
 - 📜 **`loadScript`** — Load a third-party script on demand, once per address, without an inline snippet
 - 🍪 **`expireCookies`** — Expire cookies by name on the host and every parent domain, e.g. an analytics tag's after consent is taken back
@@ -53,7 +54,7 @@ Every folder is an entry point that exports its files, and every file is one too
 | `@telperion/dom-utils/canvas` | `fitText`, `canvasTextMeasure` | `canvas/fit-text`, `canvas/canvas-text-measure` |
 | `@telperion/dom-utils/cookie` | `expireCookies` | `cookie/expire-cookies` |
 | `@telperion/dom-utils/event` | `events`, `defineEvent`, `LogicalAxes` | `event/event-iterator`, `event/define-event`, `event/logical-axes`; the events, each imported for its side effect: `event/scroll-events`, `event/size-events`, `event/pointer-drag-events`, `event/close-request-events` |
-| `@telperion/dom-utils/file` | `downloadBlob` | `file/download-blob` |
+| `@telperion/dom-utils/file` | `downloadBlob`, `fileDelivery` | `file/download-blob`, `file/file-delivery` |
 | `@telperion/dom-utils/indexed-db` | `IndexedDb`, `KeyRange`, `IndexedDbStore`, `IndexedDbIndex`, `IndexedDbTransaction`, `IndexedDbMigration`, the errors | `indexed-db/indexed-db`, `indexed-db/store`, `indexed-db/store-index`, `indexed-db/migration`, `indexed-db/key-range`, `indexed-db/errors`, … |
 | `@telperion/dom-utils/lock` | `WebLock`, `WebLocksUnavailableError` | `lock/web-lock`, `lock/errors` |
 | `@telperion/dom-utils/lock/testing` | `FakeLocks` | `lock/testing/fake-locks` |
@@ -254,6 +255,31 @@ downloadBlob(blob: Blob, fileName: string): void;
 - Clicks an `<a download>` that points to an object URL of the blob; the anchor is never added to the document.
 - Revokes the object URL on the next task, once the browser has started the download.
 - The blob's `type` becomes the download's media type; browsers may replace characters of `fileName` that a file system does not allow.
+
+### `fileDelivery`
+
+Hands a file to the visitor: through the device's share sheet where the browser can share it (the Web Share API), else as a download (`downloadBlob`).
+
+```typescript
+import { fileDelivery } from '@telperion/dom-utils/file/file-delivery';
+
+const delivery = fileDelivery(new File([blob], 'invoice.pdf', { type: 'application/pdf' }));
+
+button.textContent = { share: 'Share', download: 'Download' }[delivery.method];
+button.addEventListener('click', () => delivery.send());
+```
+
+```typescript
+fileDelivery(file: File): {
+  method: 'share' | 'download';
+  send(): Promise<'shared' | 'dismissed' | 'downloaded'>;
+};
+```
+
+- **Have the file ready before the tap.** The share sheet opens only right after a click or a tap: call `send()` in its handler without awaiting anything first, otherwise it rejects with a `NotAllowedError`.
+- Closing the share sheet is no failure: `send()` resolves with `'dismissed'`. It rejects with any other error of the browser.
+- A download gives no sign of its end: `'downloaded'` says that it was started.
+- Some desktop browsers share files too. To offer a download there as well, call `downloadBlob` from a second button.
 
 ### `fitText`
 

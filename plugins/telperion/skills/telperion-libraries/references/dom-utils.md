@@ -2,11 +2,11 @@
 
 # @telperion/dom-utils
 
-DOM utility functions for web development: async iterators over events, media devices, audio levels and element sizes, an IndexedDB manager with promises, batched async iteration, migrations and cross-tab change events, storage quota and persistence over navigator.storage, whether the connection is metered, Web Locks held while subscribed, with a fake for tests, iframe auto-sizing, anchor positioning for engines without CSS anchor positioning, adopting constructed stylesheets into the document or a shadow root, the resolved values of CSS custom properties as they change (for canvas colours), saving a Blob as a download, wrapping text at the largest font size that fits a box (for a canvas, SVG or PDF), loading a script once on demand, and expiring cookies across parent domains
+DOM utility functions for web development: async iterators over events, media devices, audio levels and element sizes, an IndexedDB manager with promises, batched async iteration, migrations and cross-tab change events, storage quota and persistence over navigator.storage, whether the connection is metered, Web Locks held while subscribed, with a fake for tests, iframe auto-sizing, anchor positioning for engines without CSS anchor positioning, adopting constructed stylesheets into the document or a shadow root, the resolved values of CSS custom properties as they change (for canvas colours), saving a Blob as a download, sharing a file through the share sheet or else downloading it, wrapping text at the largest font size that fits a box (for a canvas, SVG or PDF), loading a script once on demand, and expiring cookies across parent domains
 
 Source and README: https://github.com/telperiontech/telperion/tree/main/libs/dom-utils
 
-Keywords: dom, utilities, utils, parents, web, html, elements, manipulation, selectors, events, attributes, node, document, query, traversal, style, class, visibility, position, async iterator, for await, abort signal, media devices, getUserMedia, getDisplayMedia, screen sharing, screen capture, camera, microphone, audio level, web audio, analyser, rms, resize observer, element size, iframe, auto size, iframe resize, adoptedStyleSheets, constructable stylesheets, anchor positioning, popover, download, blob, object url, indexeddb, idb, migrations, offline storage, broadcastchannel, storage, navigator.storage, storage manager, storage quota, storage estimate, persistent storage, persist, eviction, web locks, navigator.locks, leader election, mutex, network information, navigator.connection, metered connection, save data, worker, service worker, script loader, load script, third-party script, css custom properties, registerProperty, computed style, theme change, canvas colors, canvas text, text wrapping, fit text, measureText, cookies, expire cookie, delete cookie
+Keywords: dom, utilities, utils, parents, web, html, elements, manipulation, selectors, events, attributes, node, document, query, traversal, style, class, visibility, position, async iterator, for await, abort signal, media devices, getUserMedia, getDisplayMedia, screen sharing, screen capture, camera, microphone, audio level, web audio, analyser, rms, resize observer, element size, iframe, auto size, iframe resize, adoptedStyleSheets, constructable stylesheets, anchor positioning, popover, download, blob, object url, web share, navigator.share, share sheet, indexeddb, idb, migrations, offline storage, broadcastchannel, storage, navigator.storage, storage manager, storage quota, storage estimate, persistent storage, persist, eviction, web locks, navigator.locks, leader election, mutex, network information, navigator.connection, metered connection, save data, worker, service worker, script loader, load script, third-party script, css custom properties, registerProperty, computed style, theme change, canvas colors, canvas text, text wrapping, fit text, measureText, cookies, expire cookie, delete cookie
 
 ## `@telperion/dom-utils/canvas`
 
@@ -52,6 +52,10 @@ Keywords: dom, utilities, utils, parents, web, html, elements, manipulation, sel
 ## `@telperion/dom-utils/file`
 
 - `downloadBlob` *function* — Saves a `Blob` as a file download, under `fileName`.
+- `fileDelivery` *function* — Hands a file to the visitor: through the device's share sheet where the browser can share it (the Web Share API), else as a download (`downloadBlob`).
+- `FileDelivery` *interface* — The way a file can leave the page in this browser
+- `FileDeliveryMethod` *type* — How a file leaves the page
+- `FileDeliveryResult` *type* — What became of a sent file; `dismissed` when the share sheet was closed without sharing
 
 ## `@telperion/dom-utils/iframe`
 
