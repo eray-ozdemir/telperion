@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -57,12 +56,9 @@ func serve() error {
 	internal.Handle("POST /frps/{key}", &frpplugin.Handler{Store: st, Policy: pol, Log: log, Metrics: met})
 	internal.Handle("GET /tls/ask", &ask.Handler{Decider: pol, Log: log, Metrics: met})
 	internal.Handle("GET /metrics", met.Handler(sessionCounts(st, cfg.SessionTimeout)))
-	internal.Handle("GET /healthz", health.Handler(st.Ping))
 
-	names, err := startDelegated(cfg, pol, met, log)
-	if err != nil {
-		return err
-	}
+	names := newDelegated(cfg, pol, met, log)
+	internal.Handle("GET /healthz", names.health(health.Handler(st.Ping)))
 	internal.Handle("GET /tls/certificate", names.certificateHandler())
 
 	adm, err := admin.New(ctx, admin.Options{
@@ -78,18 +74,17 @@ func serve() error {
 
 	go pruneLoop(ctx, st, cfg, names.prune, log)
 
-	// Either both serve or frp-gate stops, and is started again.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	dnsDone := make(chan error, 1)
+	dnsDone := make(chan struct{})
 	go func() {
-		dnsDone <- names.run(ctx)
-		cancel()
+		defer close(dnsDone)
+		names.run(ctx)
 	}()
 	err = httpserver.Run(ctx, 10*time.Second,
 		httpserver.New(cfg.InternalAddr, internal), httpserver.New(cfg.AdminAddr, adm))
 	cancel()
-	err = errors.Join(err, <-dnsDone)
+	<-dnsDone
 	log.Info("frp-gate stopped")
 	return err
 }

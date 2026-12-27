@@ -74,7 +74,7 @@ func Load(getenv func(string) string) (Config, error) {
 	if c.DNS, err = loadDNS(env); err != nil {
 		errs = append(errs, err)
 	}
-	if c.ACME, err = loadACME(env, c.DNS, c.DBPath); err != nil {
+	if c.ACME, err = loadACME(getenv, env, c.DNS, c.DBPath); err != nil {
 		errs = append(errs, err)
 	}
 	return c, errors.Join(errs...)

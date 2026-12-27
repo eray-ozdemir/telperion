@@ -103,18 +103,35 @@ func (a *ACME) Obtain(ctx context.Context, names []string, replaces *x509.Certif
 		return nil, err
 	}
 	params.Replaces = replaces
+	last := &lastStep{csr: csr}
+	params.CSR = last
 	chains, err := a.client.ObtainCertificate(ctx, params)
+	if err == nil && len(chains) == 0 {
+		err = errors.New("the CA returned no certificate")
+	}
+	if err != nil && last.reached {
+		err = fmt.Errorf("%w: %w", errMaybeIssued, err)
+	}
 	if err != nil {
 		return nil, err
-	}
-	if len(chains) == 0 {
-		return nil, errors.New("the CA returned no certificate")
 	}
 	keyPEM, err := encodeKey(key)
 	if err != nil {
 		return nil, err
 	}
 	return Parse(append(bytes.TrimRight(chains[0].ChainPEM, "\n"), append([]byte("\n"), keyPEM...)...))
+}
+
+// lastStep hands out the CSR, which acmez asks for when all names are proved,
+// right before it has the CA make the certificate.
+type lastStep struct {
+	csr     *x509.CertificateRequest
+	reached bool
+}
+
+func (l *lastStep) CSR(context.Context, []acme.Identifier) (*x509.CertificateRequest, error) {
+	l.reached = true
+	return l.csr, nil
 }
 
 // Renewal implements Issuer with ACME Renewal Information (RFC 9773).

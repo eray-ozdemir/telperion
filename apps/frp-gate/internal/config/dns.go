@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"net/netip"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/telperiontech/telperion/apps/frp-gate/internal/names"
+	"github.com/telperiontech/telperion/libs/go-kit/envx"
 )
 
 // DNS is the authoritative DNS server for zones delegated to frp-gate.
@@ -29,6 +31,10 @@ type ACME struct {
 	Email     string
 	CAFile    string // for a CA whose API has a private certificate, such as a test one
 	Dir       string // where account, certificates and keys are kept
+
+	WeeklyLimit       int // orders in seven days, for all clients
+	ClientWeeklyLimit int
+	Key               string // what Caddy's URL must have to get certificates; empty: nothing
 }
 
 // Enabled reports whether a CA is configured.
@@ -64,7 +70,7 @@ func loadDNS(env func(k, def string) string) (DNS, error) {
 	return d, errors.Join(errs...)
 }
 
-func loadACME(env func(k, def string) string, dns DNS, dbPath string) (ACME, error) {
+func loadACME(getenv func(string) string, env func(k, def string) string, dns DNS, dbPath string) (ACME, error) {
 	a := ACME{
 		Directory: env("FRP_GATE_ACME_DIRECTORY", ""),
 		Email:     env("FRP_GATE_ACME_EMAIL", ""),
@@ -80,7 +86,27 @@ func loadACME(env func(k, def string) string, dns DNS, dbPath string) (ACME, err
 	if a.Enabled() && !strings.HasPrefix(a.Directory, "https://") {
 		return a, fmt.Errorf("FRP_GATE_ACME_DIRECTORY must be an https:// URL, got %q", a.Directory)
 	}
-	return a, nil
+	var errs []error
+	for _, l := range []struct {
+		name string
+		def  string
+		to   *int
+	}{
+		{"FRP_GATE_ACME_WEEKLY_LIMIT", "25", &a.WeeklyLimit},
+		{"FRP_GATE_ACME_CLIENT_WEEKLY_LIMIT", "15", &a.ClientWeeklyLimit},
+	} {
+		n, err := strconv.Atoi(env(l.name, l.def))
+		if err != nil || n < 1 {
+			errs = append(errs, fmt.Errorf("%s must be a number above 0, got %q", l.name, env(l.name, l.def)))
+		}
+		*l.to = n
+	}
+	key, err := envx.Secret(getenv, "FRP_GATE_CERTIFICATE_KEY")
+	if err == nil && key != "" && len(key) < 32 {
+		err = errors.New("FRP_GATE_CERTIFICATE_KEY must be at least 32 characters (e.g. openssl rand -hex 32)")
+	}
+	a.Key = key
+	return a, errors.Join(append(errs, err)...)
 }
 
 // list splits a comma-separated value.

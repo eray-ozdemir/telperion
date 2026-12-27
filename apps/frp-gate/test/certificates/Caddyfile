@@ -8,7 +8,7 @@
 
 https:// {
 	tls {
-		get_certificate http http://frp-gate:7600/tls/certificate
+		get_certificate http http://frp-gate:7600/tls/certificate?key={$FRP_GATE_CERTIFICATE_KEY}
 		on_demand
 	}
 	reverse_proxy frps:8080

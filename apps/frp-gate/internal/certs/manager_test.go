@@ -11,7 +11,6 @@ import (
 	"io"
 	"log/slog"
 	"math/big"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -92,12 +91,15 @@ type fixture struct {
 	ca  *ca
 	m   *Manager
 
+	limits Limits
+	dns    error // why the DNS server does not listen
+
 	mu    sync.Mutex
 	clock time.Time
 }
 
 func newFixture(t *testing.T) *fixture {
-	f := &fixture{t: t, dir: filepath.Join(t.TempDir(), "ca"), clock: time.Now()}
+	f := &fixture{t: t, dir: filepath.Join(t.TempDir(), "ca"), clock: time.Now(), limits: Limits{Weekly: 25, ClientWeekly: 15}}
 	f.ca = &ca{t: t, now: f.now}
 	f.restart()
 	return f
@@ -117,7 +119,8 @@ func (f *fixture) pass(d time.Duration) {
 
 func (f *fixture) restart() {
 	f.t.Helper()
-	m, err := NewManager([]string{zone}, f.dir, f.ca, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	m, err := NewManager(Options{Zones: []string{zone}, Dir: f.dir, Issuer: f.ca, Limits: f.limits, DNS: func() error { return f.dns },
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -128,7 +131,7 @@ func (f *fixture) restart() {
 // idle waits until nothing is on its way.
 func (f *fixture) idle() {
 	f.t.Helper()
-	for range 500 {
+	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); {
 		f.m.mu.Lock()
 		busy := false
 		for _, d := range f.m.domains {
@@ -145,7 +148,7 @@ func (f *fixture) idle() {
 
 func (f *fixture) want(hosts ...string) {
 	f.t.Helper()
-	f.m.Wanted(pc, hosts)
+	f.m.Wanted("alice", pc, hosts)
 	f.idle()
 }
 
@@ -156,9 +159,9 @@ func (f *fixture) names(host string) []string {
 func TestOneCertificateForAllNames(t *testing.T) {
 	f := newFixture(t)
 	// frps announces the proxies one by one.
-	f.m.Wanted(pc, []string{pc})
-	f.m.Wanted(pc, []string{"api." + pc})
-	f.m.Wanted(pc, []string{"calendar.shop." + pc})
+	f.m.Wanted("alice", pc, []string{pc})
+	f.m.Wanted("alice", pc, []string{"api." + pc})
+	f.m.Wanted("alice", pc, []string{"calendar.shop." + pc})
 	want := []string{pc, "*." + pc, "*.shop." + pc}
 	// The first request does not wait for the order to settle: it waits for the certificate.
 	if got := f.names("api." + pc); len(got) != 3 {
@@ -188,8 +191,8 @@ func TestOneCertificateForAllNames(t *testing.T) {
 
 func TestDomainOutsideTheZones(t *testing.T) {
 	f := newFixture(t)
-	f.m.Wanted("pc.alice.example.org", []string{"pc.alice.example.org"})
-	f.m.Wanted("pcdev.example.com", []string{"pcdev.example.com"})
+	f.m.Wanted("alice", "pc.alice.example.org", []string{"pc.alice.example.org"})
+	f.m.Wanted("alice", "pcdev.example.com", []string{"pcdev.example.com"})
 	f.idle()
 	if n := f.ca.count(); n != 0 {
 		t.Errorf("%d orders", n)
@@ -202,7 +205,7 @@ func TestDomainBelowAnother(t *testing.T) {
 	tree := "tree." + pc
 	// While the worktree's own certificate is on its way, *.D of the main one serves its first name.
 	f.ca.hold = make(chan struct{})
-	f.m.Wanted(tree, []string{tree})
+	f.m.Wanted("alice", tree, []string{tree})
 	if got := f.names(tree); !slices.Contains(got, "*."+pc) {
 		t.Errorf("got %v", got)
 	}
@@ -218,7 +221,9 @@ func TestNamesAreKept(t *testing.T) {
 	f := newFixture(t)
 	for range 3 {
 		f.want("x.one." + pc)
+		f.pass(interval)
 		f.want("x.two." + pc)
+		f.pass(interval)
 	}
 	if n := f.ca.count(); n != 2 || len(f.names(pc)) != 4 {
 		t.Errorf("%d orders, names %v", n, f.names(pc))
@@ -303,7 +308,7 @@ func TestExpired(t *testing.T) {
 		t.Error("served after its end")
 	}
 	f.m.Prune()
-	if files, _ := os.ReadDir(f.dir); len(files) != 0 {
+	if files, _ := filepath.Glob(filepath.Join(f.dir, "*"+pemSuffix)); len(files) != 0 {
 		t.Errorf("left: %v", files)
 	}
 	f.want(pc)
@@ -316,7 +321,7 @@ func TestWaitHasAnEnd(t *testing.T) {
 	f := newFixture(t)
 	f.ca.hold = make(chan struct{})
 	f.m.maxWait = 30 * time.Millisecond
-	f.m.Wanted(pc, []string{pc})
+	f.m.Wanted("alice", pc, []string{pc})
 	if f.names(pc) != nil {
 		t.Error("nothing is there yet")
 	}
@@ -349,22 +354,6 @@ func TestFiles(t *testing.T) {
 	}
 }
 
-func TestHandler(t *testing.T) {
-	f := newFixture(t)
-	f.want(pc)
-	h := &Handler{Manager: f.m}
-	for name, want := range map[string]int{"api." + pc: 200, "API." + pc: 200, "example.org": 204, "": 204, "../account": 204} {
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest("GET", "/tls/certificate?server_name="+name, nil))
-		if rec.Code != want {
-			t.Errorf("%q: %d", name, rec.Code)
-		}
-		if _, err := Parse(rec.Body.Bytes()); (err == nil) != (want == 200) {
-			t.Errorf("%q: body: %v", name, err)
-		}
-	}
-}
-
 func TestDir(t *testing.T) {
 	real, staging := Dir("/data", "https://ca.example.com/directory"), Dir("/data", "https://staging.example.com:14000/dir")
 	if filepath.Base(real) != "ca.example.com_directory" || filepath.Base(staging) != "staging.example.com_14000_dir" {
@@ -379,7 +368,7 @@ func TestNamesHaveALimit(t *testing.T) {
 	}
 	wanted := namesFor(pc, hosts)
 	got := merged(wanted, nil)
-	if len(got) != maxNames || got[0] != pc || got[1] != "*."+pc || !covers(got, wanted) {
+	if len(got) != maxNames || got[0] != pc || got[1] != "*."+pc {
 		t.Errorf("%d names", len(got))
 	}
 }

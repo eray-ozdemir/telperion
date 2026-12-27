@@ -71,6 +71,7 @@ services:
       FRP_GATE_DNS_IPS: 10.213.78.12
       FRP_GATE_ACME_DIRECTORY: https://pebble:14000/dir
       FRP_GATE_ACME_CA_FILE: /ca/pebble.minica.pem
+      FRP_GATE_CERTIFICATE_KEY: ${FRP_GATE_CERTIFICATE_KEY:?}
     volumes:
       - ./gate.yaml:/config/gate.yaml:ro
       - ca:/ca:ro
@@ -80,6 +81,7 @@ services:
 
   caddy:
     image: caddy:${CADDY_VERSION:-2.10.2}-alpine
+    environment: { FRP_GATE_CERTIFICATE_KEY: "${FRP_GATE_CERTIFICATE_KEY:?}" }
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ca:/ca:ro
