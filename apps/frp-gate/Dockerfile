@@ -6,7 +6,7 @@
 #   docker build --build-context workspace=../.. .                          (in apps/frp-gate)
 #   docker build --build-context workspace=. --target test apps/frp-gate   (repo root)
 
-FROM --platform=$BUILDPLATFORM golang:1.25-alpine AS src
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS src
 # The module sits at its repo path, so the replace finds go-kit.
 WORKDIR /src/apps/frp-gate
 # hadolint ignore=DL3022

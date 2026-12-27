@@ -2,10 +2,10 @@ import { Stats } from 'fs';
 import { copyFile, cp, readFile, stat, writeFile } from 'fs/promises';
 import { basename, join, parse } from 'path';
 import { logger } from '@nx/devkit';
-import sharp = require('sharp');
 import { ensureDirectory } from '@telperion/node-utils';
 
 import { ResizeTarget } from './resize-targets';
+import { sharp } from './sharp';
 
 /**
  * One file or directory the copy executor copies, with what it does to it on the way
