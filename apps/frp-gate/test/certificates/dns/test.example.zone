@@ -1,0 +1,10 @@
+; The product's domain, at some DNS provider. dev.test.example is delegated
+; to frp-gate; old.test.example is not, and has the usual wildcard record.
+$ORIGIN test.example.
+$TTL 60
+@        SOA  parent hostmaster 1 3600 900 1209600 60
+@        NS   parent
+parent   A    10.213.78.2
+ns.gate  A    10.213.78.10
+dev      NS   ns.gate
+*.old    A    10.213.78.12

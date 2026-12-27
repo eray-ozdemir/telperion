@@ -40,6 +40,7 @@ func (p *Policy) NewProxy(ctx context.Context, inst store.Instance, in *plugin.N
 	if err := p.Store.TouchClaims(ctx, c.ID, px.Domains); err != nil {
 		p.Log.Warn("record claims failed", "err", err)
 	}
+	p.wantCertificate(c, grants, in.User.Metas, px.Domains)
 	return allow()
 }
 

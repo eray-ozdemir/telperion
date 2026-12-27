@@ -39,10 +39,21 @@ services:
       # Client tokens referenced by token_env in frp-gate.yaml.
       FRP_GATE_TOKEN_ALICE: ${FRP_GATE_TOKEN_ALICE:?set it in .env}
       FRP_GATE_TOKEN_HOME_PI: ${FRP_GATE_TOKEN_HOME_PI:?set it in .env}
+      # DNS for a delegated zone, and one certificate per client domain (frp-gate
+      # 1.3; README, "One certificate per domain"). Also needs the ports below.
+      # FRP_GATE_DNS_ZONES: dev.example.com
+      # FRP_GATE_DNS_NAMESERVER: ns.gate.example.com
+      # FRP_GATE_DNS_IPS: 203.0.113.7
+      # FRP_GATE_ACME_DIRECTORY: https://acme-v02.api.letsencrypt.org/directory
+      # FRP_GATE_ACME_EMAIL: admin@example.com
     volumes:
       - ./frp-gate.yaml:/config/frp-gate.yaml:ro
       - frp_gate_data:/data
-    # No published ports: Caddy and frps reach it on the compose network.
+    # No published ports: Caddy and frps reach it on the compose network. Only
+    # the DNS server is for the outside; never publish 7600.
+    # ports:
+    #   - "203.0.113.7:53:7653/udp"
+    #   - "203.0.113.7:53:7653/tcp"
 
 volumes:
   caddy_data:
