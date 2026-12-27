@@ -1,7 +1,7 @@
 {
   "name": "@telperion/dom-utils",
   "version": "0.0.0",
-  "description": "DOM utility functions for web development: async iterators over events, media devices, audio levels and element sizes, an IndexedDB manager with promises, batched async iteration, migrations and cross-tab change events, storage quota and persistence over navigator.storage, whether the connection is metered, Web Locks held while subscribed, with a fake for tests, iframe auto-sizing, anchor positioning for engines without CSS anchor positioning, adopting constructed stylesheets into the document or a shadow root, the resolved values of CSS custom properties as they change (for canvas colours), saving a Blob as a download, loading a script once on demand, and expiring cookies across parent domains",
+  "description": "DOM utility functions for web development: async iterators over events, media devices, audio levels and element sizes, an IndexedDB manager with promises, batched async iteration, migrations and cross-tab change events, storage quota and persistence over navigator.storage, whether the connection is metered, Web Locks held while subscribed, with a fake for tests, iframe auto-sizing, anchor positioning for engines without CSS anchor positioning, adopting constructed stylesheets into the document or a shadow root, the resolved values of CSS custom properties as they change (for canvas colours), saving a Blob as a download, sharing a file through the share sheet or else downloading it, wrapping text at the largest font size that fits a box (for a canvas, SVG or PDF), rendering a canvas to an image file with its web fonts and the letters of its language, loading a script once on demand, and expiring cookies across parent domains",
   "keywords": [
     "dom",
     "utilities",
@@ -48,6 +48,9 @@
     "download",
     "blob",
     "object url",
+    "web share",
+    "navigator.share",
+    "share sheet",
     "indexeddb",
     "idb",
     "migrations",
@@ -79,6 +82,13 @@
     "computed style",
     "theme change",
     "canvas colors",
+    "canvas text",
+    "canvas to file",
+    "canvas fonts",
+    "render image",
+    "text wrapping",
+    "fit text",
+    "measureText",
     "cookies",
     "expire cookie",
     "delete cookie"
@@ -112,6 +122,10 @@
     }
   },
   "_exports": [
+    "canvas/",
+    "canvas/canvas-text-measure",
+    "canvas/fit-text",
+    "canvas/render-image",
     "element/",
     "element/anchor-position/",
     "element/anchor-position/anchor-placement",
@@ -131,6 +145,7 @@
     "event/size-events",
     "file/",
     "file/download-blob",
+    "file/file-delivery",
     "indexed-db/",
     "indexed-db/change",
     "indexed-db/errors",

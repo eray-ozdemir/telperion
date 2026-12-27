@@ -1,5 +1,6 @@
 // `iframe` is left out: it needs the optional peer `@telperion/messenger`
 export * from '@telperion/dom-utils/element';
+export * from '@telperion/dom-utils/canvas';
 export * from '@telperion/dom-utils/cookie';
 export * from '@telperion/dom-utils/event';
 export * from '@telperion/dom-utils/file';
