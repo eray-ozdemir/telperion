@@ -1,0 +1,55 @@
+name: OSW / Docs / Check
+
+# Builds the docs sites a change affects, the way osw-deploy.yml builds them. A site is deployed only
+# after a release of its library, so without this a docs generator that no longer understands the
+# sources (`generate-model --strict`) would fail only once the release is out.
+#
+# There is no `paths` filter: Nx knows which sites depend on which libraries, and builds nothing when
+# none is affected.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+# A newer push to a pull request replaces its run; every push to main keeps its own
+concurrency:
+  group: osw-docs-check-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # History to compare with the base, and the release tags the shown versions are read from
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v5
+        with:
+          run_install: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # On failure: run `nx run <project>:build:production` locally, e.g. for `osw/frp-gate`
+      - name: Build the affected docs sites
+        run: pnpm nx affected -t build --configuration=production --exclude='*,!tag:type:docs-app'
+        env:
+          # A pull request is checked out merged into its base, which is then the first parent
+          NX_BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
+          NX_HEAD: HEAD
