@@ -1,0 +1,30 @@
+name: OSW / Lit Kit Docs / Publish
+
+# Deploys the lit-kit docs remote (https://open-source.telperion.tr/lit-kit).
+# - Called by lit-kit.publish.yml after every npm release, with that release's version.
+# - Pushing an `osw-lit-kit-vX.Y.Z` tag redeploys UI-only changes; the version shown is
+#   then the latest `lit-kit-v*` tag.
+
+on:
+  push:
+    tags:
+      - 'osw-lit-kit-v[0-9]+.[0-9]+.[0-9]+'
+  workflow_call:
+    inputs:
+      package-version:
+        description: lit-kit version the docs are generated for
+        required: true
+        type: string
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/osw-deploy.yml
+    permissions:
+      contents: read
+      deployments: write
+    with:
+      project: osw/lit-kit
+      site: osw-lit-kit
+      sitemap: https://lit-kit.open-source.telperion.tr/sitemap.xml
+      package-version: ${{ inputs.package-version }}
+    secrets: inherit
