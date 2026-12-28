@@ -1,21 +1,22 @@
-# Example FRP Client Configuration
-# This file shows various proxy configurations you can use
+# Mount as /app/configs/frpc.toml. Secrets come from the container's environment: FRP_TOKEN and ADMIN_PASSWORD.
+# Keep the proxies you need. In the container 127.0.0.1 is the container itself: for a service on the machine set
+# localIP to "host.docker.internal" (Docker Desktop), or run the container with --network host (Linux).
 
 serverAddr = "your-server.example.com"
 serverPort = 7000
 
 [auth]
 method = "token"
-token = "your_secure_token_here"
+token = "{{ .Envs.FRP_TOKEN }}"
 
 [log]
-to = "./frpc.log"
 level = "info"
-maxDays = 3
 
 [webServer]
 addr = "0.0.0.0"
 port = 7400
+user = "admin"
+password = "{{ .Envs.ADMIN_PASSWORD }}"
 
 [transport]
 tcpMux = true
@@ -63,7 +64,7 @@ localIP = "127.0.0.1"
 localPort = 3389
 remotePort = 6002
 
-# File Server with subdomain
+# File Server with subdomain (needs subDomainHost in frps.toml)
 [[proxies]]
 name = "files"
 type = "http"

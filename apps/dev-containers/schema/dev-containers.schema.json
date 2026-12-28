@@ -53,7 +53,7 @@
 		},
 		"tunnel": {
 			"type": "object",
-			"description": "An frp server that makes apps and services with a `subdomain` public: https://<subdomain>.<device>.<user>.<zone>, with <device>-2, ... in the other slots",
+			"description": "An frp server that makes apps and services with a `subdomain` public: https://<subdomain>.<device>.<user>.<zone>, and https://<subdomain>.<worktree>.<device>.<user>.<zone> in a worktree",
 			"required": ["server", "zone"],
 			"additionalProperties": false,
 			"properties": {
@@ -83,7 +83,11 @@
 		}
 	},
 	"definitions": {
-		"name": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$" },
+		"name": {
+			"type": "string",
+			"pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+			"description": "Lowercase letters, digits and hyphens, without a hyphen at the start or the end"
+		},
 		"path": {
 			"type": "string",
 			"pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[^\\\\:]+$",

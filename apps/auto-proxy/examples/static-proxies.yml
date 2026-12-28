@@ -1,0 +1,20 @@
+services:
+  auto-proxy:
+    image: ghcr.io/telperiontech/auto-proxy
+    container_name: telperion-auto-proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "6379:6379"
+    volumes:
+      - /var/run/docker.sock:/tmp/docker.sock:ro
+      - auto_proxy_certs:/etc/nginx/certs
+    environment:
+      # https://app.myapp.local is a dev server on this machine, cache.myapp.local:6379 a Redis elsewhere
+      STATIC_PROXIES: HTTP:::app.myapp.local:::443=>host.docker.internal:::4000,DATABASE:::cache.myapp.local:::6379=>redis.example.com:::6379
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # Docker Desktop has this name by itself
+
+volumes:
+  auto_proxy_certs:
