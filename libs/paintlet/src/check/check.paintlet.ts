@@ -34,7 +34,7 @@ interface CheckConfig {
  * @example
  * ```css
  * .element {
- *   background-image: paint(tp-check);
+ *   background-image: --tp-check();
  *   --tp-check-cell-size: 20;
  *   --tp-check-stroke-color: #333333;
  * }
@@ -43,7 +43,7 @@ interface CheckConfig {
  * @example
  * ```css
  * .element {
- *   background-image: paint(tp-check);
+ *   background-image: --tp-check();
  *   --tp-check-cell-width: 40;
  *   --tp-check-cell-height: 20;
  *   --tp-check-stroke-color-h: #e74c3c;
