@@ -23,7 +23,7 @@
     "@angular/core": "^21.0.0 || ^22.0.0",
     "@angular/forms": "^21.0.0 || ^22.0.0",
     "rxjs": "*",
-    "@telperion/elements": "^9.18.0 || ^10.0.0",
+    "@telperion/elements": "^9.18.0 || ^10.0.0 || ^11.0.0",
     "@telperion/ng-pack": "^6.23.0"
   },
   "devDependencies": {
