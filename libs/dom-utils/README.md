@@ -25,6 +25,8 @@ pnpm add @telperion/dom-utils
 ## Features
 
 - 🌳 **`getParents`** — Lazily walk up the parent chain of any element
+- 🧭 **`documentOrder`**, **`FOCUSABLE_SELECTOR`**, **`TEXT_FIELD_SELECTOR`** — Sort nodes by their place in the document; tell elements that take the focus themselves, and fields the keyboard types into, for components with their own keys
+- 👆 **`pressesOutside`** — The presses outside an element, in a `for await` loop: what closes a menu or a `manual` popover
 - 🖌️ **`cssValues`** — The resolved values of CSS custom properties (e.g. palette colours for a canvas) at once and on every theme change, heard through a 1 ms transition of a probe element, without polling
 - 🎨 **`adoptStyles`** / **`adoptDocumentStyles`** — Adopt constructed stylesheets (or Lit `css` results) once into the root an element is in (the document or a shadow root), or into the document, without `<style>` nodes
 - 🪞 **`DomClone`** — Deep-clone an element and keep the clone in sync with subsequent mutations (attributes, child nodes, text, inline styles)
@@ -51,10 +53,10 @@ Every folder is an entry point that exports its files, and every file is one too
 
 | Entry point | Exports | Files |
 | --- | --- | --- |
-| `@telperion/dom-utils/element` | `getParents`, `DomClone`, `elementSize`, `anchorPosition`, `placeAnchored` | `element/get-parents`, `element/dom-clone`, `element/element-size`, `element/anchor-position` (`/anchor-position`, `/anchor-placement`) |
+| `@telperion/dom-utils/element` | `getParents`, `DomClone`, `elementSize`, `anchorPosition`, `placeAnchored`, `documentOrder`, `FOCUSABLE_SELECTOR`, `TEXT_FIELD_SELECTOR` | `element/get-parents`, `element/dom-clone`, `element/element-size`, `element/anchor-position` (`/anchor-position`, `/anchor-placement`), `element/document-order`, `element/focusable`, `element/text-field` |
 | `@telperion/dom-utils/canvas` | `fitText`, `canvasTextMeasure`, `renderImage` | `canvas/fit-text`, `canvas/canvas-text-measure`, `canvas/render-image` |
 | `@telperion/dom-utils/cookie` | `expireCookies` | `cookie/expire-cookies` |
-| `@telperion/dom-utils/event` | `events`, `defineEvent`, `LogicalAxes` | `event/event-iterator`, `event/define-event`, `event/logical-axes`; the events, each imported for its side effect: `event/scroll-events`, `event/size-events`, `event/pointer-drag-events`, `event/close-request-events` |
+| `@telperion/dom-utils/event` | `events`, `pressesOutside`, `defineEvent`, `LogicalAxes` | `event/event-iterator`, `event/presses-outside`, `event/define-event`, `event/logical-axes`; the events, each imported for its side effect: `event/scroll-events`, `event/size-events`, `event/pointer-drag-events`, `event/close-request-events` |
 | `@telperion/dom-utils/file` | `downloadBlob`, `fileDelivery` | `file/download-blob`, `file/file-delivery` |
 | `@telperion/dom-utils/indexed-db` | `IndexedDb`, `KeyRange`, `IndexedDbStore`, `IndexedDbIndex`, `IndexedDbTransaction`, `IndexedDbMigration`, the errors | `indexed-db/indexed-db`, `indexed-db/store`, `indexed-db/store-index`, `indexed-db/migration`, `indexed-db/key-range`, `indexed-db/errors`, … |
 | `@telperion/dom-utils/lock` | `WebLock`, `WebLocksUnavailableError` | `lock/web-lock`, `lock/errors` |
@@ -115,6 +117,38 @@ function getParents<T extends HTMLElement = HTMLElement>(node: T): Generator<T>;
 
 **Returns**
 - A `Generator<T>` that yields each ancestor element from closest to furthest.
+
+---
+
+### `documentOrder`, `FOCUSABLE_SELECTOR`, `TEXT_FIELD_SELECTOR`
+
+Small pieces for components that keep a list of elements or handle keys of their own:
+
+- `documentOrder(a, b)` compares two nodes by their place in the document, for `sort`.
+- `FOCUSABLE_SELECTOR` matches the elements that take the focus themselves (links, buttons, form fields, `[tabindex]`, editable content). A match may still be disabled or hidden.
+- `TEXT_FIELD_SELECTOR` matches the fields the keyboard types into (text-like `<input>`s, `<textarea>`, editable content), whose characters, `Space` and `Home` / `End` a shortcut around them should leave alone.
+
+```typescript
+import { documentOrder } from '@telperion/dom-utils/element/document-order';
+import { FOCUSABLE_SELECTOR } from '@telperion/dom-utils/element/focusable';
+import { TEXT_FIELD_SELECTOR } from '@telperion/dom-utils/element/text-field';
+
+const options = [...registered].sort(documentOrder);
+const pressedFocusable = (event.target as Element).closest(FOCUSABLE_SELECTOR) !== null;
+const typesText = (event.target as Element).matches(TEXT_FIELD_SELECTOR) && event.key.length === 1;
+```
+
+---
+
+### `pressesOutside`
+
+Iterates the pointer presses (`pointerdown`) outside an element. A press on the element, in its shadow tree or on its slotted content is inside. It listens on the document in the capture phase, so a press whose propagation is stopped still counts, and it ends like `events`: on `signal`, `break` or `return()`.
+
+```typescript
+import { pressesOutside } from '@telperion/dom-utils/event/presses-outside';
+
+for await (const _ of pressesOutside(menu, { signal })) menu.hidePopover();
+```
 
 ---
 
