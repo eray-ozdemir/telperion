@@ -1,0 +1,33 @@
+name: OSW / Charts Docs / Publish
+
+# Deploys the charts docs remote (https://open-source.telperion.tr/charts).
+# - Meant to be called by charts.publish.yml after every npm release, with that release's version
+#   (connect it once the hosting site exists).
+# - Pushing an `osw-charts-vX.Y.Z` tag redeploys UI-only changes; the version shown is
+#   then the latest `charts-v*` tag.
+
+on:
+  push:
+    tags:
+      - 'osw-charts-v[0-9]+.[0-9]+.[0-9]+'
+  workflow_call:
+    inputs:
+      package-version:
+        description: charts version the docs are generated for
+        required: true
+        type: string
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/osw-deploy.yml
+    permissions:
+      contents: read
+      deployments: write
+    with:
+      project: osw/charts
+      site: osw-charts
+      sitemap: https://charts.open-source.telperion.tr/sitemap.xml
+      package-version: ${{ inputs.package-version }}
+      # The preview page is loaded in an iframe by URL, so it must not be served stale
+      no-cache: preview/index.html
+    secrets: inherit
