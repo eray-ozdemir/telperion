@@ -62,6 +62,7 @@ describe("<tp-copy>", () => {
   it("copies the text it shows, as it is when it is pressed", async () => {
     const writeText = vi.fn(async () => undefined);
     clipboard(writeText);
+
     const element = await mount(`<tp-copy label="Copy the token">Copy <code slot="value">\n  bcn_first\n </code></tp-copy>`);
 
     await element.copy();
@@ -75,6 +76,7 @@ describe("<tp-copy>", () => {
   it("prefers its value to the text it shows", async () => {
     const writeText = vi.fn(async () => undefined);
     clipboard(writeText);
+
     const element = await mount(`<tp-copy value="bcn_whole"><code slot="value">bcn_…</code></tp-copy>`);
 
     await element.copy();

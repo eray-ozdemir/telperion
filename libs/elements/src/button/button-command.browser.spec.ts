@@ -114,8 +114,10 @@ describe.each(["dialog", "tp-dialog"])("<tp-button command> for a <%s>", tag => 
 describe("<tp-button command> for other elements", () => {
   it("sends a custom command as an event, as it is written, and ignores a dialog command", async () => {
     document.body.innerHTML = `<tp-button command="--Refresh" commandfor="list">Refresh</tp-button><ul id="list"></ul>`;
+
     const button = document.querySelector("tp-button")!;
     await button.updateComplete;
+
     const commands: string[] = [];
     document.getElementById("list")!.addEventListener("command", event => commands.push((event as Event & { command: string }).command));
 

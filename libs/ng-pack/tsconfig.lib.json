@@ -21,6 +21,8 @@
     "vitest.config.mts",
     "vitest.testbed.config.mts",
     "test-setup.testbed.ts",
+    "vitest.browser.config.mts",
+    "test-setup.browser.ts",
     "**/*.test.tsx",
     "**/*.spec.tsx",
     "**/*.test.js",

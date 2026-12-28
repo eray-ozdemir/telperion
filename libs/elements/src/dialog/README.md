@@ -92,8 +92,9 @@ dismissed (it is reset each time the dialog opens).
 
 ## Focus
 
-Opening the dialog moves the focus into it, as the native `showModal()` does (to an `[autofocus]`
-element, else to the first focusable one). Every close, by the user or with `open = false`, gives the
+Opening the dialog moves the focus into it, as the native `showModal()` does: to an `[autofocus]`
+element, else to the first focusable one (in Firefox and Safari, which do not look into slotted
+content, to the dialog itself). Every close, by the user or with `open = false`, gives the
 focus back to the element that had it when the dialog opened.
 
 The native dialog does that itself, with one gap: when the focus was inside an `<iframe>` (the

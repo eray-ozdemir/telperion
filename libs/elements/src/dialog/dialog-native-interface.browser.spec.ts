@@ -36,6 +36,14 @@ describe("<tp-dialog> as a native dialog", () => {
     expect(() => el.showModal()).not.toThrow();
   });
 
+  it("focuses the slotted [autofocus] element when it opens", async () => {
+    const el = await setup(`<tp-dialog><button>First</button><input autofocus /></tp-dialog>`);
+
+    el.showModal();
+
+    expect(document.activeElement?.localName).toBe("input");
+  });
+
   it("showModal() before the first render shows it with the first render", async () => {
     const el = document.createElement("tp-dialog");
     document.body.append(el);
@@ -132,11 +140,13 @@ describe("<tp-dialog> as a native dialog", () => {
     await Promise.all(el.getAnimations().map(({ finished }) => finished));
 
     el.close();
+
     const closing = await animations;
     expect(closing.length).toBeGreaterThan(0);
     expect(getComputedStyle(nativeDialog(el)).display).toBe("block");
 
-    await Promise.all(closing.map(({ finished }) => finished));
+    // The end of `display` cancels a transition that would end in the same frame
+    await Promise.allSettled(closing.map(({ finished }) => finished));
     expect(getComputedStyle(nativeDialog(el)).display).toBe("none");
     expect(el.getAnimations()).toEqual([]);
   });

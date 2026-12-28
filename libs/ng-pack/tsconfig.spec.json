@@ -3,7 +3,8 @@
   "compilerOptions": {
     "rootDir": "../../",
     "outDir": "../../dist/out-tsc",
+    "useDefineForClassFields": false,
     "types": ["vitest/globals", "node", "chrome"]
   },
-  "include": ["vitest.config.ts", "vitest.testbed.config.mts", "test-setup.ts", "test-setup.testbed.ts", "*/src/**/*.spec.ts", "*/*/src/**/*.spec.ts", "*/src/**/*.d.ts"]
+  "include": ["vitest.config.ts", "vitest.testbed.config.mts", "vitest.browser.config.mts", "test-setup.ts", "test-setup.testbed.ts", "test-setup.browser.ts", "*/src/**/*.spec.ts", "*/*/src/**/*.spec.ts", "*/src/**/*.d.ts"]
 }

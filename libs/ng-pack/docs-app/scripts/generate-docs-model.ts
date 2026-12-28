@@ -40,6 +40,7 @@ generateApiModel({
 		router: { title: 'Router', description: 'Path and query parameters of the current route as signals that follow it, view transition types by route, and a router history kept in memory.' },
 		'view-transition': { title: 'View transition', description: 'Signal writes that run as view transitions once Angular has rendered the new value.' },
 		seo: { title: 'SEO', description: 'Title, meta, Open Graph, Twitter card and canonical tags that follow the active route, on the server too.' },
+		dialog: { title: 'Dialog', description: 'What a dialog is about as a signal: it closes after a success, stays open after a failure and works with any dialog element.' },
 		media: { title: 'Media', description: 'Media devices and camera or microphone tracks as signals that stop with their injection context.' },
 		'iframe-auto-size': { title: 'Iframe auto size', description: 'Directives that size an iframe to the page inside it, on both ends of the frame.' },
 	},

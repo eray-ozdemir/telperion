@@ -57,6 +57,14 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 - `UnlessDirective` *class* — Structural directive that renders its template when the bound expression is **falsy** — the inverse of `*ngIf`.
 - `ValuesPipe` *class* — Angular pipe that lists the values of a `Map`, a `Set` or a plain object, so a template can loop over them.
 
+## `@telperion/ng-pack/dialog`
+
+- `DialogAction` *type* — What {@link dialogSignal} uses of an `actionSignal`: any action is one, whatever its input and result
+- `DialogDirective` *class* — Shows an element as a modal while a {@link dialogSignal } has a target. The element is a native `<dialog>`, or any other with its interface: `showModal()`, `close()`, `open` and a `close` event.
+- `dialogSignal` *function* — Creates the state of a dialog that asks about something: which item it is about, or `null` while it is closed.
+- `DialogSignal` *type* — What a dialog is about, as a signal: its target while it is open, `null` while it is closed.
+- `NativeDialog` *type* — What `[tngDialog]` needs from its element: the interface of the native `<dialog>`, `close` event included
+
 ## `@telperion/ng-pack/fetcher-signal`
 
 - `fetcherSignal` *function* — Creates a reactive HTTP fetcher exposed as a `Signal`.

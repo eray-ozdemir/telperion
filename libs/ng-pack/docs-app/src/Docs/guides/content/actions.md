@@ -55,6 +55,31 @@ The form hands its value over on a valid submit, and resets itself after a succe
 
 `message()` is the error as a sentence for the user (see [`describeHttpError`](../utils/describe-http-error)); `messages: { 404: 'This board was deleted' }` words known statuses, and `codes: { LAST_OWNER: 'Keep one owner' }` words the error `code` of the response body before them (an entry may be a function of the body's details); `offline` words a request that got no answer, and `fallback` every other error, in place of the server's text. State the app's general sentences once with `provideHttpErrorMessages({ offline, fallback, statuses, codes })` from `@telperion/ng-pack/utils`: every action's options merge over them (`messages` and `codes` entry by entry), and the `describeHttpError` pipe starts from them too. For one message from several actions, read `a.message() ?? b.message()`. `succeeded`, `failed` and `settled` are `Observable`s of each run's outcome.
 
+## In a dialog
+
+`dialogSignal()` from `@telperion/ng-pack/dialog` holds the item a dialog asks about, `null` while it is closed. Given the action, it closes after a success and stays open after a failure, with the message on screen. Opening it again forgets the old error.
+
+```ts
+readonly removing = dialogSignal<Member>(this.service.remove);
+```
+
+```html
+<button (click)="removing.open(member)">Remove</button>
+
+<dialog [tngDialog]="removing">
+  @if (removing.shown(); as member) {
+    <p>Remove {{ member.name }}?</p>
+    @if (service.remove.message(); as message) {
+      <p role="alert">{{ message }}</p>
+    }
+    <button (click)="removing.close()">Keep</button>
+    <button [disabled]="service.remove.pending()" (click)="service.remove.run(member.id)">Remove</button>
+  }
+</dialog>
+```
+
+`[tngDialog]` works on the native `<dialog>` and on any element with its interface (`showModal()`, `close()`, `open` and a `close` event), such as `<tp-dialog>`. `shown()` keeps the item until the closing animation is over, so the text does not vanish from a dialog that is fading out.
+
 ## State from several actions
 
 `foldActions()` folds the outcomes of several actions into one signal, with a reducer per action: `onRun`, `onSuccess`, `onFailure` or `onSettled`.

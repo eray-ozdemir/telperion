@@ -230,21 +230,21 @@ subscriber heard of that event, so the run that just settled is no longer in its
 
 ### Closing a dialog after a success
 
-`result` is a new object for every run, so it works as the `source` of a `linkedSignal` that resets the
-dialog's state after each run:
+`dialogSignal` of [`@telperion/ng-pack/dialog`](../dialog/README.md) holds what the dialog is about. Given the
+action, it closes after a success and stays open after a failure, with the message on screen:
 
 ```ts
-readonly removing = linkedSignal<ActionResult<string, void> | null, Member | null>({
-  source: this.service.remove.result,
-  computation: () => null,
-});
+readonly removing = dialogSignal<Member>(this.service.remove);
 ```
 
 ```html
-<tp-dialog [open]="removing() !== null" (tp-dialog-close)="removing.set(null)">
-  <p>Remove {{ removing()?.name }}?</p>
-  <button [disabled]="service.remove.pending()" (click)="service.remove.run(removing()!.id)">Remove</button>
-</tp-dialog>
+<dialog [tngDialog]="removing">
+  @if (removing.shown(); as member) {
+    <p>Remove {{ member.name }}?</p>
+    @if (service.remove.message(); as message) { <p role="alert">{{ message }}</p> }
+    <button [disabled]="service.remove.pending()" (click)="service.remove.run(member.id)">Remove</button>
+  }
+</dialog>
 ```
 
 `succeeded` and `settled` are streams of the same runs, for anything else that follows a run (navigating, a toast).

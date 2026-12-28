@@ -143,7 +143,8 @@ export type RejectTryCatchResult<Result> = IsTryCatchResult<Result> extends true
  * - `message` — `error` as a message for the user (the `codes` option's text for its body's code,
  *   else the `messages` option's text for its status, else `describeHttpError`), or `null`
  * - `result` — how the last run ended, or `null`; a new object for every run, so it can be the `source`
- *   of a `linkedSignal` that resets after each run (e.g. closing a confirmation dialog)
+ *   of a `linkedSignal` that resets after each run, also a failed one (for a dialog that closes after a
+ *   success, see `dialogSignal` of `@telperion/ng-pack/dialog`)
  * - `started` — emits the input of each run as it starts, before its request is sent
  * - `succeeded` — emits the result of each successful run
  * - `failed` — emits the error of each failed run, e.g. for `[tngResetOn]`; its input is in `settled`

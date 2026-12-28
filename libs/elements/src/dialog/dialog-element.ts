@@ -230,6 +230,15 @@ export class DialogElement extends LitElement {
     this.#opener = this.ownerDocument.activeElement;
     this.dialog.returnValue = "";
     this.dialog.showModal();
+    this.#focusAutofocus();
+  }
+
+  /**
+   * Firefox and Safari do not look for `[autofocus]` in slotted content and leave the focus on the
+   * native dialog, where this moves it on.
+   */
+  #focusAutofocus(): void {
+    if (this.shadowRoot?.activeElement === this.dialog) this.querySelector<HTMLElement>("[autofocus]")?.focus();
   }
 
   /** The browser opened the native dialog itself, for a button's `command="show-modal"`: `open` follows. */
@@ -239,6 +248,7 @@ export class DialogElement extends LitElement {
     this.#closedByOpen = false;
     this.dialog.returnValue = "";
     this.open = true;
+    this.#focusAutofocus();
   }
 
   /** `cancel` of the native dialog stays in the shadow root: the host's own decides whether the dialog closes. */

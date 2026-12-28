@@ -474,6 +474,25 @@ readonly editing = viewTransitionSignal(signal(false), { types: (_, editing) => 
 
 ---
 
+### Dialog
+
+**Import:** `@telperion/ng-pack/dialog`
+
+What a dialog is about as a signal: the item it asks about, or `null` while it is closed. It closes after its action succeeds, stays open with the message after a failure, and keeps its content while it fades out. `[tngDialog]` binds it to a native `<dialog>` or any element with the same interface.
+
+#### Quick Start
+
+```typescript
+readonly remove = actionSignal({ request: (id: string, { http }) => http.delete<void>(`/api/members/${id}`) });
+readonly removing = dialogSignal<Member>(this.remove);
+// <button (click)="removing.open(member)">Remove</button>
+// <dialog [tngDialog]="removing">@if (removing.shown(); as member) { … }</dialog>
+```
+
+[Full documentation →](./dialog/README.md)
+
+---
+
 ### Media
 
 **Import:** `@telperion/ng-pack/media`
@@ -675,6 +694,7 @@ Run `pnpm nx test ng-pack` to execute the unit tests. It runs both suites:
 
 - `pnpm nx run ng-pack:test/unit` — plain specs (`*.spec.ts`) in Node, without the Angular compiler
 - `pnpm nx run ng-pack:test/testbed` — specs that render templates through TestBed (`*.testbed.spec.ts`), in jsdom
+- `pnpm nx run ng-pack:test/browser` — specs that need a real browser (`*.browser.spec.ts`), in Chromium; `test/browser/webkit` runs them in WebKit
 
 ### Building
 
