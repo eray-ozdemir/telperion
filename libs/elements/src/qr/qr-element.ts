@@ -1,6 +1,7 @@
+import { cellsPath } from "@telperion/js-utils/grid/cells-path";
 import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { property, state } from "lit/decorators.js";
-import type { BitMatrix, create } from "qrcode";
+import type { create } from "qrcode";
 
 import { qrStyles } from "./styles";
 import type { QrErrorCorrection, QrErrorEventDetail } from "./types";
@@ -131,7 +132,7 @@ export class QrElement extends LitElement {
     try {
       const { modules } = this.encode(this.value, { errorCorrectionLevel: this.errorCorrection });
 
-      return { size: modules.size, path: QrElement.#path(modules) };
+      return { size: modules.size, path: cellsPath(modules.size, (x, y) => !!modules.get(y, x)) };
     } catch (error) {
       return { error: QrElement.#message(error) };
     }
@@ -150,16 +151,6 @@ export class QrElement extends LitElement {
         throw error;
       },
     ));
-  }
-
-  /** One subpath per horizontal run of dark modules, in module units (origin at the top-left module). */
-  static #path(modules: BitMatrix): string {
-    const indices = Array.from({ length: modules.size }, (_, index) => index);
-
-    return indices
-      .map(y => indices.map(x => (modules.get(y, x) ? "1" : "0")).join(""))
-      .flatMap((row, y) => [...row.matchAll(/1+/g)].map(({ index, 0: run }) => `M${index} ${y}h${run.length}v1h-${run.length}z`))
-      .join("");
   }
 
   static #message(error: unknown): string {
