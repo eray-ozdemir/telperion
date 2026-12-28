@@ -1,4 +1,4 @@
-import { registryUrl, sourceUrl, type Library } from '../data';
+import { libraryKinds, registryUrl, sourceUrl, type Library } from '../data';
 import { ecosystemTones, ExternalLink, Icon } from '../ui';
 import { InstallLine } from './InstallLine';
 import { LibraryMeta } from './LibraryMeta';
@@ -8,12 +8,11 @@ interface LibraryCardProps {
 }
 
 const secondaryLink = 'relative z-10 inline-flex items-center gap-1.5 text-neutral-660 hover:text-secondary-660 transition-colors';
-
 const titleLink =
 	'block truncate font-mono text-sm font-semibold text-neutral-900 outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-secondary-550';
 
 export function LibraryCard({ library }: LibraryCardProps) {
-	const isNpm = library.type === 'npm';
+	const { registry } = libraryKinds[library.type];
 	const tone = ecosystemTones[library.ecosystem];
 
 	return (
@@ -58,8 +57,8 @@ export function LibraryCard({ library }: LibraryCardProps) {
 					</a>
 				)}
 				<ExternalLink href={registryUrl(library)} className={secondaryLink}>
-					{isNpm ? <Icon brand="npm" size={14} /> : <Icon brand="docker" size={14} />}
-					{isNpm ? 'npm' : 'GHCR'}
+					<Icon {...registry.icon} size={14} />
+					{registry.label}
 				</ExternalLink>
 				<ExternalLink href={sourceUrl(library)} className={secondaryLink}>
 					<Icon brand="github" size={14} />

@@ -1,4 +1,4 @@
-import type { Library } from '../data';
+import { libraryKinds, type Library } from '../data';
 import { formatCount, useNpmStats } from '../npm';
 
 const pill = 'inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-xs';
@@ -6,14 +6,15 @@ const neutralPill = `${pill} bg-neutral-20 text-neutral-660`;
 const versionPill = `${pill} bg-tertiary-70 text-tertiary-700`;
 const downloadsPill = `${pill} bg-secondary-70 text-secondary-710`;
 
-/** Version and weekly downloads for npm packages; registry label for docker images. */
+/** Version and weekly downloads for npm packages; a fixed label for the other kinds. */
 export function LibraryMeta({ library }: { library: Library }) {
-	const stats = useNpmStats(library.type === 'npm' ? library.name : undefined);
+	const { badge } = libraryKinds[library.type];
+	const stats = useNpmStats(badge ? undefined : library.name);
 
-	if (library.type === 'docker') {
+	if (badge) {
 		return (
 			<div className="flex gap-2">
-				<span className={neutralPill}>ghcr.io</span>
+				<span className={neutralPill}>{badge}</span>
 			</div>
 		);
 	}
