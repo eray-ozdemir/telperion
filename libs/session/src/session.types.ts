@@ -73,7 +73,7 @@ export interface SessionOptions<Data, Facets extends FacetSources<Data>, Input =
   expiresAt?: (data: Data) => Date | number | null | undefined;
 
   /** The facets of the session, see {@link FacetSources}. Each is asked anew when the data changes */
-  facets?: Facets;
+  facets?: Facets & FacetSources<Data>;
 }
 
 /**
