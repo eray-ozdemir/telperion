@@ -2,6 +2,7 @@ import { LitElement, css, html } from "lit";
 import type { TemplateResult } from "lit";
 import { property } from "lit/decorators.js";
 import { uniqueId } from "@telperion/js-utils/unique-id";
+import { FOCUSABLE_SELECTOR } from "@telperion/dom-utils/element/focusable";
 import { adoptDocumentStyles } from "@telperion/dom-utils/style/adopt-document-styles";
 import { DEFAULT_POSITION, parsePosition } from "./position";
 import { AnchorFallbackController } from "./anchor-fallback";
@@ -322,10 +323,7 @@ export class PopoverElement extends LitElement {
    * a marked one first, then any focusable one. Disabled, hidden or `tabindex="-1"` matches are
    * skipped there.
    */
-  private static readonly focusable = [
-    "[autofocus]",
-    'a[href], area[href], button, input:not([type="hidden"]), select, textarea, iframe, summary, [contenteditable]:not([contenteditable="false"]), [tabindex]',
-  ];
+  private static readonly focusable = ["[autofocus]", FOCUSABLE_SELECTOR];
 
   /** The popover opened: with `focus-on-open`, move the focus in, unless it is there already. */
   #onToggle = (event: Event): void => {

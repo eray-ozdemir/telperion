@@ -1,10 +1,17 @@
 import { provide } from "@lit/context";
-import { computed, signal } from "@lit-labs/signals";
+import { computed, Signal, signal } from "@lit-labs/signals";
 import { LitElement } from "lit";
 import { property } from "lit/decorators.js";
+import { documentOrder } from "@telperion/dom-utils/element/document-order";
+import { FOCUSABLE_SELECTOR } from "@telperion/dom-utils/element/focusable";
+import { TEXT_FIELD_SELECTOR } from "@telperion/dom-utils/element/text-field";
 import type { LogicalAxis } from "@telperion/dom-utils/event/logical-axes";
+import { difference } from "@telperion/js-utils/array/difference";
+import { gather } from "@telperion/js-utils/array/gather";
 import { sliceBefore } from "@telperion/js-utils/array/slice-before";
+import { uniquify } from "@telperion/js-utils/array/uniquify";
 import { debounceWithKey } from "@telperion/js-utils/function/debounce";
+import { signalProperty } from "@telperion/lit-kit/signal-property";
 import { withSignals } from "@telperion/lit-kit/with-signals";
 
 import {
@@ -61,12 +68,6 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
 
   private static OPTION_ELEMENTS = [OptionElement];
 
-  /** Text fields: keys that type into them (characters, `Space`, `Home` / `End`) are theirs. */
-  private static TEXT_FIELD = 'input:not([type="button"], [type="checkbox"], [type="radio"], [type="submit"], [type="reset"], [type="image"], [type="range"], [type="color"], [type="file"]), textarea, [contenteditable]:not([contenteditable="false"])';
-
-  /** Elements that take focus themselves; a press on one inside the panel may move focus there. */
-  protected static FOCUSABLE = "input, textarea, select, button, a[href], [tabindex], [contenteditable]";
-
   /**
    * The elements an ID reference list (`aria-labelledby`, …) on `host` points at, in its tree.
    * The root is a Document or ShadowRoot while connected and the top Element of the subtree while
@@ -110,17 +111,28 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
   private static pressesFocusable(event: Event): boolean {
     const target = event.composedPath()[0];
 
-    return target instanceof Element && target.closest(OptionHostElement.FOCUSABLE) !== null;
-  }
-
-  /** Document order of two nodes, for `sort`. */
-  private static documentOrder(a: Node, b: Node): number {
-    return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+    return target instanceof Element && target.closest(FOCUSABLE_SELECTOR) !== null;
   }
 
   /** The values of `values` without duplicates or empty ones, in their order. */
   private static unique(values: Iterable<string>): string[] {
-    return [...new Set([...values].map(value => String(value).trim()))].filter(Boolean);
+    return uniquify([...values].map(value => String(value).trim())).filter(Boolean);
+  }
+
+  /**
+   * An effect that runs `tell` whenever what `read` returns changes, though not for its first value.
+   * `tell` runs untracked: what event listeners read is not the effect's.
+   */
+  private static onChange(read: () => unknown, tell: () => void): () => void {
+    let seen = false;
+
+    return () => {
+      read();
+
+      if (seen) Signal.subtle.untrack(tell);
+
+      seen = true;
+    };
   }
 
   /** The values of a comma-joined `value`. */
@@ -143,17 +155,14 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
   readonly #options = computed(() => {
     this.#registryVersion.get();
 
-    return [...this.#registry].sort(OptionHostElement.documentOrder);
+    return [...this.#registry].sort(documentOrder);
   });
 
   /** The values the registered options carry: only these can be selected. */
   readonly #registeredValues = computed(() => new Set(this.#options.get().map(option => option.value)));
 
   /** The registered options by value (two options may share one). */
-  readonly #optionsByValue = computed(() => this.#options.get().reduce(
-    (byValue, option) => byValue.set(option.value, [...byValue.get(option.value) ?? [], option]),
-    new Map<string, readonly OptionElement[]>(),
-  ));
+  readonly #optionsByValue = computed<ReadonlyMap<string, readonly OptionElement[]>>(() => gather([...this.#options.get()], "value"));
 
   /**
    * The values picked by the user or written by code, in selection order. They are kept whether or
@@ -224,8 +233,8 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
   /** Whether the active option scrolls itself into view; read by `<tp-option>`. */
   readonly [SCROLLS_ACTIVE_OPTION]: boolean = true;
 
-  /** The value right after the user's last pick (by mouse or keyboard): a `change` to it is user-initiated. */
-  #userValue: string | null = null;
+  /** The `chosen` lists the user's picks (by mouse or keyboard) made: a `change` to one of them is user-initiated. */
+  readonly #userChoices = new WeakSet<readonly string[]>();
 
   /** Characters typed for type-ahead, cleared after {@link SelectKeyboard.TYPEAHEAD_TIMEOUT}. */
   #typeahead = "";
@@ -306,34 +315,12 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
   @property({ type: Boolean, reflect: true })
   required = false;
 
-  readonly #open = signal(false);
-
-  /** Whether the open state should be applied once the listbox is rendered. */
-  #openOnFirstUpdate = false;
-
   /**
    * Whether the listbox is open. Writing it opens or closes it, like `showPopover()` /
-   * `hidePopover()`; the `toggle` event tells every change.
+   * `hidePopover()` (also before the first render); the `toggle` event tells every change.
    */
-  @property({ type: Boolean, reflect: true, noAccessor: true })
-  get open(): boolean {
-    return this.#open.get();
-  }
-  set open(next: boolean) {
-    if (!this.hasUpdated) {
-      this.#openOnFirstUpdate = next;
-
-      return;
-    }
-
-    if (next === this.open) return;
-
-    if (next) {
-      this.showPopover();
-    } else {
-      this.hidePopover();
-    }
-  }
+  @signalProperty({ type: Boolean, reflect: true })
+  open = false;
 
   readonly #internals: ElementInternals;
   /** Initial values captured on connect so `formResetCallback` can restore them. */
@@ -346,9 +333,6 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
   #lastEmitted: readonly string[] | null = null;
   /** The `chosen` list the last {@link SETTLE_EVENT} was for. */
   #settledChosen: readonly string[] | null = null;
-  /** The options and the active option the last change events told. */
-  #toldOptions: readonly OptionElement[] | null = null;
-  #toldActive: OptionElement | null = null;
 
   constructor() {
     super();
@@ -401,6 +385,31 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
     super.connectedCallback();
     // The written values, also those whose options connect after the host.
     this.#initialValues = this.chosen.get();
+    // Writing `open` opens or closes the listbox, once it is rendered.
+    this.updateEffect(() => {
+      const open = this.open;
+
+      Signal.subtle.untrack(() => this.#applyOpen(open));
+    });
+    this.updateEffect(OptionHostElement.onChange(
+      () => this.options,
+      () => this.dispatchEvent(new Event(OptionHostElement.OPTIONS_CHANGE_EVENT)),
+    ));
+    this.updateEffect(OptionHostElement.onChange(
+      () => this.activeOption,
+      () => this.dispatchEvent(new Event(OptionHostElement.ACTIVE_OPTION_CHANGE_EVENT)),
+    ));
+  }
+
+  /** Opens or closes the listbox, then takes the state it ended in: a subclass may refuse to open (`<tp-fan>` without options). */
+  #applyOpen(open: boolean): void {
+    if (open) {
+      this.showPopover();
+    } else {
+      this.hidePopover();
+    }
+
+    this.open = this.listbox.matches(":popover-open");
   }
 
   /**
@@ -413,13 +422,6 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
     super.willUpdate(changed);
     this.#syncForm();
     this.#dispatchChange();
-    this.#tellOptions();
-  }
-
-  protected override firstUpdated(changed: Map<string, unknown>): void {
-    super.firstUpdated(changed);
-
-    if (this.#openOnFirstUpdate) this.showPopover();
   }
 
   /** The selected values for the chosen ones that options carry; a subclass may add a default. */
@@ -513,13 +515,11 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
         this.dispatchEvent(new SelectChangeEvent({
           values,
           selectedOptions: this.selectedOptions,
-          added: values.filter(item => !last.includes(item)),
-          removed: last.filter(item => !values.includes(item)),
-          userInitiated: value === this.#userValue,
+          added: difference(values, last),
+          removed: difference(last, values),
+          userInitiated: this.#userChoices.has(this.chosen.get()),
         }));
       }
-
-      this.#userValue = null;
     }
 
     // After `change`: a form binding has taken the user's pick by then.
@@ -537,24 +537,6 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
 
     this.#settledChosen = chosen;
     this.dispatchEvent(new Event(OptionHostElement.SETTLE_EVENT));
-  }
-
-  /** Fires {@link OPTIONS_CHANGE_EVENT} and {@link ACTIVE_OPTION_CHANGE_EVENT} when they changed since the last update. */
-  #tellOptions(): void {
-    const options = this.options;
-    const active = this.activeOption;
-    const first = this.#toldOptions === null;
-
-    if (options !== this.#toldOptions) {
-      this.#toldOptions = options;
-
-      if (!first) this.dispatchEvent(new Event(OptionHostElement.OPTIONS_CHANGE_EVENT));
-    }
-
-    if (active !== this.#toldActive) {
-      this.#toldActive = active;
-      this.dispatchEvent(new Event(OptionHostElement.ACTIVE_OPTION_CHANGE_EVENT));
-    }
   }
 
   /**
@@ -679,10 +661,7 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
 
   /** Follows the listbox opening and closing (`toggle` on the listbox) and re-dispatches it on the host. */
   protected handleListboxToggle(e: ToggleEvent): void {
-    const wasOpen = this.#open.get();
-
-    this.#open.set(e.newState === "open");
-    this.requestUpdate("open", wasOpen);
+    this.open = e.newState === "open";
     this[ACTIVE_VISIBLE].set(this.open && this[ACTIVE_VISIBLE].get());
     this[ACTIVE_OPTION].set(
       this.open
@@ -729,9 +708,9 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
 
     if (!(target instanceof Element) || this.renderRoot.contains(target)) return false;
 
-    if (target.matches(OptionHostElement.TEXT_FIELD)) return SelectKeyboard.typesIntoField(e, this.open);
+    if (target.matches(TEXT_FIELD_SELECTOR)) return SelectKeyboard.typesIntoField(e, this.open);
 
-    return (e.key === "Enter" || e.key === " ") && target.closest(OptionHostElement.FOCUSABLE) !== null;
+    return (e.key === "Enter" || e.key === " ") && target.closest(FOCUSABLE_SELECTOR) !== null;
   }
 
   #perform(intent: SelectKeyIntent): void {
@@ -797,7 +776,7 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
       this.deselect(option.value);
     }
 
-    this.#userValue = this.value;
+    this.#userChoices.add(this.chosen.get());
 
     if (this.values.length >= this.selectionMax) this.hidePopover();
   }

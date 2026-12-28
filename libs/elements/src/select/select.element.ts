@@ -1,16 +1,21 @@
 import { provide } from "@lit/context";
+import { ObserveController } from "@telperion/lit-kit/observe-controller";
 import { signalProperty } from "@telperion/lit-kit/signal-property";
 import { css, html, nothing } from "lit";
 import { property } from "lit/decorators.js";
+import { filter, from } from "rxjs";
+import { FOCUSABLE_SELECTOR } from "@telperion/dom-utils/element/focusable";
+import { pressesOutside } from "@telperion/dom-utils/event/presses-outside";
 import { adoptDocumentStyles } from "@telperion/dom-utils/style/adopt-document-styles";
 
-import { signal } from "@lit-labs/signals";
+import { Signal, signal } from "@lit-labs/signals";
 
 import { ACTIVE_OPTION } from "./internal-props";
 import { OptionHostElement } from "./option-host-element";
 import { type SelectedContentSource, selectContext } from "./select-context";
 import { SelectedContentElement } from "./selected-content.element";
 import { PopoverElement } from "../popover";
+import { PressMemory } from "../utils/press-memory";
 import { ShadeMixerLitElement } from "../utils/shade-mixer-lit-element";
 
 declare global {
@@ -435,10 +440,14 @@ export class SelectElement extends OptionHostElement {
   readonly #customPopover = signal(false);
 
   /** Whether the panel was open when a pointer pressed the control, for the click that press ends. */
-  #pressFoundOpen: boolean | null = null;
+  readonly #press = new PressMemory<boolean>();
 
-  /** Ends listening for presses outside while the panel is open. */
-  #dismissal: AbortController | null = null;
+  /** The latest press outside the select while its panel is open (a manual popover, which the browser does not light-dismiss). */
+  readonly #pressOutside = new ObserveController<PointerEvent | null>(
+    this,
+    signal => from(pressesOutside(this, { signal })).pipe(filter(() => this.open)),
+    null,
+  );
 
   /** Whether a `slot="control"` element replaces the default control. */
   get #customControl(): boolean {
@@ -473,12 +482,10 @@ export class SelectElement extends OptionHostElement {
     // Before the first render, so it already renders the right control and panel.
     this.#controlElements.set([...this.querySelectorAll(":scope > [slot=control]")]);
     this.#customPopover.set(this.querySelector(":scope > [slot=popover]") !== null);
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.#dismissal?.abort();
-    this.#dismissal = null;
+    // A press outside closes the panel.
+    this.updateEffect(() => {
+      if (this.#pressOutside.get()) Signal.subtle.untrack(() => this.hidePopover());
+    });
   }
 
   protected override render(): unknown {
@@ -541,25 +548,6 @@ export class SelectElement extends OptionHostElement {
     }
   }
 
-  /** The panel opened or closed: while it is open, a press outside the select closes it (it is a manual popover). */
-  protected override handleListboxToggle(e: ToggleEvent): void {
-    super.handleListboxToggle(e);
-
-    this.#dismissal?.abort();
-    this.#dismissal = this.open ? SelectElement.#dismissOnPressOutside(this) : null;
-  }
-
-  /** Listens for presses outside `select`, which close its panel, until the returned controller aborts. */
-  static #dismissOnPressOutside(select: SelectElement): AbortController {
-    const controller = new AbortController();
-
-    select.ownerDocument.addEventListener("pointerdown", event => {
-      if (!event.composedPath().includes(select)) select.hidePopover();
-    }, { capture: true, signal: controller.signal });
-
-    return controller;
-  }
-
   /** Whether a click on `path` (from the clicked element up) toggles the panel, by the `toggle` rule. */
   #togglesOn(path: readonly EventTarget[], control: Element): boolean {
     const selector = this.toggleOn;
@@ -570,21 +558,19 @@ export class SelectElement extends OptionHostElement {
     const decider = path
       .slice(0, path.indexOf(control) + 1)
       .filter((target): target is Element => target instanceof Element)
-      .find(element => matches(element) || element.matches(OptionHostElement.FOCUSABLE));
+      .find(element => matches(element) || element.matches(FOCUSABLE_SELECTOR));
 
     return decider !== undefined && matches(decider);
   }
 
   #handleControlPress = (): void => {
     this.hideActive();
-    this.#pressFoundOpen = this.open;
+    this.#press.remember(this.open);
   };
 
   /** A click in the control toggles the panel by the state its press found (a press outside closes it first). */
   #handleControlClick = (e: MouseEvent): void => {
-    const wasOpen = e.detail > 0 ? this.#pressFoundOpen ?? this.open : this.open;
-
-    this.#pressFoundOpen = null;
+    const wasOpen = this.#press.recall(e) ?? this.open;
 
     if (this.disabled || !this.#togglesOn(e.composedPath(), e.currentTarget as Element)) return;
 

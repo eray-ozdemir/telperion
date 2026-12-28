@@ -33,13 +33,16 @@ Keywords: dom, utilities, utils, parents, web, html, elements, manipulation, sel
 - `anchorPosition` *function* — Iterates the position of a floating element next to its anchor with `for await`: a fallback for engines without CSS anchor positioning (Safari before 26, Firefox before 147).
 - `AnchorPositionOptions` *interface* — Options of {@link anchorPosition}
 - `AnchorSide` *type* — Where an edge lies on one axis: the start edge, the middle or the end edge (left / center / right inline in a left-to-right page, top / middle / bottom on the block axis)
+- `documentOrder` *function* — Compares two nodes by their place in the document, for `sort`: the one that comes first in a depth-first walk sorts first. Nodes in different shadow trees or documents get a consistent but arbitrary order, as `compareDocumentPosition` gives it.
 - `DomClone` *class* — Deep-clones a target element and keeps the clone in sync with subsequent mutations (attributes, child nodes, character data) of the original.
 - `DomCloneOptions` *interface*
 - `elementSize` *function* — Iterates the size of an element with `for await`, using a `ResizeObserver`.
 - `ElementSize` *interface* — The size of an element in CSS pixels (device pixels for `device-pixel-content-box`)
 - `ElementSizeOptions` *interface* — Options of {@link elementSize}
+- `FOCUSABLE_SELECTOR` *const* — A CSS selector of the elements that can take the focus by themselves: links, buttons, form fields, `<iframe>`, `<summary>`, editable content and elements with a `tabindex`. A match may still be disabled, hidden or taken out with `tabindex="-1"`: check that where it matters.
 - `getParents` *function* — Lazily yields each ancestor of `node`, from its parent up to the root element.
 - `placeAnchored` *function* — Places a floating element next to its anchor, the way CSS anchor positioning with `position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline` does: the placement as given if it fits in the viewport, otherwise the first flipped one that fits, otherwise the one given.
+- `TEXT_FIELD_SELECTOR` *const* — A CSS selector of the elements the keyboard types text into: text-like `<input>`s, `<textarea>` and editable content. Characters, `Space` and `Home` / `End` are theirs, so a shortcut on an element around one leaves those keys to it.
 
 ## `@telperion/dom-utils/event`
 
@@ -51,6 +54,7 @@ Keywords: dom, utilities, utils, parents, web, html, elements, manipulation, sel
 - `LogicalAxes` *class* — Maps physical distances (x to the right, y down) onto the logical axes of an element, by its `writing-mode` and `direction`: in `vertical-rl` the block axis runs right to left, in `rtl` the inline axis runs right to left, and so on.
 - `LogicalAxis` *type* — One of the two logical axes: `block` runs across lines (down in horizontal text), `inline` along them
 - `LogicalEdge` *type* — One end of a logical axis
+- `pressesOutside` *function* — Iterates the pointer presses (`pointerdown`) outside an element with `for await`: what closes a menu or panel that the browser does not light-dismiss (a `manual` popover).
 
 ## `@telperion/dom-utils/file`
 

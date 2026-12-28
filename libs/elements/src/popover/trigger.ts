@@ -1,3 +1,5 @@
+import { PressMemory } from "../utils/press-memory";
+
 /** What opens a popover: a click on its anchor, hovering or focusing it (a tap on touch screens), or only code. */
 export type PopoverTriggerType = "manual" | "click" | "hover";
 
@@ -32,7 +34,7 @@ export class PopoverTrigger {
   readonly #wired = new AbortController();
 
   /** The last press on the anchor, until its `click`. */
-  #press: Press | undefined;
+  readonly #press = new PressMemory<Press>();
   #hiding: ReturnType<typeof setTimeout> | undefined;
 
   constructor(popover: HTMLElement, anchor: HTMLElement, type: PopoverTriggerType) {
@@ -77,12 +79,10 @@ export class PopoverTrigger {
   /** Runs `action` for a click on the anchor with the press it ends: none for the keyboard and for `click()`. */
   #onAnchorClick(action: (press: Press | undefined) => void): void {
     this.#listen(this.#anchor, "pointerdown", event => {
-      this.#press = { touch: event.pointerType === "touch", open: this.#open };
+      this.#press.remember({ touch: event.pointerType === "touch", open: this.#open });
     }, true);
     this.#listen(this.#anchor, "click", event => {
-      const press = event.detail > 0 ? this.#press : undefined;
-
-      this.#press = undefined;
+      const press = this.#press.recall(event);
 
       // The anchor may be an ancestor of the popover: a click on the popover's content is not one on the anchor
       if (!event.composedPath().includes(this.#popover)) action(press);
