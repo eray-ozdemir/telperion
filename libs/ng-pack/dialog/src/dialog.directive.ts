@@ -21,7 +21,7 @@ export type NativeDialog = HTMLElement & Pick<HTMLDialogElement, 'open' | 'showM
 })
 export class DialogDirective {
   /** The state of the dialog */
-  readonly tngDialog = input.required<DialogSignal<never>>();
+  readonly tngDialog = input.required<DialogSignal<unknown>>();
 
   readonly #element = inject<ElementRef<NativeDialog>>(ElementRef).nativeElement;
 
@@ -49,13 +49,13 @@ export class DialogDirective {
     if (!this.#element.open) this.tngDialog().close();
   }
 
-  readonly #show = (dialog: DialogSignal<never>): void => {
+  readonly #show = (dialog: DialogSignal<unknown>): void => {
     DialogPresence.for(dialog).enter(this.#element);
 
     if (!this.#element.open) this.#element.showModal();
   };
 
-  readonly #close = (dialog: DialogSignal<never>): void => {
+  readonly #close = (dialog: DialogSignal<unknown>): void => {
     if (this.#element.open) this.#element.close();
     untracked(() => DialogPresence.for(dialog).leave(this.#element, from(DialogDirective.animated(this.#element))));
   };
