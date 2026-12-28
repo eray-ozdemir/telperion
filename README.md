@@ -84,6 +84,13 @@ Collection of custom web components built with Lit. Features a Material Symbols 
 
 **Highlights**: Material Symbols icons, Variable-font axes, Router components, Client-side routing, URLPattern matching, Signal-based reactivity, Drag & drop, Web Components, Drop zone validation, Details accordion, Summary markers, Popover API, CSS Anchor Positioning, Form-associated selectbox, Multi-select, Form-associated button, Cross-framework compatibility
 
+#### [@telperion/charts](libs/charts)
+[![npm](https://img.shields.io/npm/v/@telperion/charts.svg)](https://www.npmjs.com/package/@telperion/charts)
+
+Opinionated, accessible chart elements built with Lit: columns, bars, lines, areas, sparklines and meters. Write the data as HTML children or set it from JS; each chart draws one value axis from zero, a colour-blind-safe palette, a legend, a tooltip on hover and keyboard focus, and dark mode, with an SVG or a canvas engine.
+
+**Highlights**: Web Components, Accessible charts, Colour-blind-safe palette, Keyboard navigation, Dark mode, SVG and canvas
+
 #### [@telperion/lit-kit](libs/lit-kit)
 [![npm](https://img.shields.io/npm/v/@telperion/lit-kit.svg)](https://www.npmjs.com/package/@telperion/lit-kit)
 
@@ -160,6 +167,13 @@ Collection of Angular utilities and libraries organized as secondary entry point
 - **utils**: Angular utilities including event modifiers, directive-as-service provider, and Promise-based HTTP client with tuple error handling
 
 **Highlights**: Angular signals, Reactive storage, Cookie storage, SSE client, Interceptors, Real-time streaming, Nested property access, Template forms, Event modifiers, HTTP utilities, Type-safe
+
+#### [@telperion/ng-ui](libs/ng-ui)
+[![npm](https://img.shields.io/npm/v/@telperion/ng-ui.svg)](https://www.npmjs.com/package/@telperion/ng-ui)
+
+Angular UI building blocks organized as secondary entry points, friendly to Tailwind v4: form fields that show their label and validation messages, check fields and groups, and a pager for paged lists.
+
+**Highlights**: Template-driven forms, Validation messages, Check groups, Pager, Tailwind v4
 
 #### [@telperion/nest-pack](libs/nest-pack)
 [![npm](https://img.shields.io/npm/v/@telperion/nest-pack.svg)](https://www.npmjs.com/package/@telperion/nest-pack)
@@ -277,6 +291,13 @@ Node.js-specific utility functions for server-side development, file system oper
 Docker-aware nginx reverse proxy with automatic SSL and service discovery. Perfect for development environments with support for HTTP/HTTPS, gRPC, databases (PostgreSQL, MySQL, Redis, MongoDB), automatic SSL certificates, and Docker container discovery.
 
 **Highlights**: Automatic SSL, gRPC support, Database proxying, Docker integration, Development-optimized
+
+#### [beacon](apps/beacon)
+[![GitHub Container Registry](https://img.shields.io/badge/ghcr.io-beacon-blue)](https://github.com/telperiontech/telperion/pkgs/container/beacon)
+
+Self-hosted panel for the release lifecycle of packages across repos: where each version stands (tagged, built, published, deployed), which ones are stuck between two stages, and buttons to release, deploy and re-run. Plans chain releases, dependency updates and deploys.
+
+**Highlights**: Live release chains, Release plans, Automation API and MCP server, npm and OCI registries, SQLite
 
 #### [dev-containers](apps/dev-containers)
 [![GitHub Container Registry](https://img.shields.io/badge/ghcr.io-dev--containers-blue)](https://github.com/telperiontech/telperion/pkgs/container/dev-containers)
@@ -426,6 +447,7 @@ telperion/
 │   ├── analytics/             # Consent-gated analytics
 │   ├── dom-utils/             # DOM utilities
 │   ├── elements/              # Web components
+│   ├── charts/                # Accessible chart elements
 │   ├── lit-kit/               # Building blocks for Lit elements
 │   ├── paintlet/              # CSS Paint API worklets
 │   ├── mfe/                   # Micro frontend contract and mounting
@@ -436,6 +458,7 @@ telperion/
 │   ├── react-utils/           # React utilities
 │   ├── rx-utils/              # RxJS utilities
 │   ├── reactive-storage/      # Reactive storage
+│   ├── session/               # The session of an app
 │   ├── messenger/             # Messaging library
 │   ├── sse/                   # Server-Sent Events client
 │   ├── node-utils/            # Node.js utilities
