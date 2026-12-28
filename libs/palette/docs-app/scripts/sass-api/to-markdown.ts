@@ -6,10 +6,12 @@ const GROUPS: readonly { kind: SassKind; title: string }[] = [
 	{ kind: 'variable', title: 'Variables' },
 ];
 const FENCE = '```';
-const code = (text: string | undefined) => (text ? `\`${text.replaceAll('|', '\\|')}\`` : '');
+const cell = (text = '') => text.replaceAll('|', '\\|');
+const code = (text: string | undefined) => (text ? `\`${cell(text)}\`` : '');
 const heading = ({ kind, name }: SassItem) => (kind === 'variable' ? `$${name}` : name);
+/** The type is plain text: inline code may break inside a word, which it does in a narrow column */
 const paramRow = (param: SassParam) =>
-	`| ${[code(`$${param.name}`), code(param.type), param.default ? code(param.default) : 'required', (param.description ?? '').replaceAll('|', '\\|')].join(' | ')} |`;
+	`| ${[code(`$${param.name}`), cell(param.type), param.default ? code(param.default) : 'required', cell(param.description)].join(' | ')} |`;
 const paramTable = (params: readonly SassParam[]) =>
 	params.length ? ['| Parameter | Type | Default | Description |', '| --- | --- | --- | --- |', ...params.map(paramRow)].join('\n') : '';
 const section = (item: SassItem) =>

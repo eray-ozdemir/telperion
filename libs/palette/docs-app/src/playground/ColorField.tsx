@@ -15,7 +15,7 @@ export function ColorField({ name, draft, color, onChange }: ColorFieldProps) {
 	const invalid = !isHex(draft.text);
 
 	return (
-		<div className="grid gap-1.5">
+		<div className="grid content-start gap-1.5">
 			<label htmlFor={id} className="font-mono text-xs font-semibold text-neutral-900">{name}</label>
 			<div className="flex items-center gap-2">
 				<input
