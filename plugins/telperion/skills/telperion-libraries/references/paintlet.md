@@ -55,4 +55,4 @@ Keywords: css, paint, api, paintlet, worklet, houdini, css-paint, custom-paint, 
 
 ## `@telperion/paintlet/ripple`
 
-- `RipplePaintlet` *class* — Ripple Paintlet Creates concentric circular waves radiating from the center
+- `RipplePaintlet` *class* — Ripple Paintlet Circular waves that spread over a surface. Each wave has a place, a progress and rings; the surface can lie flat in front of the viewer or be tilted away like water, and a light can raise the rings.
