@@ -18,7 +18,7 @@ Keywords: web-components, custom-elements, lit, lit-element, framework-agnostic,
 - `ButtonMode` *type* — What a `<tp-button>` is, derived from `href`: a `button` without it, a `link` with it.
 - `ButtonType` *type* — Mirrors the native HTML `<button>` `type` attribute.
 - `ButtonVariant` *type* — Visual treatment applied by `<tp-button>`.
-- `ImplicitSubmissionController` *class* — Gives a custom submit button the HTML spec's [implicit submission](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#implicit-submission): pressing `Enter` in a text field of the form activates the form's default button.
+- `ImplicitSubmissionController` *class* — Gives a custom submit button the HTML spec's [implicit submission](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#implicit-submission): pressing `Enter` in a text field, a checkbox or a radio button of the form activates the form's default button.
 - `ImplicitSubmissionHost` *interface* — What {@link ImplicitSubmissionController} needs from the button it is attached to.
 
 ## `@telperion/elements/code`

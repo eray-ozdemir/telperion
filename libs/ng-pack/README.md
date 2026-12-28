@@ -474,6 +474,45 @@ readonly editing = viewTransitionSignal(signal(false), { types: (_, editing) => 
 
 ---
 
+### Dialog
+
+**Import:** `@telperion/ng-pack/dialog`
+
+What a dialog is about as a signal: the item it asks about, or `null` while it is closed. It closes after its action succeeds, stays open with the message after a failure, and keeps its content while it fades out. `[tngDialog]` binds it to a native `<dialog>` or any element with the same interface.
+
+#### Quick Start
+
+```typescript
+readonly remove = actionSignal({ request: (id: string, { http }) => http.delete<void>(`/api/members/${id}`) });
+readonly removing = dialogSignal<Member>(this.remove);
+// <button (click)="removing.open(member)">Remove</button>
+// <dialog [tngDialog]="removing">@if (removing.shown(); as member) { … }</dialog>
+```
+
+[Full documentation →](./dialog/README.md)
+
+---
+
+### Session
+
+**Import:** `@telperion/ng-pack/session`
+
+A session of [`@telperion/session`](https://www.npmjs.com/package/@telperion/session) in Angular: its state as a signal, guards that wait until it is known and an interceptor that renews it once for every request that was refused.
+
+#### Quick Start
+
+```typescript
+readonly account = sessionSignal(session);
+
+{ path: 'account', component: AccountPage, canActivate: [sessionGuard(session, { otherwise: '/sign-in' })] }
+
+withInterceptors([sessionInterceptor(({ url }) => (url.startsWith('/api/') ? session : null), { token: grant => grant.accessToken })])
+```
+
+[Full documentation →](./session/README.md)
+
+---
+
 ### Media
 
 **Import:** `@telperion/ng-pack/media`
@@ -675,6 +714,7 @@ Run `pnpm nx test ng-pack` to execute the unit tests. It runs both suites:
 
 - `pnpm nx run ng-pack:test/unit` — plain specs (`*.spec.ts`) in Node, without the Angular compiler
 - `pnpm nx run ng-pack:test/testbed` — specs that render templates through TestBed (`*.testbed.spec.ts`), in jsdom
+- `pnpm nx run ng-pack:test/browser` — specs that need a real browser (`*.browser.spec.ts`), in Chromium; `test/browser/webkit` runs them in WebKit
 
 ### Building
 

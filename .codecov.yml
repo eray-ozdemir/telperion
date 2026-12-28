@@ -75,6 +75,11 @@ flags:
       - libs/action/src/
     carryforward: true
 
+  session:
+    paths:
+      - libs/session/src/
+    carryforward: true
+
   lit-kit:
     paths:
       - libs/lit-kit/src/

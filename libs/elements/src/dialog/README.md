@@ -2,8 +2,8 @@
 
 A modal dialog whose state is the `open` property, built on the native
 [`<dialog>`](https://developer.mozilla.org/docs/Web/HTML/Element/dialog). Set `open` to show it as a
-modal (`showModal()`) and clear it to close it. When the user closes it, `open` turns `false` by
-itself and `tp-dialog-close` tells you how.
+modal and clear it to close it. When it closes in another way, `open` turns `false` by itself and
+`tp-dialog-close` tells you how. It has the interface of the native `<dialog>` too.
 
 ```html
 <tp-dialog open label="Delete item">
@@ -38,6 +38,34 @@ script:
 
 Read-only property: `returnValue`, the native dialog's `returnValue` from the last close.
 
+## Methods
+
+Those of the native `<dialog>`, so code written for one works with `<tp-dialog>`:
+
+| Method                       | Description |
+| ---------------------------- | ----------- |
+| `showModal()`                | Shows it at once and sets `open`. |
+| `close(returnValue?)`        | Closes it at once. Reported with `tp-dialog-close`, unlike `open = false`. |
+| `requestClose(returnValue?)` | Closes it as `Esc` does: `cancel` fires first and can keep it open. |
+| `getAnimations()`            | Includes the animations of the inner dialog (see [Animation](#animation)). |
+
+## Buttons without script
+
+```html
+<tp-button command="show-modal" commandfor="remove">Remove</tp-button>
+<tp-dialog id="remove" label="Remove the item">…</tp-dialog>
+```
+
+[`<tp-button command>`](../button/README.md#commands) works in every supported browser. A native
+`<button commandfor>` reaches the dialog inside the shadow root only where the browser has
+[`referenceTarget`](https://github.com/WICG/webcomponents/blob/gh-pages/proposals/reference-target-explainer.md);
+use the custom commands there, which work wherever `commandfor` does:
+
+```html
+<button command="--show-modal" commandfor="remove">Remove</button>
+<button command="--close" commandfor="remove" value="kept">Keep</button>
+```
+
 `closedby`:
 
 - `closerequest` (default): `Esc` (and other close requests) closes it.
@@ -51,9 +79,11 @@ applies (`Esc` closes, the backdrop does not).
 
 | Event             | `detail`                  | When |
 | ----------------- | ------------------------- | ---- |
-| `tp-dialog-close` | `{ returnValue: string }` | The **user** closed the dialog: `Esc`, the backdrop (`closedby="any"`), or a `form[method=dialog]` in its content. `open` is already `false`. Bubbles and crosses shadow roots. |
+| `tp-dialog-close` | `{ returnValue: string }` | The dialog closed in any way but `open = false`: `Esc`, the backdrop (`closedby="any"`), a `form[method=dialog]` in its content, a command or `close()`. `open` is already `false`. Bubbles and crosses shadow roots. |
+| `close`           | none                      | After **every** close, `open = false` included, like the native event. Does not bubble. |
+| `cancel`          | none                      | The user is about to dismiss it (`Esc`, the backdrop), or `requestClose()` was called. `preventDefault()` keeps it open where the browser allows it. Does not bubble. |
 
-Setting `open` to `false` from outside closes the dialog **without** the event, so a state that
+Setting `open` to `false` from outside closes the dialog **without** `tp-dialog-close`, so a state that
 drives `open` and also listens to `tp-dialog-close` never loops.
 
 `returnValue` is the `value` of the button that submitted a `form[method=dialog]` (a native
@@ -62,8 +92,9 @@ dismissed (it is reset each time the dialog opens).
 
 ## Focus
 
-Opening the dialog moves the focus into it, as the native `showModal()` does (to an `[autofocus]`
-element, else to the first focusable one). Every close, by the user or with `open = false`, gives the
+Opening the dialog moves the focus into it, as the native `showModal()` does: to an `[autofocus]`
+element, else to the first focusable one (in Firefox and Safari, which do not look into slotted
+content, to the dialog itself). Every close, by the user or with `open = false`, gives the
 focus back to the element that had it when the dialog opened.
 
 The native dialog does that itself, with one gap: when the focus was inside an `<iframe>` (the
@@ -188,7 +219,18 @@ The dialog fades in and grows from `--tp-dialog-start-scale` when it opens, and 
 back when it closes; its backdrop fades with it. It is plain CSS: transitions on `opacity` and `scale`,
 `@starting-style` for the values an opening dialog starts from, and `display` / `overlay` transitioned
 with `transition-behavior: allow-discrete`, so a closing dialog stays on screen (in the top layer)
-until it has faded out. `open`, the `close` event and the focus return do not wait for it.
+until it has faded out. `open`, the `close` event and the focus return do not wait for it. To wait
+for it, ask for the animations in a `close` listener:
+
+```js
+dialog.addEventListener("close", async () => {
+  await Promise.allSettled(dialog.getAnimations().map(animation => animation.finished));
+  // The dialog has left the screen (unless it was shown again): its content can go
+});
+```
+
+An animation of your own that never ends (as in the example below) never finishes: leave those out
+by their `effect.getComputedTiming().endTime`.
 
 With `prefers-reduced-motion: reduce` the dialog does not grow, it only fades. `--tp-dialog-duration:
 0s` turns the animation off. Browsers without `@starting-style` (Safari before 17.5, Firefox before

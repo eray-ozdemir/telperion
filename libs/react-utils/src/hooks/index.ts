@@ -8,5 +8,6 @@ export * from './interval.hook';
 export * from './observable.hook';
 export * from './object-memo.hook';
 export * from './previous.hook';
+export * from './session.hook';
 export * from './subscribe.hook';
 export * from './unique-id.hook';

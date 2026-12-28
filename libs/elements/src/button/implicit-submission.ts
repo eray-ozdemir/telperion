@@ -12,7 +12,7 @@ export interface ImplicitSubmissionHost extends ReactiveControllerHost, HTMLElem
 /**
  * Gives a custom submit button the HTML spec's
  * [implicit submission](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#implicit-submission):
- * pressing `Enter` in a text field of the form activates the form's default button.
+ * pressing `Enter` in a text field, a checkbox or a radio button of the form activates the form's default button.
  *
  * Browsers only treat native `<button>` / `<input type="submit|image">` elements as a form's
  * default button. Without this controller, a form whose only submit control is a custom element
@@ -21,29 +21,30 @@ export interface ImplicitSubmissionHost extends ReactiveControllerHost, HTMLElem
  *
  * The controller listens for `keydown` on the host's form owner while the host is connected and
  * its `type` is `submit` (and it has no `href`, which makes it a link), and moves the listener when the form owner or the type changes.
- * On `Enter` in one of the form's text fields it acts only when the host is the form's default
+ * On `Enter` in one of these fields it acts only when the host is the form's default
  * button (the first submit button in tree order, native or custom):
  *
  * - it cancels the key's default action, so the browser does not run its own implicit submission;
  * - it clicks the host unless the host is disabled, in which case nothing is submitted.
  *
  * It leaves the key alone during IME composition, when another handler has already called
- * `preventDefault()`, for targets other than text fields (`<textarea>`, checkboxes, the button
- * itself, …) and for forms whose default button is a native one.
+ * `preventDefault()`, for other targets (`<textarea>`, `<select>`, the button itself, …) and for forms whose default button is a native one.
  *
  * The host must call `requestUpdate()` from `formAssociatedCallback` so a new form owner is picked up.
  */
 export class ImplicitSubmissionController implements ReactiveController {
   /**
-   * The input types the spec calls "fields that block implicit submission": the ones where `Enter`
-   * submits the form. Chrome and Firefox submit for the same types.
+   * The input types where `Enter` submits the form in Chrome, Firefox and Safari alike: the ones the
+   * spec calls "fields that block implicit submission", checkboxes and radio buttons. The browsers
+   * disagree about `range` and `color`, so those are left alone.
    */
-  static readonly #TEXT_FIELD_TYPES: ReadonlySet<string> = new Set([
+  static readonly #SUBMITTING_TYPES: ReadonlySet<string> = new Set([
     "text", "search", "url", "tel", "email", "password",
     "date", "month", "week", "time", "datetime-local", "number",
+    "checkbox", "radio",
   ]);
 
-  /** Whether the key event asks for implicit submission from a text field of `form`. */
+  /** Whether the key event asks for implicit submission from a field of `form`. */
   static #isImplicitSubmission(event: KeyboardEvent, form: HTMLFormElement): boolean {
     const field = event.target;
 
@@ -54,7 +55,7 @@ export class ImplicitSubmissionController implements ReactiveController {
       && !event.defaultPrevented
       && field instanceof HTMLInputElement
       && field.form === form
-      && ImplicitSubmissionController.#TEXT_FIELD_TYPES.has(field.type);
+      && ImplicitSubmissionController.#SUBMITTING_TYPES.has(field.type);
   }
 
   /** Whether a custom button submits its form: `type="submit"` and not a link. */

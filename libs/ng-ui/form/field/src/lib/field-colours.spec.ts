@@ -1,8 +1,14 @@
+import { createRequire } from 'node:module';
+
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ThemePalette } from '@telperion/palette';
+import { compileString } from 'sass';
 
 import { FieldModule } from './field.module';
+
+// As Node resolves it: Vite takes the package's stylesheet
+const { compile } = createRequire(import.meta.url)('tailwindcss') as { compile(css: string): Promise<{ build(classes: string[]): string }> };
 
 @Component({
   imports: [FieldModule],
@@ -59,6 +65,37 @@ describe('field colours', () => {
     expect(info.classList).toContain('!text-danger-600');
     expect(element.querySelector('#text [field-input]')!.classList).toContain('group-[.invalid]:text-danger-600');
     expect(element.querySelector('#choice [field-options]')!.classList).toContain('[:where(&>label:has(:checked))]:bg-secondary-700');
+  });
+
+  describe('the text of the checked choice', () => {
+    const colours = { secondary: '#1f9ea6' };
+    const theme = (mixin: string) => `
+      @use 'index' as palette;
+      $colors: (secondary: ${colours.secondary});
+      @theme { @include palette.palette($colors, #1a1a1a, #ffffff, $prefix: 'color', $mode: runtime); }
+      ${mixin}
+      @tailwind utilities;
+    `;
+    /** The `color` declarations for the checked choice in the order of the stylesheet: the last one wins */
+    const written = async (mixin: string) => {
+      const options = (await render()).querySelector('#choice [field-options]')!;
+      const { css } = compileString(theme(mixin), { loadPaths: ['../palette/src', 'libs/palette/src'] });
+      const sheet = (await compile(css)).build([...options.classList]);
+
+      return [...sheet.matchAll(/:checked[^{}]*\{\s*color: ([^;]+);/g)].map(([, color]) => color!);
+    };
+
+    it('is computed from the fill with the palette\'s text-auto, which comes after white', async () => {
+      const colors = await written(`@include palette.tailwind-auto-text(#1a1a1a, #ffffff);`);
+
+      expect(colors).toHaveLength(2);
+      expect(colors[0]).toBe('var(--color-white)');
+      expect(colors[1]).toContain('var(--tp-surface)');
+    });
+
+    it('is white in an app without text-auto', async () => {
+      expect(await written('')).toEqual(['var(--color-white)']);
+    });
   });
 
   it.each(['#1a1a1a', '#111111', '#000000'])('keeps them readable in light and dark on a palette that swaps its ends (black %s)', black => {

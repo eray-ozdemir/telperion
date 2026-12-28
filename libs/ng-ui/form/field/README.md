@@ -355,6 +355,10 @@ palette whose dark theme swaps its ends (`@telperion/palette`'s
 shades do. The theme has to define them: `@telperion/palette` writes every
 shade (`$prefix: 'color'`); a theme written by hand adds these three.
 
+The checked choice's text is `text-auto`, the utility of `@telperion/palette`'s
+`tailwind-auto-text()` mixin: black or white, whichever reads better on the
+app's `secondary-700`. An app without the mixin gets `white` there.
+
 | Variable | Default | Used by |
 | --- | --- | --- |
 | `--tui-field-background` | `Canvas` | the control box of `tui-field`, the segments of `tui-choice-field` |

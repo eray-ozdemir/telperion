@@ -29,6 +29,15 @@ import { extname, isAbsolute, join, posix, relative, resolve, sep } from 'node:p
  * });
  * ```
  *
+ * `fallback` is the page of a single-page app, answered with status 200 where there is no file: for every such path, or
+ * for the ones a function picks. A fixed one also answers a script that is missing, as nginx does:
+ *
+ * ```typescript
+ * const site = await StaticSite.serve('dist/apps/console/browser', {
+ *   fallback: path => (extname(path) ? null : 'index.html'),
+ * });
+ * ```
+ *
  * Files are read on every request, so a rebuild needs no restart. Every method is answered alike; paths outside the
  * root, e.g. `/..%2F..%2Fsecret`, are not served.
  */
@@ -91,12 +100,13 @@ export class StaticSite {
    * Serves a folder on a free port of `127.0.0.1`
    *
    * @param root The built site, e.g. `dist/apps/site/browser`
-   * @param options The 404 page, extra content types and response headers
+   * @param options The fallback and 404 pages, extra content types and response headers
    */
-  static serve(root: string, { notFound = '404/index.html', types = {}, headers = {} }: StaticSite.Options = {}): Promise<StaticSite> {
+  static serve(root: string, { fallback = null, notFound = '404/index.html', types = {}, headers = {} }: StaticSite.Options = {}): Promise<StaticSite> {
     const dir = resolve(root);
     const settings = {
       root: dir,
+      fallback: typeof fallback === 'function' ? fallback : () => fallback,
       notFound: join(dir, notFound),
       types: { ...StaticSite.#TYPES, ...types },
       headers: typeof headers === 'function' ? headers : () => headers,
@@ -133,14 +143,15 @@ export class StaticSite {
 
   /**
    * The answer to a request URL: what its path finds, with the headers of that path; 400 when the path cannot be
-   * decoded, 500 with the message when `headers` throws or returns an invalid header
+   * decoded, 500 with the message when `fallback` or `headers` throws, or a header is invalid
    */
   static #answer(settings: StaticSite.Settings, url: string): Promise<StaticSite.Answer> {
     return Promise.resolve(url)
       .then(StaticSite.#path)
       .then(
         path =>
-          StaticSite.#find(settings, path)
+          Promise.resolve(path)
+            .then(() => StaticSite.#find(settings, path))
             .then(answer => ({ ...answer, headers: new Headers(settings.headers(path)) }))
             .catch(StaticSite.#failed),
         () => StaticSite.#BAD_REQUEST,
@@ -148,7 +159,7 @@ export class StaticSite {
   }
 
   /**
-   * The answer when `headers` fails: its error as text
+   * The answer when `fallback` or `headers` fails: its error as text
    */
   static #failed(error: unknown): StaticSite.Answer {
     return { status: 500, type: 'text/plain; charset=utf-8', headers: new Headers(), body: Buffer.from(String(error)) };
@@ -163,13 +174,15 @@ export class StaticSite {
   }
 
   /**
-   * The first of a path's file, its `index.html` and the 404 page that exists inside the root, else a plain 404
+   * The first of a path's file, its `index.html`, its fallback and the 404 page that exists inside the root, else a plain 404
    */
-  static #find({ root, notFound, types }: StaticSite.Settings, path: string): Promise<StaticSite.Answer> {
+  static #find({ root, fallback, notFound, types }: StaticSite.Settings, path: string): Promise<StaticSite.Answer> {
     const file = join(root, path);
+    const page = fallback(path);
     const candidates = [
       { status: 200, file },
       { status: 200, file: join(file, 'index.html') },
+      ...(page === null ? [] : [{ status: 200, file: join(root, page) }]),
       { status: 404, file: notFound },
     ].filter(candidate => StaticSite.#inside(root, candidate.file));
 
@@ -208,6 +221,16 @@ export namespace StaticSite {
    */
   export interface Options {
     /**
+     * The page answered with status 200 where a path has no file and no `index.html`, relative to the root: one for
+     * every path (`'index.html'`, nginx's `try_files … /index.html`), or a function of the requested path (as
+     * {@link headers} gets it) that returns the page, or `null` for the 404 page. When the function throws, the answer
+     * is a 500 with the message
+     *
+     * @default null
+     */
+    readonly fallback?: string | null | ((path: string) => string | null);
+
+    /**
      * The page answered with status 404, relative to the root; without it, a plain `Not Found`
      *
      * @default '404/index.html'
@@ -235,6 +258,8 @@ export namespace StaticSite {
   export interface Settings {
     /** The served folder, absolute */
     readonly root: string;
+    /** The page of a path without a file, relative to the root, or `null` */
+    readonly fallback: (path: string) => string | null;
     /** The 404 page, absolute */
     readonly notFound: string;
     /** Content types by extension */

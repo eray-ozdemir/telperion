@@ -33,6 +33,7 @@ body:
         - react-utils
         - reactive-storage
         - rx-utils
+        - session
         - sse
         - ts-utils
         - osw (shell / home / elements / js-utils / paintlet / rx-utils / ts-utils)

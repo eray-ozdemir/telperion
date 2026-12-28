@@ -108,6 +108,7 @@
     "@telperion/messenger": "^8.6.0 || ^9.0.0",
     "@telperion/reactive-storage": "^2.2.0",
     "@telperion/rx-utils": "^1.15.0",
+    "@telperion/session": "^1.0.0",
     "@telperion/sse": "^1.0.0 || ^2.0.0"
   },
   "devDependencies": {

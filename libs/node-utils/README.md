@@ -1476,7 +1476,20 @@ const site = await StaticSite.serve('dist/apps/site/browser', {
 });
 ```
 
-- `StaticSite.serve(root, { notFound = '404/index.html', types?, headers? })`: starts on a free port of `127.0.0.1`. `notFound` is relative to the root; without that file, a plain `Not Found`. `types` adds or overrides content types by extension (`{ '.md': 'text/markdown' }`)
+`fallback` is for a single-page app, whose routes have no file (nginx's `try_files $uri $uri/index.html /index.html`). A fixed page is the answer to every path without a file, a missing script too, which can hide a broken build; a function says which paths get one:
+
+```typescript
+import { extname } from 'node:path';
+
+// Every route of the app; a missing script or image is still a 404
+await StaticSite.serve('dist/apps/admin/browser', { fallback: path => (extname(path) ? null : 'index.html') });
+
+// A prerendered site with an app under /console
+await StaticSite.serve('dist/apps/site/browser', { fallback: path => (/^\/console(\/|$)/.test(path) ? 'index.csr.html' : null) });
+```
+
+- `StaticSite.serve(root, { fallback = null, notFound = '404/index.html', types?, headers? })`: starts on a free port of `127.0.0.1`. `notFound` is relative to the root; without that file, a plain `Not Found`. `types` adds or overrides content types by extension (`{ '.md': 'text/markdown' }`)
+- `fallback`: the page, relative to the root, answered with status 200 where a path has no file and no `index.html`; or a function of the requested path that returns the page, or `null` for the 404 page. When the function throws, the answer is a 500 with the message
 - `headers`: response headers by name, or a function that returns them for a path. The function gets the requested path: decoded, without the query, `..` and repeated slashes resolved, a trailing slash kept (`/pricing`, not the `/pricing/index.html` it finds; nginx's `$uri` is the found file by then). The 404 page gets the headers of the path that was asked for, a 400 gets none. They may override `content-type`, not `content-length`. When the function throws, the answer is a 500 with the message
 - `origin` (`http://127.0.0.1:<port>`), `root` (the served folder, absolute) and `url(path = '/')`, the absolute URL of a path
 - `close()`: closes the connections and the port

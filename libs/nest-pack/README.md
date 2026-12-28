@@ -26,6 +26,7 @@ Requires `@nestjs/common` and `@nestjs/core` (11 or 12).
 | `@telperion/nest-pack/host` | `createHostResolver` | |
 | `@telperion/nest-pack/auth` | `createJwtAuthGuard`, `createBearerTokenGuard`, `createSignInGuard`, `createApiKeyGuard`, `createClaimBoundVerifier` | `@nestjs/jwt` 11 or 12 (optional peer dependency) for `createJwtAuthGuard` and `createClaimBoundVerifier`, unless they have a `verifier` |
 | `@telperion/nest-pack/sign-in` | `OidcSignIn`, types `OidcSignInOptions`, `OidcSignInCookieOptions`, `OidcSignInReason`, `OidcSignInState` | `express` and `cookie-parser` (optional peer dependencies, with `@nestjs/platform-express`), and `jose` 6 for `OidcRelyingParty` |
+| `@telperion/nest-pack/refresh-tokens` | `RefreshRotation`, types `RefreshState`, `IssuedRefreshToken`, `RefreshVerdict`, `RefreshRotationOptions` | |
 | `@telperion/nest-pack/webhooks` | `RawJsonBody`, types `RawJson`, `RawJsonBodyOptions` | |
 | `@telperion/nest-pack/signing-keys` | `SigningKeys`, `SigningKeySchedule`, `SigningKeyRecord`, `SigningKeysModule`, `SigningKeysCommand` | `@nestjs/typeorm`, `typeorm`, `jose` 6, `rxjs` 7 and `pg` 8 (optional peer dependencies) |
 | `@telperion/nest-pack/relay` | `PgRelayModule`, `PgRelayRunner`, types `PgRelayConsumer`, `PgRelayModuleOptions` | `@nestjs/typeorm`, `typeorm` and `rxjs` 7 (optional peer dependencies) |
@@ -45,7 +46,7 @@ Requires `@nestjs/common` and `@nestjs/core` (11 or 12).
 | `@telperion/nest-pack/pagination` | `PageQuery`, `Page` | `class-transformer` and `class-validator` (optional peer dependencies) |
 | `@telperion/nest-pack/vite` | `nestService`, `restartOnBuild`, types `NestServiceOptions`, `RestartOnBuildOptions` | `vite` 6, 7 or 8 (optional peer dependency); usually with `unplugin-swc` |
 
-The root entry point does not include `auth`, `sign-in`, `webhooks`, `signing-keys`, `relay`, `bootstrap`, `health`, `spa`, `npm-registry`, `docker-registry`, `fetch`, `cli`, `license`, `validation`, `pagination` or `vite`, so projects without `@nestjs/jwt`, TypeORM, jose, Swagger, helmet, Express, Vite, class-transformer or class-validator are not affected.
+The root entry point does not include `auth`, `sign-in`, `refresh-tokens`, `webhooks`, `signing-keys`, `relay`, `bootstrap`, `health`, `spa`, `npm-registry`, `docker-registry`, `fetch`, `cli`, `license`, `validation`, `pagination` or `vite`, so projects without `@nestjs/jwt`, TypeORM, jose, Swagger, helmet, Express, Vite, class-transformer or class-validator are not affected.
 
 ## Auth
 
@@ -444,6 +445,48 @@ export class AuthController {
 | your own | `finished` threw an `OidcSignIn.Failed` with it |
 
 The cookie's `path` (default `'/auth'`) must cover both routes. Requires Express with `cookie-parser` (`bootstrapService` sets it up), and a provider that answers in the callback's query: a `SameSite=Lax` cookie does not come along on `response_mode=form_post`. For tests, `TestOidcProvider` of `@telperion/node-utils/testing/oidc` signs people in without a browser.
+
+## Refresh Tokens
+
+### Refresh Rotation
+
+`RefreshRotation` is the rule of refresh tokens that work once. Each use gives a new token. An old one that comes back has two explanations: an answer got lost or two tabs asked at once, or somebody copied it. The rule tells them apart:
+
+| An old token comes back | within a minute (`overlap`) | later |
+| --- | --- | --- |
+| and its successor was never used | the same successor again | another successor; the unused one stops working |
+| and its successor was used | `refused`: the session goes on | `ended` |
+
+It has no database, no cookie and no lifetime: it takes what the session's row holds and the presented token, and answers what to save and send.
+
+```ts
+import { deriveKey } from '@telperion/node-utils/crypto';
+import { RefreshRotation } from '@telperion/nest-pack/refresh-tokens';
+
+const rotation = new RefreshRotation({ key: deriveKey(config.secret, 'my-app refresh-token') });
+
+// At the sign-in
+const { token, state } = rotation.issue(session.id);
+
+// POST /auth/refresh
+const id = rotation.sessionOf(presented); // null: not a token of this app
+
+const answer = await db.transaction(async manager => {
+  const row = await manager.findOne(SessionRecord, { where: { id }, lock: { mode: 'pessimistic_write' } });
+  const verdict = rotation.rotate(id, row.refresh, presented);
+
+  if (verdict.verdict === 'renewed') await manager.update(SessionRecord, id, { refresh: verdict.state });
+  if (verdict.verdict === 'ended') await manager.delete(SessionRecord, id);
+
+  return verdict;
+});
+```
+
+- **Lock the row** (`SELECT … FOR UPDATE`), in one transaction with the write. Two requests at once must not both see the old state.
+- **`refused` keeps the cookie.** Answer 401 with a code of its own: the browser holds the newer token by now. A client that uses `@telperion/session` throws for it, and answers `null` only when the session is over.
+- **`ended`** ends the session: delete the row, clear the cookie, answer 401.
+- **An error of the database is a 5xx**, never a 401, or a short outage signs everybody out.
+- The row holds no token (`generation`, `nonce`, `previousNonce`, `rotatedAt`), and nobody can make one of it without the key. To change the key pass several: the first one signs, all of them are accepted.
 
 ## Access
 

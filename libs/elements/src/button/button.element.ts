@@ -4,6 +4,7 @@ import { ifDefined } from "lit/directives/if-defined.js";
 import { adoptDocumentStyles } from "@telperion/dom-utils/style/adopt-document-styles";
 import { ShadeMixerLitElement } from "../utils/shade-mixer-lit-element";
 import { afterDispatch } from "./after-dispatch";
+import { CommandInvoker } from "./command-invoker";
 import { ImplicitSubmissionController } from "./implicit-submission";
 import { KeyboardActivation } from "./keyboard-activation";
 import { NativeSubmitter } from "./native-submitter";
@@ -24,7 +25,7 @@ export type ButtonVariant = "solid" | "outline" | "text" | "ghost";
  *
  * - `button`: no implicit form behaviour (default).
  * - `submit`: clicks/Enter submit the associated form (`form.requestSubmit()`) with the button as its
- *   submitter. When it is the form's first submit button, `Enter` in one of the form's text fields clicks it (implicit submission).
+ *   submitter. When it is the form's first submit button, `Enter` in one of the form's fields clicks it (implicit submission).
  * - `reset`: clicks/Enter call `form.reset()` on the associated form.
  */
 export type ButtonType = "button" | "submit" | "reset";
@@ -73,6 +74,8 @@ declare global {
  * - Submits or resets its form after every listener of the `click` has run, and not at all when one of
  *   them calls `preventDefault()`.
  * - With `popovertarget` it opens and closes a popover (see {@link PopoverInvoker}).
+ * - With `command` and `commandfor` it opens and closes a dialog, native or `<tp-dialog>`, or sends a
+ *   custom command (see {@link CommandInvoker}).
  * - With `type="submit"` calls `form.requestSubmit()`; with `type="reset"` calls `form.reset()`.
  * - With `type="submit"` it is the submitter of the form: its `name` / `value` join the form data, its
  *   `value` is the `returnValue` of the dialog a `form[method=dialog]` closes, and `formaction`,
@@ -80,7 +83,7 @@ declare global {
  *   accepts only a native button there, so `SubmitEvent.submitter` is a hidden `<button>` with the same
  *   attributes, next to the `<tp-button>` while the form is submitted (see {@link NativeSubmitter}).
  * - With `type="submit"` it is a default button for implicit submission: while it is the form's first
- *   submit button, `Enter` in a text field of the form clicks it, and submits nothing while it is
+ *   submit button, `Enter` in a text field, a checkbox or a radio button of the form clicks it, and submits nothing while it is
  *   disabled (see {@link ImplicitSubmissionController}).
  * - When `disabled`, or inside a disabled `<fieldset>`, blocks click and keyboard activation and updates `aria-disabled`.
  * - Announces `role="button"` to assistive technology via `ElementInternals`.
@@ -121,6 +124,8 @@ declare global {
  * @attr {string} [formmethod] - Submit only: overrides the form's `method` (`get`, `post`, `dialog`).
  * @attr {boolean} [formnovalidate=false] - Submit only: submits without validating the form.
  * @attr {string} [formtarget] - Submit only: overrides the form's `target`.
+ * @attr {string} [command] - What to tell the element of `commandfor`: `show-modal`, `close` or `request-close` for a dialog (native or `<tp-dialog>`), or a custom command that starts with `--`.
+ * @attr {string} [commandfor] - Id of the element the `command` is for.
  * @attr {string} [href] - Makes it a link to this URL (see above).
  * @attr {string} [target] - Link only: where to open `href` (`_blank`, a frame name, &hellip;), as on `<a>`.
  * @attr {string} [rel] - Link only: the link types of `href` (`noopener`, `external`, &hellip;), as on `<a>`.
@@ -371,7 +376,8 @@ export class ButtonElement extends ShadeMixerLitElement {
 
   /** What activating the button does, per type. Without a form every type acts as `button`. */
   private static readonly activations: Record<ButtonType, (el: ButtonElement, click: MouseEvent) => void> = {
-    button: (el, click) => el.popoverInvoker.invoke(click),
+    // As on `<button>`, `commandfor` comes before `popovertarget`
+    button: (el, click) => (el.commandForElement ? CommandInvoker.invoke(el) : el.popoverInvoker.invoke(click)),
     submit: el => el.form && NativeSubmitter.submit(el.form, el),
     reset: el => el.form?.reset(),
   };
@@ -453,6 +459,20 @@ export class ButtonElement extends ShadeMixerLitElement {
   popoverTargetAction: string | null = null;
 
   /**
+   * What the button tells the element of {@link commandFor}, as the `command` attribute of `<button>`:
+   * `show-modal`, `close` or `request-close` for a dialog, or a command of your own that starts with `--`.
+   */
+  @property({ type: String, reflect: true })
+  command: string | null = null;
+
+  /**
+   * Id of the element the {@link command} is for, as the `commandfor` attribute of `<button>`. Not for a
+   * link, nor for a `submit` or `reset` button that has a form: that one acts on the form only.
+   */
+  @property({ type: String, reflect: true })
+  commandFor: string | null = null;
+
+  /**
    * Makes the button a link to this URL: a real `<a href>` wraps the content, and the browser
    * navigates on activation. `null` (the default) is a button.
    */
@@ -473,7 +493,7 @@ export class ButtonElement extends ShadeMixerLitElement {
 
   readonly #internals: ElementInternals;
 
-  /** Makes `Enter` in the form's text fields click this button while it is the form's default button. */
+  /** Makes `Enter` in the form's fields click this button while it is the form's default button. */
   readonly #implicitSubmission = new ImplicitSubmissionController(this);
 
   /** Opens and closes the popover of `popovertarget`. */
@@ -481,6 +501,9 @@ export class ButtonElement extends ShadeMixerLitElement {
 
   /** The popover set through {@link popoverTargetElement}; counts while `popovertarget` is empty, as on `<button>`. */
   #assignedPopover: HTMLElement | null = null;
+
+  /** The element set through {@link commandForElement}; counts while `commandfor` is empty, as on `<button>`. */
+  #assignedCommandFor: HTMLElement | null = null;
 
   constructor() {
     super();
@@ -501,15 +524,33 @@ export class ButtonElement extends ShadeMixerLitElement {
    * without an id, or one outside the button's shadow root.
    */
   get popoverTargetElement(): HTMLElement | null {
-    if (this.popoverTarget === "") return this.#assignedPopover;
-
-    return this.popoverTarget === null ? null : (this.getRootNode() as Document | ShadowRoot).querySelector<HTMLElement>(`#${CSS.escape(this.popoverTarget)}`);
+    return this.#elementOf(this.popoverTarget, this.#assignedPopover);
   }
 
   set popoverTargetElement(popover: HTMLElement | null) {
     this.#assignedPopover = popover;
     this.popoverTarget = popover && "";
     this.requestUpdate();
+  }
+
+  /**
+   * The element of {@link commandFor}, as `HTMLButtonElement.commandForElement`. Set it for an element
+   * without an id, or one outside the button's shadow root.
+   */
+  get commandForElement(): HTMLElement | null {
+    return this.#elementOf(this.commandFor, this.#assignedCommandFor);
+  }
+
+  set commandForElement(element: HTMLElement | null) {
+    this.#assignedCommandFor = element;
+    this.commandFor = element && "";
+  }
+
+  /** The element an attribute names by `id` in the button's root; an empty id stands for the `assigned` element. */
+  #elementOf(id: string | null, assigned: HTMLElement | null): HTMLElement | null {
+    if (id === "") return assigned;
+
+    return id === null ? null : (this.getRootNode() as Document | ShadowRoot).querySelector<HTMLElement>(`#${CSS.escape(id)}`);
   }
 
   /** Called by the browser when the form owner changes; the update lets the implicit submission follow it. */
@@ -584,7 +625,7 @@ export class ButtonElement extends ShadeMixerLitElement {
   };
 
   /**
-   * Submits or resets the form, or else invokes the popover. The state is read here: a listener of the
+   * Submits or resets the form, or else sends the command or invokes the popover. The state is read here: a listener of the
    * click may have changed it.
    */
   #activate(click: MouseEvent): void {

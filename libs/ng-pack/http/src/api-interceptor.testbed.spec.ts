@@ -162,6 +162,17 @@ describe('apiInterceptor', () => {
       expect(http.expectOne('https://api.example.com/a').request.headers.get('Authorization')).toBe('Bearer renewed');
     });
 
+    it.each([0, 429, 503])('keeps the session when the refresh gets no answer about it (status %i)', status => {
+      const session = TestBed.inject(Session);
+      const outcome = send('@@/a');
+
+      http.expectOne('https://api.example.com/a').flush(null, UNAUTHORIZED);
+      session.refreshes.error(new HttpErrorResponse({ status }));
+
+      expect((outcome.error as HttpErrorResponse).status).toBe(401);
+      expect(session.end).not.toHaveBeenCalled();
+    });
+
     it('ends the session when the refresh fails', () => {
       const session = TestBed.inject(Session);
       const outcome = send('@@/a');

@@ -71,6 +71,8 @@
               "./action-signal/README.md": "https://github.com/telperiontech/telperion/tree/main/libs/ng-pack/action-signal",
               "./http/README.md": "https://github.com/telperiontech/telperion/tree/main/libs/ng-pack/http",
               "./runtime-config/README.md": "https://github.com/telperiontech/telperion/tree/main/libs/ng-pack/runtime-config",
+              "./dialog/README.md": "https://github.com/telperiontech/telperion/tree/main/libs/ng-pack/dialog",
+              "./session/README.md": "https://github.com/telperiontech/telperion/tree/main/libs/ng-pack/session",
               "./media/README.md": "https://github.com/telperiontech/telperion/tree/main/libs/ng-pack/media",
               "./iframe-auto-size/README.md": "https://github.com/telperiontech/telperion/tree/main/libs/ng-pack/iframe-auto-size",
               "./seo/README.md": "https://github.com/telperiontech/telperion/tree/main/libs/ng-pack/seo",
@@ -123,6 +125,33 @@
         "passWithNoTests": true,
         "coverage": false
       }
+    },
+    "test/browser": {
+      "executor": "@nx/vite:test",
+      "outputs": ["{workspaceRoot}/coverage/libs/ng-pack-browser"],
+      "options": {
+        "configFile": "libs/ng-pack/vitest.browser.config.mts",
+        "passWithNoTests": true,
+        "coverage": false
+      },
+      "dependsOn": ["test/prepare/browser"]
+    },
+    "test/browser/webkit": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --config vitest.browser.config.mts --browser.name=webkit --passWithNoTests",
+        "cwd": "{projectRoot}"
+      },
+      "dependsOn": ["test/prepare/browser"]
+    },
+    "test/prepare/browser": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "pnpm exec playwright install chromium webkit",
+        "cwd": "{projectRoot}"
+      },
+      "cache": true,
+      "outputs": []
     },
     "test/unit": {
       "executor": "@nx/vite:test",

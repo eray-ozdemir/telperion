@@ -57,6 +57,14 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 - `UnlessDirective` *class* — Structural directive that renders its template when the bound expression is **falsy** — the inverse of `*ngIf`.
 - `ValuesPipe` *class* — Angular pipe that lists the values of a `Map`, a `Set` or a plain object, so a template can loop over them.
 
+## `@telperion/ng-pack/dialog`
+
+- `DialogAction` *type* — What {@link dialogSignal} uses of an `actionSignal`: any action is one, whatever its input and result
+- `DialogDirective` *class* — Shows an element as a modal while a {@link dialogSignal } has a target. The element is a native `<dialog>`, or any other with its interface: `showModal()`, `close()`, `open` and a `close` event.
+- `dialogSignal` *function* — Creates the state of a dialog that asks about something: which item it is about, or `null` while it is closed.
+- `DialogSignal` *type* — What a dialog is about, as a signal: its target while it is open, `null` while it is closed.
+- `NativeDialog` *type* — What `[tngDialog]` needs from its element: the interface of the native `<dialog>`, `close` event included
+
 ## `@telperion/ng-pack/fetcher-signal`
 
 - `fetcherSignal` *function* — Creates a reactive HTTP fetcher exposed as a `Signal`.
@@ -173,6 +181,18 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 - `SeoOptions` *interface* — Options of `provideSeo()`
 - `SeoTitleTemplate` *type* — Turns a page title into the document title: a string with a `%s` placeholder (`'%s · Acme'`) or a function (`title => title.toUpperCase()`)
 - `SeoTwitterCard` *type* — The `twitter:card` type
+
+## `@telperion/ng-pack/session`
+
+- `facetGuard` *function* — Opens a page only with a facet of the session, e.g. a recent sign-in. It waits until the facet is known. Without a session there are no facets either, so put `sessionGuard` before it to send those people somewhere else.
+- `nextUrl` *function* — Where to go after a sign-in: `next`, when it is an address of this app, else `fallback`. `next` comes from the URL, so anybody can put another site there.
+- `noSessionGuard` *function* — Opens a page only without a session, e.g. the sign-in page. Somebody with one goes to the page's `next` parameter when that is an address of this app, else to `otherwise`.
+- `sessionGuard` *function* — Opens a page only with a session. It waits while the session is not known, also while the server cannot be reached: show the `error` of the state in the app's shell, with a button for `session.retry()`.
+- `SessionGuardOptions` *interface* — Options of the guards
+- `sessionInterceptor` *function* — Sends the requests of `HttpClient` with a session: adds the access token, renews the session and sends the request once more when the server does not accept it, and tells the session which facet is missing. Without a session the request goes out as it is.
+- `SessionInterceptorOptions` *interface* — Options of {@link sessionInterceptor}
+- `SessionRef` *type* — A session, or a function that gets it, called in an injection context: `() => inject(AccountSession)`
+- `sessionSignal` *function* — The state of a session of `@telperion/session` as a signal, `unknown` until it is known. Call it in an injection context.
 
 ## `@telperion/ng-pack/sse-client`
 

@@ -140,7 +140,7 @@ describe("<tp-button type=submit> implicit submission", () => {
   // submit (Playwright's Windows WebKit has no color input)
   const engineHas = (type: string) => Object.assign(document.createElement("input"), { type }).type === type;
 
-  it.each(["checkbox", "radio", "range", "color", "file"].filter(engineHas))("leaves Enter in an input of type %s alone", async type => {
+  it.each(["range", "color", "file"].filter(engineHas))("leaves Enter in an input of type %s alone", async type => {
     const { form, submits } = await setup(`
       <form>
         <input name="field" type="${type}" />
@@ -151,6 +151,21 @@ describe("<tp-button type=submit> implicit submission", () => {
 
     expect(submits()).toBe(0);
     expect(event.defaultPrevented).toBe(false);
+  });
+
+  it.each(["checkbox", "radio"])("submits on Enter in an input of type %s, as with a native button", async type => {
+    const { form, submits, clicks } = await setup(`
+      <form>
+        <input name="plan" type="${type}" />
+        <input name="note" />
+        <tp-button type="submit">Send</tp-button>
+      </form>
+    `);
+    const event = pressEnter(form.querySelector("input")!);
+
+    expect(submits()).toBe(1);
+    expect(clicks()).toEqual([1]);
+    expect(event.defaultPrevented).toBe(true);
   });
 
   it("leaves Enter alone during IME composition", async () => {

@@ -246,6 +246,8 @@
     "pagination/",
     "pagination/page",
     "pagination/page-query",
+    "refresh-tokens/",
+    "refresh-tokens/refresh-rotation",
     "relay/",
     "relay/pg-relay-runner",
     "relay/pg-relay.module",

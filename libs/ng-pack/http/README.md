@@ -8,7 +8,7 @@ An `HttpClient` interceptor for apps that talk to one or more APIs with an acces
 - 🧭 **Short URLs per service** — `@@/projects` for the default API, `@@billing/invoices` for another service
 - 🔐 **Token only where it belongs** — `@@` sends `Authorization: Bearer <token>`, `@` does not (sign-in, refresh)
 - 🔄 **Refresh once** — when a token expires, every request failing meanwhile waits for one refresh and is sent again with the new token
-- 🚪 **Session end** — no refresh, a failed refresh or a rejected new token calls your `end()`
+- 🚪 **Session end** — no refresh, a refused refresh or a rejected new token calls your `end()`; a lost connection does not
 - ⏳ **Late base URLs** — a base URL may be an `Observable` or `Promise` (e.g. a runtime config still loading); requests wait for it
 - 🪟 **Token from another context** — `token()` may return a `Promise` or `Observable` (e.g. from a microfrontend host); requests wait for it
 
@@ -113,6 +113,7 @@ flowchart TD
   H -- no --> END[end, fails with its error]
   H -- yes --> S[one shared refresh] --> OK{refreshed?}
   OK -- no --> END
+  OK -- server not reached --> E
   OK -- yes --> R
   R --> X2{expired again?}
   X2 -- yes --> END
@@ -180,7 +181,7 @@ provideHttpClient(withInterceptors([
 | `token()` | The current access token: a value, or a `Promise`/`Observable` whose first value is used (none when it completes empty); read again for every request and retry. When it fails, the request fails with its error and the session does not end |
 | `refresh?()` | A new access token (`ObservableInput<string>`); shared by the requests failing meanwhile |
 | `expired?(error)` | Whether a failure means the token is no longer valid; default status 401 |
-| `end?(error)` | The session is over; receives the refresh's or the request's error |
+| `end?(error)` | The session is over; receives the refresh's or the request's error. Not called when the refresh could not reach the server (status 0, 408, 429, 5xx) |
 
 ### Other transports: `ApiServices`, `ApiSession`, `ApiUrl`
 

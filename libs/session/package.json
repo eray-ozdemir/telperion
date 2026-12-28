@@ -1,0 +1,48 @@
+{
+  "name": "@telperion/session",
+  "version": "0.0.0",
+  "description": "The session of an app, wherever it comes from: who it belongs to, why it ended, one renewal at a time across tabs, work that is repeated once after a renewal, and extra facts about it that come and go. Framework-agnostic, built on RxJS, with a fetch layer",
+  "keywords": [
+    "session",
+    "authentication",
+    "access token",
+    "refresh token",
+    "token renewal",
+    "sign-in",
+    "cross-tab",
+    "fetch",
+    "framework-agnostic",
+    "rxjs"
+  ],
+  "homepage": "https://github.com/telperiontech/telperion/tree/main/libs/session#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/telperiontech/telperion.git",
+    "directory": "libs/session"
+  },
+  "type": "module",
+  "module": "./index.js",
+  "main": "./index.cjs",
+  "typings": "./index.d.ts",
+  "dependencies": {
+    "@telperion/dom-utils": "^3.5.0",
+    "@telperion/js-utils": "^4.30.0",
+    "@telperion/reactive-storage": "^2.3.0",
+    "@telperion/rx-utils": "^1.22.0",
+    "rxjs": "*",
+    "tslib": "*"
+  },
+  "sideEffects": false,
+  "_exports": [
+    "cookie-session",
+    "create-session",
+    "http/",
+    "http/session-answer",
+    "http/session-fetch",
+    "session-missing",
+    "session-source",
+    "session.types",
+    "stored-session",
+    "valid-until"
+  ]
+}
