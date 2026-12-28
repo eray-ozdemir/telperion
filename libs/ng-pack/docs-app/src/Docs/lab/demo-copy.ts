@@ -1,4 +1,5 @@
 import type { DemoName } from '../../demos';
+import { DIALOG_COPY } from './copy/dialog';
 import { FETCH_COPY } from './copy/fetch';
 import { FORMS_COPY } from './copy/forms';
 import { HTTP_COPY } from './copy/http';
@@ -7,6 +8,7 @@ import { MEDIA_COPY } from './copy/media';
 import { SSE_COPY } from './copy/sse';
 import { STORAGE_COPY } from './copy/storage';
 import { TEMPLATES_COPY } from './copy/templates';
+import { VIEW_TRANSITION_COPY } from './copy/view-transition';
 
 /** What the docs page shows above a demo's frame: its title, and the gist of the code the frame runs */
 export interface DemoCopy {
@@ -25,4 +27,6 @@ export const DEMO_COPY: Record<DemoName, DemoCopy> = {
 	templates: TEMPLATES_COPY,
 	media: MEDIA_COPY,
 	iframe: IFRAME_COPY,
+	dialog: DIALOG_COPY,
+	'view-transition': VIEW_TRANSITION_COPY,
 };

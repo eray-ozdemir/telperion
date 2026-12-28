@@ -267,6 +267,59 @@ code,
 	transition: height 150ms;
 }
 
+/* The frame is as tall as its content: room for the dialog, which is outside the flow */
+.lab-dialog-page {
+	min-height: 300px;
+	align-content: start;
+}
+
+.lab-dialog {
+	width: min(320px, calc(100% - 32px));
+	padding: 16px;
+	border: 1px solid #e5e5e5;
+	border-radius: 10px;
+	color: inherit;
+	opacity: 0;
+	transition: opacity 150ms, display 150ms allow-discrete, overlay 150ms allow-discrete;
+}
+
+.lab-dialog[open] {
+	opacity: 1;
+}
+
+.lab-dialog::backdrop {
+	background: rgb(0 0 0 / 0.25);
+}
+
+.lab-spread {
+	justify-content: space-between;
+}
+
+.lab-books {
+	display: grid;
+	gap: 8px;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+::view-transition-group(*) {
+	animation-duration: 400ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.lab-dialog {
+		transition: none;
+	}
+
+	::view-transition-group(*),
+	::view-transition-old(*),
+	::view-transition-new(*) {
+		animation: none !important;
+	}
+}
+
 /* The iframe demo's framed page reports its card's size: no page margin around it */
 :root:has(lab-framed-page) body {
 	padding: 0;

@@ -1,5 +1,5 @@
 /** The live demos: each runs in a lab frame, `lab/index.html?demo=<name>` */
-export type DemoName = 'storage' | 'fetch' | 'http' | 'sse' | 'forms' | 'templates' | 'media' | 'iframe';
+export type DemoName = 'storage' | 'fetch' | 'http' | 'sse' | 'forms' | 'templates' | 'media' | 'iframe' | 'dialog' | 'view-transition';
 
 /** Every page the lab renders: the demos, and the page the iframe demo frames */
 export type LabPage = DemoName | 'framed';
