@@ -16,6 +16,11 @@ import { FieldInfoComponent } from "./info.component";
  * The option styles sit in `:where()`, which has no specificity: a utility class on a label
  * overrides them, e.g. `class="has-checked:bg-danger"` to colour one option.
  *
+ * The checked option's text is `text-auto`, black or white by the fill, where the app has
+ * `@telperion/palette`'s `tailwind-auto-text()`; elsewhere that class does not exist and it is white.
+ * Both set the same property with no specificity, so the later one in the stylesheet wins: the `:is()`
+ * around `:checked` matches the same labels and only makes Tailwind write `text-auto` after `text-white`.
+ *
  * Accessibility: the info line (id `tui-field-info-N`) describes the fieldset with
  * `aria-describedby` while it shows the hint or an error; the radios get no `aria-describedby` or
  * `aria-invalid` (neither a radio nor a group has an invalid state in ARIA), the error text says it.
@@ -43,6 +48,7 @@ import { FieldInfoComponent } from "./info.component";
         [:where(&>label:not(:first-child))]:border-l [:where(&>label:not(:first-child))]:border-neutral
         [:where(&>label:hover)]:bg-neutral/10
         [:where(&>label:has(:checked))]:bg-secondary-700 [:where(&>label:has(:checked))]:text-white
+        [:where(&>label:has(:is(:checked)))]:text-auto
         [:where(&>label:has(:focus-visible))]:outline-2 [:where(&>label:has(:focus-visible))]:-outline-offset-2
         [:where(&>label:has(:focus-visible))]:outline-secondary
         [:where(&>label:has(:disabled))]:cursor-not-allowed [:where(&>label:has(:disabled))]:opacity-50

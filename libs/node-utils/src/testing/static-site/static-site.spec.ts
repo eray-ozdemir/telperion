@@ -84,6 +84,42 @@ describe('StaticSite', () => {
     await other.close();
   });
 
+  describe('fallback', () => {
+    const answers = async (fallback: StaticSite.Options['fallback'], ...paths: string[]) => {
+      const other = await StaticSite.serve(root, { fallback });
+
+      return Promise.all(paths.map(path => fetch(other.url(path)).then(async response => [response.status, await response.text()]))).finally(() => other.close());
+    };
+
+    it('should answer the page with status 200 where there is no file', async () => {
+      expect(await answers('index.html', '/orders/42?tab=1', '/docs', '/pricing', '/main.js')).toEqual([
+        [200, '<h1>Home</h1>'],
+        [200, '<h1>Home</h1>'],
+        [200, '<h1>Pricing</h1>'],
+        [200, 'console.log(1);'],
+      ]);
+    });
+
+    it('should answer the 404 page for a path without one', async () => {
+      const console = (path: string) => (/^\/console(\/|$)/.test(path) ? 'index.html' : null);
+
+      expect(await answers(console, '/console', '/console/keys/', '/consoles')).toEqual([
+        [200, '<h1>Home</h1>'],
+        [200, '<h1>Home</h1>'],
+        [404, '<h1>Not found</h1>'],
+      ]);
+    });
+
+    it('should answer the 404 page when the page is missing or outside the root', async () => {
+      expect(await answers('app.html', '/orders')).toEqual([[404, '<h1>Not found</h1>']]);
+      expect(await answers('../secret.txt', '/orders')).toEqual([[404, '<h1>Not found</h1>']]);
+    });
+
+    it('should answer 500 with the message when the function throws', async () => {
+      expect(await answers(() => { throw new Error('no page'); }, '/orders')).toEqual([[500, 'Error: no page']]);
+    });
+  });
+
   describe('headers', () => {
     const serving = async <T>(headers: StaticSite.Options['headers'], use: (other: StaticSite) => Promise<T>) => {
       const other = await StaticSite.serve(root, { headers });

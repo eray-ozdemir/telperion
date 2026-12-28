@@ -14,7 +14,7 @@ Reactive RxJS-based wrapper for browser storage APIs (localStorage, sessionStora
 - 🎯 **Nested Access**: Support for dot notation to access deep object properties
 - 🔒 **Immutable**: Deep-frozen data guarantees immutability
 - 🔁 **In step everywhere**: Instances in the same page, other tabs and frames observe each other's writes
-- ⚡ **Ordered writes**: A FIFO queue per page and a Web Lock per store across tabs, so no write is lost
+- ⚡ **Ordered writes**: A FIFO queue per page and a Web Lock per store across tabs, so no write is lost (Firefox and Safari can still lose one when several tabs write to one `localStorage` store at the same moment: they answer from a copy that is a moment behind)
 - 🌲 **Tree-Shakeable**: Import only what you need
 - 🎨 **Framework Agnostic**: Works with any framework or vanilla JS
 
@@ -232,15 +232,26 @@ const storage = new ReactiveIndexedDb<'player' | 'peers'>(db, 'settings');
 
 All methods are available on storage instances:
 
-#### `get<T>(storeName: string, key?: string | Promise<string> | Observable<string>): Observable<T>`
+#### `get<T>(storeName: string, key?: string | Promise<string> | Observable<string>, options?: { fresh?: boolean }): Observable<T>`
 
 Get an Observable that emits the current value and all future updates. Once the storage has been read (after the first value of any `get` or `lookup`, or after a write), a plain key gets its current value synchronously, while subscribing.
 
 **Parameters:**
 - `storeName`: Name of the storage store
 - `key` (optional): Property path using dot notation (e.g., `'user.settings.theme'`). Empty string or omit for entire store. Given as an Observable, the value follows the latest key: once a new key has arrived, no value of an earlier key is emitted.
+- `options.fresh` (optional, default `false`): Start each subscription by reading the storage again. The first value is then what is saved at that moment, and it never comes synchronously.
 
 **Returns:** `Observable<T>` that emits on value changes
+
+A write of another tab reaches this one with an event, which can be a moment behind the write. That is fine for showing a value, but not for work that depends on the saved one, such as renewing a token under a lock that another tab has just released. `fresh` closes that gap: the storage is read when you subscribe, under the lock its writes hold, and what was read reaches the other subscribers of the store too.
+
+```typescript
+new WebLock('my-app/renew').run(() =>
+  storage.get<Tokens>('session', '', { fresh: true }).pipe(take(1), switchMap(tokens => renewIfNeeded(tokens))),
+);
+```
+
+> `fresh` gives what the browser says is saved. Firefox and Safari can answer from a `localStorage` that is itself a moment behind another tab, also when that tab wrote under a lock. Where that matters, use `ReactiveIndexedDb`: a read of IndexedDB sees every write that has finished.
 
 **Example:**
 ```typescript

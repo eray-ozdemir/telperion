@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { Observable, Subject, combineLatest, distinctUntilChanged, filter, firstValueFrom, from, map, merge, of, startWith, switchMap } from "rxjs";
+import { Observable, Subject, combineLatest, defer, distinctUntilChanged, filter, firstValueFrom, from, map, merge, of, startWith, switchMap } from "rxjs";
 import { compact } from "@telperion/js-utils/array/compact";
 import { compact as compactObject } from "@telperion/js-utils/object/compact";
 import { deepFreeze } from "@telperion/js-utils/object/deep-freeze";
@@ -33,6 +33,22 @@ export interface ReactiveStorageChangeEvent<S = string> {
  */
 export type ReactiveStorageLookup = <T = any>(key?: string) => T;
 
+/** Options of {@link ReactiveStorage.get} */
+export interface ReactiveStorageGetOptions {
+  /**
+   * Whether each subscription first reads the storage again, so that its first value is the one saved at
+   * that moment, and not the last one this instance has heard of: a write of another tab may be a moment
+   * ahead of its event. The first value then never comes synchronously. Every other subscriber hears of
+   * what was read too.
+   *
+   * It is what the browser says is saved: `localStorage` itself can be a moment behind another tab in
+   * Firefox and Safari, IndexedDB is not.
+   *
+   * @default false
+   */
+  fresh?: boolean;
+}
+
 /** The part of the Web Locks API the storages use: one task at a time per lock name, across tabs and frames */
 interface StorageLocks {
   request<T>(name: string, task: () => Promise<T>): Promise<T>;
@@ -58,6 +74,7 @@ interface StorageLocks {
  *   each observes the writes of the others. How far that reaches is up to the storage, see its class.
  * - A write reads the store as it is saved at that moment and holds a Web Lock (`navigator.locks`)
  *   on it meanwhile, so writes from several tabs to one store follow each other and none is lost.
+ *   Only `localStorage` in Firefox and Safari can be a moment behind another tab even then.
  *   Where there are no Web Locks (Node, pages that are not a secure context) only the writes of
  *   the same page are kept apart.
  *
@@ -176,18 +193,22 @@ export abstract class ReactiveStorage<S extends string = string> {
    * storage.get('user').subscribe((user) => console.log(user));           // whole store
    * storage.get<string>('user', 'profile.name').subscribe(console.log); // one value
    * storage.get<string>('device', userId$).subscribe(console.log);      // the value of each user id
+   * storage.get('session', '', { fresh: true }).pipe(take(1));           // as saved at the moment of subscribing
    * ```
    *
    * @template T - Type of the value at `key`
    * @param storeName - Store to read
    * @param key - Dot-separated path inside the store, or a Promise or Observable of it; empty (default) for the whole store
+   * @param options `fresh` to start from what is saved when subscribing
    * @returns Observable of the value, which never completes
    */
-  get<T = Record<string, any>>(storeName: S, key: MaybeAsync<string> = ''): Observable<T> {
-    return combineLatest([this.lookup(storeName), ReactiveStorage.keyPath(key)]).pipe(
+  get<T = Record<string, any>>(storeName: S, key: MaybeAsync<string> = '', { fresh = false }: ReactiveStorageGetOptions = {}): Observable<T> {
+    const value$ = combineLatest([this.lookup(storeName), ReactiveStorage.keyPath(key)]).pipe(
       map(([read, path]) => read<T>(path)),
       distinctUntilChanged()
     );
+
+    return fresh ? defer(() => this.reread(storeName)).pipe(switchMap(() => value$)) : value$;
   }
 
   /**
@@ -259,16 +280,36 @@ export abstract class ReactiveStorage<S extends string = string> {
   }
 
   /**
+   * Runs `task` with the store as it is saved now (not as last observed: another tab may have written
+   * since), while nobody else writes to it, and tells the subscribers what the task leaves in it.
+   */
+  async #locked(storeName: S, task: (store: any) => Promise<any>): Promise<void> {
+    // Listening first, so the subscribers hear of it
+    await firstValueFrom(this.#stream$);
+
+    await ReactiveStorage.#locks.request(`@telperion/reactive-storage/${this[LOCK]}/${storeName}`, async () => {
+      const value = await task(await this[GET](storeName));
+
+      // Still inside the lock, so nothing newer can have been saved yet
+      this.#written$.next({ storeName, value });
+    });
+  }
+
+  /**
+   * Reads a store again: its subscribers get what is saved now, also when no event told of it yet.
+   * In the queue of the writes, which keeps it apart from them where there are no Web Locks.
+   */
+  @FifoPromise({ group: ReactiveStorage.FifoGroup, timeout: 1000 })
+  private async reread(storeName: S): Promise<void> {
+    await this.#locked(storeName, async (store) => store);
+  }
+
+  /**
    * The one way a store is written: under the store's lock, read it as it is saved now, put
    * `change(value at key)` at `key`, save it when that changed it, and tell the subscribers.
    */
   async #update(storeName: S, key: string, change: (existing: any) => any): Promise<void> {
-    // Listening before the write, so the subscribers hear of it
-    await firstValueFrom(this.#stream$);
-
-    await ReactiveStorage.#locks.request(`@telperion/reactive-storage/${this[LOCK]}/${storeName}`, async () => {
-      // As saved, not as last observed: another tab may have written since
-      const store = await this[GET](storeName);
+    await this.#locked(storeName, async (store) => {
       const newStore = ReactiveStorage.asStored(
         ReactiveStorage.withValue(store, compact(key.split('.')), change(ReactiveStorage.extractData(store, key)))
       );
@@ -276,8 +317,7 @@ export abstract class ReactiveStorage<S extends string = string> {
       // A write that changes nothing is not made: it would cost quota, or renew a cookie
       if (!jsonEqual(newStore, store)) await (newStore === undefined ? this[REMOVE](storeName) : this[SET](storeName, newStore));
 
-      // Still inside the lock, so nothing newer can have been saved yet
-      this.#written$.next({ storeName, value: newStore });
+      return newStore;
     });
   }
 
