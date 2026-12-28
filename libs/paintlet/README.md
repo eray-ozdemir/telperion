@@ -67,23 +67,60 @@ The function returns a transparent image until the paintlet's worklet is loaded,
 
 #### Ripple
 
-Creates concentric circular waves radiating from the center.
+Circular waves that spread over a surface. There can be several at once, the surface can be tilted away like water, and a light can raise the rings.
 
-**Custom Properties:**
-- `--tp-ripple-color`: Color of the ripple waves (default: `#3498db`)
-- `--tp-ripple-density`: Number of ripple waves (default: `5`)
-- `--tp-ripple-wave-width`: Width of each wave line in pixels (default: `2`)
+**One item per wave**, separated by commas. The longest list gives the number of waves; shorter lists start again from their first item:
+- `--tp-ripple-color`: Color of the rings (default: `#3498db`)
+- `--tp-ripple-fill`: Color of the disc inside the wave (default: `transparent`)
+- `--tp-ripple-x`, `--tp-ripple-y`: Where the wave starts on the element (default: `50%`)
+- `--tp-ripple-progress`: How far the wave has spread, 0 to 1; above 1 it goes on (default: `1`)
+- `--tp-ripple-radius`: Radius in px at progress 1, or `auto` to cover the element (default: `auto`)
 
-**Example:**
+**Shared by all waves:**
+- `--tp-ripple-density`: Number of rings from the start of the wave to its radius, at most 200; `0` for none (default: `5`)
+- `--tp-ripple-wave-width`: Width of a ring in px (default: `2`)
+- `--tp-ripple-trail`: How far the rings follow the front before they fade out, as a fraction of the radius, or `none` to keep them all (default: `none`)
+- `--tp-ripple-fade`: How much the wave fades on its way to progress 1, 0 to 1 (default: `0`)
+- `--tp-ripple-rotate-x`, `--tp-ripple-rotate-y`: Tilt of the surface (default: `0deg`)
+- `--tp-ripple-perspective`: Distance of the viewer in px, or `none` (default: `none`)
+- `--tp-ripple-light`: Strength of the light on the rings, 0 to 1 (default: `0`)
+- `--tp-ripple-light-angle`: Where the light comes from; `0deg` is the top, clockwise (default: `-45deg`)
+
+**Example:** drops on water, each with its own timing.
 
 ```css
-.element {
+@property --drop-1 { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --drop-2 { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+@keyframes drop-1 { to { --drop-1: 1; } }
+@keyframes drop-2 { to { --drop-2: 1; } }
+
+.pond {
+  background-color: #0b4f6c;
   background-image: --tp-ripple();
-  --tp-ripple-color: #e74c3c;
-  --tp-ripple-density: 10;
-  --tp-ripple-wave-width: 3;
+  animation: drop-1 5s linear infinite, drop-2 6.5s -2s linear infinite;
+  --tp-ripple-x: 30%, 70%;
+  --tp-ripple-y: 60%, 40%;
+  --tp-ripple-progress: var(--drop-1), var(--drop-2);
+  --tp-ripple-radius: 320px;
+  --tp-ripple-color: transparent;
+  --tp-ripple-density: 12;
+  --tp-ripple-wave-width: 24;
+  --tp-ripple-trail: 0.45;
+  --tp-ripple-fade: 1;
+  --tp-ripple-light: 0.6;
+  --tp-ripple-rotate-x: 62deg;
+  --tp-ripple-perspective: 1200px;
 }
 ```
+
+There is no built-in animation: animate any property with CSS. For rings that never end, run the progress from `1` to `1 + 1 / density` with `linear` timing; the picture is the same at both ends.
+
+**Tilt:** Only the surface is tilted, not the element, and a wave still starts exactly at its `x` and `y` on the element. A wave placed above the horizon is not drawn. A small perspective bends circles near the edges strongly; about the width of the element or more looks natural.
+
+**Light:** It is drawn over the ring's own color. With `transparent` rings only the light shows, with soft edges like water.
+
+**Cost:** The light takes most of the drawing time. It grows with the number of waves, the rings that are visible and their width, so use a short trail for many drops.
 
 #### Rain
 
