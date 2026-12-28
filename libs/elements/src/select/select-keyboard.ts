@@ -11,13 +11,14 @@ export type SelectKeyIntent =
   | { readonly kind: "move"; readonly to: SelectKeyTarget }
   | { readonly kind: "pick" }
   | { readonly kind: "pick-and-close" }
-  | { readonly kind: "close"; readonly refocus: boolean }
+  | { readonly kind: "close" }
   | { readonly kind: "type"; readonly char: string };
 
 /**
  * Keyboard model of `<tp-select>` and `<tp-fan>`, after the WAI-ARIA APG "select-only combobox"
  * pattern: maps key presses to intents and finds the option an intent lands on. Focus stays on the
- * combobox; the active option is pointed at through `aria-activedescendant`.
+ * combobox (or the custom control); the active option is pointed at through `aria-activedescendant`.
+ * `Tab` is left to the browser: the element closes its listbox when the focus leaves it.
  *
  * The arrow keys work along the logical axis the options run on: on the `block` axis of horizontal
  * text `ArrowDown` moves toward the end and `ArrowUp` toward the start, on the `inline` axis
@@ -86,10 +87,22 @@ export class SelectKeyboard {
     const index = active ? options.indexOf(active) : -1;
     const start = repeated ? index + 1 : Math.max(index, 0);
     const ordered = [...options.slice(start), ...options.slice(0, start)];
-    const label = (option: OptionElement) => (option.textContent ?? "").trim().toLowerCase();
+    const label = (option: OptionElement) => option.label.toLowerCase();
 
     return ordered.find(option => label(option).startsWith(lower))
       ?? (repeated ? ordered.find(option => label(option).startsWith(lower[0]!)) : undefined);
+  }
+
+  /**
+   * Whether a key pressed in a text field (a search input in a custom control or popover) types
+   * into it, so the element leaves it alone: characters, `Space`, `Home` / `End`, and `Enter`
+   * while the listbox is closed (it may submit a form). The arrows, `Escape` and an `Enter` that picks
+   * stay the element's.
+   */
+  static typesIntoField(event: KeyboardEvent, open: boolean): boolean {
+    const { key } = event;
+
+    return key.length === 1 || key === "Home" || key === "End" || (key === "Enter" && !open);
   }
 
   private static closedIntent(key: string, along: number): SelectKeyIntent | null {
@@ -121,9 +134,7 @@ export class SelectKeyboard {
       case " ":
         return { kind: "pick" };
       case "Escape":
-        return { kind: "close", refocus: true };
-      case "Tab":
-        return { kind: "close", refocus: false };
+        return { kind: "close" };
       default:
         return null;
     }

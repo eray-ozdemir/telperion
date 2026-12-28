@@ -2,7 +2,7 @@
 
 # @telperion/elements
 
-Framework-agnostic web components built with Lit: Material Symbols / Simple Icons / theSVG icons, declarative client-side router, drag-and-drop primitives, details accordion with minimum and maximum open panels, stacked or side by side, a CSS-anchored popover, a form-associated selectbox with single/multi-select, a form-associated single select that spreads its options out like a hand fan, a form-associated range slider, a form-associated button, a modal dialog driven by an `open` property, portals that render content into named outlets elsewhere in the document, a copy-to-clipboard button, a polite live region for screen reader announcements, a localized and optionally live date/time with moment-style formatting, a duration that is fixed, counts up or counts down, Shiki-powered syntax-highlighted code (inline or block) with lazily loaded languages, lazily loaded Mermaid diagrams themed by CSS variables, and crisp SVG QR codes with a lazily loaded encoder.
+Framework-agnostic web components built with Lit: Material Symbols / Simple Icons / theSVG icons, declarative client-side router, drag-and-drop primitives, details accordion with minimum and maximum open panels, stacked or side by side, a CSS-anchored popover, a form-associated selectbox with single/multi-select that, unlike the native select, holds any HTML among its options (groups, separators, links, buttons) and lets its panel and control be replaced, a form-associated single select that spreads its options out like a hand fan, a form-associated range slider, a form-associated button, a modal dialog driven by an `open` property, portals that render content into named outlets elsewhere in the document, a copy-to-clipboard button, a polite live region for screen reader announcements, a localized and optionally live date/time with moment-style formatting, a duration that is fixed, counts up or counts down, Shiki-powered syntax-highlighted code (inline or block) with lazily loaded languages, lazily loaded Mermaid diagrams themed by CSS variables, and crisp SVG QR codes with a lazily loaded encoder.
 
 Source and README: https://github.com/telperiontech/telperion/tree/main/libs/elements
 
@@ -10,9 +10,13 @@ Keywords: web-components, custom-elements, lit, lit-element, framework-agnostic,
 
 ## `@telperion/elements/announcer`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/elements/src/announcer/README.md
+
 - `AnnouncerElement` *class* — `<tp-announcer>` &mdash; a polite live region (`role="status"`) that says each announcement to screen readers: "Saved", "3 results", "Moved to column 2".
 
 ## `@telperion/elements/button`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/elements/src/button/README.md
 
 - `ButtonElement` *class* — `<tp-button>` &mdash; framework-agnostic, form-associated button.
 - `ButtonMode` *type* — What a `<tp-button>` is, derived from `href`: a `button` without it, a `link` with it.
@@ -23,6 +27,8 @@ Keywords: web-components, custom-elements, lit, lit-element, framework-agnostic,
 
 ## `@telperion/elements/code`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/elements/src/code/README.md
+
 - `bundledLanguageLoader` *const* — Loads any Shiki-bundled language (ids and aliases) through its own dynamic `import()`, so bundlers split every grammar into a separate lazy chunk and consumers only download the languages they actually render.
 - `cdnLanguageLoader` *const* — Imports grammars at runtime from the CDN. Used by the self-contained IIFE build, which cannot code-split Shiki's bundled grammars. Every id and alias has its own module in `@shikijs/langs`, and embedded languages are imported relatively, so no alias table is needed here.
 - `languageCdnUrl` *function* — The URL a language module is fetched from.
@@ -30,6 +36,8 @@ Keywords: web-components, custom-elements, lit, lit-element, framework-agnostic,
 - `SHIKI_LANGS_VERSION` *const* — Version of `@shikijs/langs` fetched from the CDN. Must match the installed `shiki` version (a spec enforces this).
 
 ## `@telperion/elements/code/core`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/elements/src/code/README.md
 
 - `CodeCopyEventDetail` *interface* — `detail` of the `tp-code-copy` event.
 - `CodeElement` *class* — `<tp-code>` &mdash; syntax-highlighted code powered by [Shiki](https://shiki.style).
@@ -43,11 +51,15 @@ Keywords: web-components, custom-elements, lit, lit-element, framework-agnostic,
 
 ## `@telperion/elements/copy`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/elements/src/copy/README.md
+
 - `CopyElement` *class* — `<tp-copy>` &mdash; a button that copies `value` to the clipboard.
 - `CopyEventDetail` *interface* — `detail` of the `tp-copy` event.
 - `copyText` *function* — Writes `text` to the clipboard. Prefers the async Clipboard API and falls back to `document.execCommand("copy")` (insecure contexts, older browsers).
 
 ## `@telperion/elements/date`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/elements/src/date/README.md
 
 - `DateElement` *class* — `<tp-date>` &mdash; a localized, optionally live date/time.
 - `DateInput` *type* — A date given to an element: a `Date`, epoch milliseconds, or a string parsed like `<tp-date>`'s text content.
@@ -65,15 +77,21 @@ Keywords: web-components, custom-elements, lit, lit-element, framework-agnostic,
 
 ## `@telperion/elements/details-set`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/elements/src/details-set/README.md
+
 - `DetailsSetElement` *class* — `<tp-details-set>` &mdash; groups native `<details>` children, stacked or side by side (`orientation="block | inline"`), and limits how many are open (`max-open-items`, `min-open-items`): an accordion, or a set that always keeps one panel open.
 
 ## `@telperion/elements/dialog`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/elements/src/dialog/README.md
 
 - `DialogClosedBy` *type* — How the user can close a `<tp-dialog>`, forwarded to the native `closedby` attribute.
 - `DialogCloseEventDetail` *interface* — `detail` of the `tp-dialog-close` event.
 - `DialogElement` *class* — `<tp-dialog>` &mdash; a modal dialog whose state is the `open` property.
 
 ## `@telperion/elements/drag-drop`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/elements/src/drag-drop/README.md
 
 - `DragDropEvent` *class* — The event type of every `tp-drag-*` / `tp-dropzone-*` event. It extends `DragEvent` (pointer coordinates, modifier keys, … come from the native event it wraps) and bubbles like the native drag events do.
 - `DragDropEventTypes` *type*
@@ -85,9 +103,13 @@ Keywords: web-components, custom-elements, lit, lit-element, framework-agnostic,
 
 ## `@telperion/elements/duration`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/elements/src/duration/README.md
+
 - `DurationElement` *class* — `<tp-duration>` &mdash; an amount of time (`3m 20s`), fixed or live.
 
 ## `@telperion/elements/fan`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/elements/src/fan/README.md
 
 - `FanBox` *interface* — A box in viewport coordinates, as `getBoundingClientRect()` gives it.
 - `FanClosing` *interface* — Where a closing `<tp-fan>` moves its strip: the selected option back onto the anchor.
@@ -99,6 +121,8 @@ Keywords: web-components, custom-elements, lit, lit-element, framework-agnostic,
 - `FanSize` *interface* — A size in CSS pixels.
 
 ## `@telperion/elements/icon`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/elements/src/icon/README.md
 
 - `clearSimpleIconsCache` *function* — Drop every cached Simple Icons symbol and remove it from the sprite. Intended for test isolation; production code rarely needs to call this.
 - `clearTheSvgCache` *function* — Drop every cached theSVG symbol and remove it from the sprite. Intended for test isolation; production code rarely needs to call this.
@@ -121,6 +145,8 @@ Keywords: web-components, custom-elements, lit, lit-element, framework-agnostic,
 
 ## `@telperion/elements/mermaid`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/elements/src/mermaid/README.md
+
 - `bundledMermaidLoader` *const* — Imports the installed `mermaid` package lazily, so bundlers split it into its own chunks.
 - `cdnMermaidLoader` *const* — Imports Mermaid at runtime from the CDN. Used by the self-contained IIFE build, which cannot code-split Mermaid's diagram chunks.
 - `getMermaidLoader` *function* — The loader currently in use.
@@ -135,9 +161,13 @@ Keywords: web-components, custom-elements, lit, lit-element, framework-agnostic,
 
 ## `@telperion/elements/popover`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/elements/src/popover/README.md
+
 - `PopoverElement` *class* — `<tp-popover>` &mdash; a native popover placed next to its `target` (a selector, by default its parent) with CSS anchor positioning. `position` says which points meet, e.g. `center to center / bottom to top`; `mode` is the native `popover` value.
 
 ## `@telperion/elements/portal`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/elements/src/portal/README.md
 
 - `PortalElement` *class* — `<tp-portal>` &mdash; renders its children inside the `<tp-portal-outlet>` of the same `name`, elsewhere in the document. The nodes themselves move, so listeners, state and framework bindings stay.
 - `PortalOutletElement` *class* — `<tp-portal-outlet>` &mdash; the place where the content of every `<tp-portal>` with the same `name` appears. `active` is reflected while there is any.
@@ -145,11 +175,15 @@ Keywords: web-components, custom-elements, lit, lit-element, framework-agnostic,
 
 ## `@telperion/elements/qr`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/elements/src/qr/README.md
+
 - `QrElement` *class* — `<tp-qr>` &mdash; a QR code for `value`, drawn as SVG.
 - `QrErrorCorrection` *type* — Error correction level of `<tp-qr>`: how much of the symbol may be damaged or covered and still scan. `L` ~7%, `M` ~15%, `Q` ~25%, `H` ~30%. Higher levels hold less data and draw more modules.
 - `QrErrorEventDetail` *interface* — `detail` of the `error` event of `<tp-qr>`.
 
 ## `@telperion/elements/range`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/elements/src/range/README.md
 
 - `RangeBounds` *interface* — The bounds and step a `<tp-range>` value is kept in
 - `RangeElement` *class* — `<tp-range>` &mdash; a form-associated slider for a number between `min` and `max`, like `<input type="range">` with parts to style.
@@ -157,6 +191,8 @@ Keywords: web-components, custom-elements, lit, lit-element, framework-agnostic,
 - `RangeValue` *class* — The number model of `<tp-range>`, after the native `<input type="range">`: a value is clamped to `min`–`max` and snapped to the steps counted from `min`, rounded to the decimals of `min` and `step`, so `0.1 + 0.2` is `0.3` and not `0.30000000000000004`.
 
 ## `@telperion/elements/router`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/elements/src/router/README.md
 
 - `defaultRouteSourceLoader` *const* — Default {@link RouteSourceLoader}: a plain `fetch` that rejects on non-2xx responses.
 - `ROUTE_ERROR_EVENT` *const* — Fired on a `<tp-route>` when its `src` content failed to load. Bubbles and is composed.
@@ -174,7 +210,10 @@ Keywords: web-components, custom-elements, lit, lit-element, framework-agnostic,
 
 ## `@telperion/elements/select`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/elements/src/select/README.md
+
 - `OptionElement` *class* — `<tp-option>` &mdash; one selectable item of a `<tp-select>` or `<tp-fan>`, with its `value` and a visible label. `selected` is reflected and read-only: set the host's `value` instead.
-- `SelectChangeEvent` *class* — Dispatched by `<tp-select>` whenever its selected option set changes.
+- `OptionHostElement` *class* — The form-associated core of an element that holds `<tp-option>`s in a listbox popover: `<tp-select>`, `<tp-fan>`. Public, so other pickers can be built on it.
+- `SelectChangeEvent` *class* — Dispatched by `<tp-select>` (and `<tp-fan>`) whenever its selected values change: after a pick, a write to `values` / `value`, and when an option of a selected value leaves the DOM.
 - `SelectedContentElement` *class* — `<tp-selected-content>` &mdash; shows a copy of the selected `<tp-option>`s anywhere inside their `<tp-select>`, or its `placeholder` while nothing is selected. It is the default content of the trigger.
-- `SelectElement` *class* — `<tp-select>` &mdash; a form-associated selectbox of `<tp-option>`s in a popover: a single select, or a multi-select with `max` (a number, or `infinite`). `placeholder` shows while nothing is selected, and the `button` slot replaces the trigger's content.
+- `SelectElement` *class* — `<tp-select>` &mdash; a form-associated selectbox of `<tp-option>`s in a popover: a single select, or a multi-select with `max` (a number, or `infinite`). Unlike the native `<select>` it holds any HTML among its options (wrappers, headings, separators, and links or buttons as actions, which are never selected), and `slot="popover"` / `slot="control"` replace the whole panel / control (a search field, chips). Use it for every picker, including ones with extras in the list; an action is a plain link or button, not a `<tp-option>`. The selected `values` are the chosen ones that a registered `<tp-option>` carries.

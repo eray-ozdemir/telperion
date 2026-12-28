@@ -8,11 +8,15 @@ import type { BlockPos, InlinePos } from "./position";
 export interface AnchorFallbackHost extends ReactiveControllerHost, HTMLElement {
   /** The resolved anchor */
   readonly anchorElement: HTMLElement | null;
+  /** Whether the anchor sits in another tree, where CSS anchor names do not reach */
+  readonly anchorInOtherTree: boolean;
 }
 
 /**
  * Places `<tp-popover>` in engines without CSS anchor positioning (Safari before 26, Firefox
- * before 147), where its `anchor()` rules are dropped.
+ * before 147), where its `anchor()` rules are dropped, and for an anchor in another tree than the
+ * popover's (a light-DOM element for a popover in a shadow root), which CSS anchor names do not
+ * reach across.
  *
  * While the popover is open it follows the anchor with `anchorPosition` from
  * `@telperion/dom-utils` and writes the result to `--tp-popover-fallback-x` / `-y`, which the
@@ -70,7 +74,7 @@ export class AnchorFallbackController implements ReactiveController {
   }
 
   #onBeforeToggle = (event: ToggleEvent): void => {
-    if (event.newState === "open") {
+    if (event.newState === "open" && (AnchorFallbackController.needed || this.#host.anchorInOtherTree)) {
       void this.#follow();
     } else {
       this.#following?.abort();

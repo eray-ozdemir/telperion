@@ -37,7 +37,7 @@ describe("<tp-select> default styles", () => {
     await select.updateComplete;
     await settle();
 
-    const button = select.shadowRoot!.querySelector<HTMLElement>("[pseudo=button]")!;
+    const button = select.shadowRoot!.querySelector<HTMLElement>("[pseudo=control]")!;
     const panel = select.shadowRoot!.querySelector<HTMLElement>("tp-popover")!;
     const option = (value: string) => select.querySelector<OptionElement>(`tp-option[value="${value}"]`)!;
 
@@ -106,7 +106,7 @@ describe("<tp-select> default styles", () => {
   it("lets unlayered ::part rules win without !important", async () => {
     const { button, panel } = await setup(`
       tp-select::part(popover) { background: rgb(9, 9, 9); border-radius: 0; }
-      tp-select::part(button) { background: rgb(8, 8, 8); }
+      tp-select::part(control) { background: rgb(8, 8, 8); }
     `);
 
     expect(getComputedStyle(panel).backgroundColor).toBe("rgb(9, 9, 9)");

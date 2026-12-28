@@ -120,7 +120,100 @@
     "publish/prepare/copy": {
       "options": {
         "input": [
-          "libs/elements/README.md",
+          {
+            "path": "libs/elements/README.md",
+            "replace": {"/\\]\\(\\.\\/src\\/([a-z-]+)\\/README\\.md/g": "](./$1/README.md"}
+          },
+          {
+            "path": "libs/elements/src/announcer/README.md",
+            "output": "dist/libs/elements/announcer",
+            "replace": {"/\\]\\(\\.\\.\\/\\.\\.\\/\\.\\.\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/", "/\\]\\(\\.\\.\\/utils\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/elements/src/utils/"}
+          },
+          {
+            "path": "libs/elements/src/button/README.md",
+            "output": "dist/libs/elements/button",
+            "replace": {"/\\]\\(\\.\\.\\/\\.\\.\\/\\.\\.\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/", "/\\]\\(\\.\\.\\/utils\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/elements/src/utils/"}
+          },
+          {
+            "path": "libs/elements/src/code/README.md",
+            "output": "dist/libs/elements/code",
+            "replace": {"/\\]\\(\\.\\.\\/\\.\\.\\/\\.\\.\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/", "/\\]\\(\\.\\.\\/utils\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/elements/src/utils/"}
+          },
+          {
+            "path": "libs/elements/src/copy/README.md",
+            "output": "dist/libs/elements/copy",
+            "replace": {"/\\]\\(\\.\\.\\/\\.\\.\\/\\.\\.\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/", "/\\]\\(\\.\\.\\/utils\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/elements/src/utils/"}
+          },
+          {
+            "path": "libs/elements/src/date/README.md",
+            "output": "dist/libs/elements/date",
+            "replace": {"/\\]\\(\\.\\.\\/\\.\\.\\/\\.\\.\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/", "/\\]\\(\\.\\.\\/utils\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/elements/src/utils/"}
+          },
+          {
+            "path": "libs/elements/src/details-set/README.md",
+            "output": "dist/libs/elements/details-set",
+            "replace": {"/\\]\\(\\.\\.\\/\\.\\.\\/\\.\\.\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/", "/\\]\\(\\.\\.\\/utils\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/elements/src/utils/"}
+          },
+          {
+            "path": "libs/elements/src/dialog/README.md",
+            "output": "dist/libs/elements/dialog",
+            "replace": {"/\\]\\(\\.\\.\\/\\.\\.\\/\\.\\.\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/", "/\\]\\(\\.\\.\\/utils\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/elements/src/utils/"}
+          },
+          {
+            "path": "libs/elements/src/drag-drop/README.md",
+            "output": "dist/libs/elements/drag-drop",
+            "replace": {"/\\]\\(\\.\\.\\/\\.\\.\\/\\.\\.\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/", "/\\]\\(\\.\\.\\/utils\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/elements/src/utils/"}
+          },
+          {
+            "path": "libs/elements/src/duration/README.md",
+            "output": "dist/libs/elements/duration",
+            "replace": {"/\\]\\(\\.\\.\\/\\.\\.\\/\\.\\.\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/", "/\\]\\(\\.\\.\\/utils\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/elements/src/utils/"}
+          },
+          {
+            "path": "libs/elements/src/fan/README.md",
+            "output": "dist/libs/elements/fan",
+            "replace": {"/\\]\\(\\.\\.\\/\\.\\.\\/\\.\\.\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/", "/\\]\\(\\.\\.\\/utils\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/elements/src/utils/"}
+          },
+          {
+            "path": "libs/elements/src/icon/README.md",
+            "output": "dist/libs/elements/icon",
+            "replace": {"/\\]\\(\\.\\.\\/\\.\\.\\/\\.\\.\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/", "/\\]\\(\\.\\.\\/utils\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/elements/src/utils/"}
+          },
+          {
+            "path": "libs/elements/src/mermaid/README.md",
+            "output": "dist/libs/elements/mermaid",
+            "replace": {"/\\]\\(\\.\\.\\/\\.\\.\\/\\.\\.\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/", "/\\]\\(\\.\\.\\/utils\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/elements/src/utils/"}
+          },
+          {
+            "path": "libs/elements/src/popover/README.md",
+            "output": "dist/libs/elements/popover",
+            "replace": {"/\\]\\(\\.\\.\\/\\.\\.\\/\\.\\.\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/", "/\\]\\(\\.\\.\\/utils\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/elements/src/utils/"}
+          },
+          {
+            "path": "libs/elements/src/portal/README.md",
+            "output": "dist/libs/elements/portal",
+            "replace": {"/\\]\\(\\.\\.\\/\\.\\.\\/\\.\\.\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/", "/\\]\\(\\.\\.\\/utils\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/elements/src/utils/"}
+          },
+          {
+            "path": "libs/elements/src/qr/README.md",
+            "output": "dist/libs/elements/qr",
+            "replace": {"/\\]\\(\\.\\.\\/\\.\\.\\/\\.\\.\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/", "/\\]\\(\\.\\.\\/utils\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/elements/src/utils/"}
+          },
+          {
+            "path": "libs/elements/src/range/README.md",
+            "output": "dist/libs/elements/range",
+            "replace": {"/\\]\\(\\.\\.\\/\\.\\.\\/\\.\\.\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/", "/\\]\\(\\.\\.\\/utils\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/elements/src/utils/"}
+          },
+          {
+            "path": "libs/elements/src/router/README.md",
+            "output": "dist/libs/elements/router",
+            "replace": {"/\\]\\(\\.\\.\\/\\.\\.\\/\\.\\.\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/", "/\\]\\(\\.\\.\\/utils\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/elements/src/utils/"}
+          },
+          {
+            "path": "libs/elements/src/select/README.md",
+            "output": "dist/libs/elements/select",
+            "replace": {"/\\]\\(\\.\\.\\/\\.\\.\\/\\.\\.\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/", "/\\]\\(\\.\\.\\/utils\\//g": "](https://github.com/telperiontech/telperion/tree/main/libs/elements/src/utils/"}
+          },
           "libs/elements/LICENSE",
           "libs/elements/custom-elements.json",
           {

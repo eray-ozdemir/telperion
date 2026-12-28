@@ -14,6 +14,8 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 
 ## `@telperion/ng-pack/action-signal`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/action-signal/README.md
+
 - `ActionContext` *interface* — What a request may use. `http` and `fetcher` are resolved when the request reads them: a request that reads neither (`getUserMedia`, a messenger request, IndexedDB, …) needs no `HttpClient`. When a read fails (no `provideHttpClient()`), the run fails with the injector's error, in `error` and `message`.
 - `ActionFailure` *interface* — A failed run: its input and its error
 - `ActionInput` *type* — The input type of an {@link Action} (or anything with its `started`); of a union, the union of their inputs
@@ -37,6 +39,8 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 
 ## `@telperion/ng-pack/analytics`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/analytics/README.md
+
 - `ANALYTICS_OPTIONS` *const* — The options given to `provideAnalytics()`, read by {@link AnalyticsService }
 - `ANALYTICS_PAGE` *const* — The page analytics runs in: the browser document's, or an in-memory one during server-side rendering (where nothing may load or be sent). `provideAnalyticsTesting()` replaces it in tests.
 - `AnalyticsOptions` *interface* — Options of `provideAnalytics()`
@@ -45,6 +49,8 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 - `provideAnalyticsTesting` *function* — Runs analytics in tests against an in-memory page: nothing touches the document, and the page records the scripts and cookies a provider would have used. Combine with `recordingProvider()` of `@telperion/analytics/testing` to see what the app sends.
 
 ## `@telperion/ng-pack/common`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/common/README.md
 
 - `AutofocusDirective` *class* — Focuses its element once it is rendered: for content that replaces what had the focus, such as the next view of a menu or a step of a wizard, where the `autofocus` attribute does nothing (the browser honours it only when a page loads or a dialog opens).
 - `EntriesPipe` *class* — Angular pipe that lists the entries of a `Map`, a `Set` or a plain object as `{ key, value }` pairs, in insertion order (unlike Angular's `keyvalue` pipe, which sorts them).
@@ -59,6 +65,8 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 
 ## `@telperion/ng-pack/dialog`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/dialog/README.md
+
 - `DialogAction` *type* — What {@link dialogSignal} uses of an `actionSignal`: any action is one, whatever its input and result
 - `DialogDirective` *class* — Shows an element as a modal while a {@link dialogSignal } has a target. The element is a native `<dialog>`, or any other with its interface: `showModal()`, `close()`, `open` and a `close` event.
 - `dialogSignal` *function* — Creates the state of a dialog that asks about something: which item it is about, or `null` while it is closed.
@@ -67,11 +75,15 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 
 ## `@telperion/ng-pack/fetcher-signal`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/fetcher-signal/README.md
+
 - `fetcherSignal` *function* — Creates a reactive HTTP fetcher exposed as a `Signal`.
 - `FetcherSignal` *type* — A `Signal<Result>` extended with request state and a manual reload trigger.
 - `FetcherSignalOptions` *type* — Options accepted by {@link fetcherSignal}.
 
 ## `@telperion/ng-pack/forms`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/forms/README.md
 
 - `CheckListDirective` *class* — Makes a group of checkboxes one form control whose value is the list of the checked options' values, so a template-driven form yields `['a', 'c']` instead of `{ a: true, b: false, c: true }`.
 - `CheckOptionDirective` *class* — A checkbox of a {@link CheckListDirective}: checked while its `value` is in the list's value, and adds or drops it when the user (un)checks it.
@@ -90,6 +102,8 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 
 ## `@telperion/ng-pack/http`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/http/README.md
+
 - `ApiAuth` *interface* — The session side of the API: the access token, how to renew it and what to do when the session is over. Implement it in the app's session service and give that class to `provideApi({ auth })`.
 - `ApiBaseUrl` *type* — The base URL of an API service: a value, a `Signal`, a `Promise` or an `Observable`. Requests wait for the first value of a `Promise` or `Observable` (e.g. a runtime config that is still loading).
 - `ApiFailure` *type* — The failure of a request as the `HttpErrorResponse` that `ApiAuth.expired` judges, or nothing for a failure that has no response (e.g. a network error), which never counts as an expired token
@@ -105,10 +119,14 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 
 ## `@telperion/ng-pack/iframe-auto-size`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/iframe-auto-size/README.md
+
 - `IframeAutoSizeClientDirective` *class* — In a framed page: reports the size of its element to the parent window, where an `IframeAutoSizeHost` (or {@link IframeAutoSizeDirective }) on the same channel sizes the `<iframe>`.
 - `IframeAutoSizeDirective` *class* — Sizes its `<iframe>` to the content of the framed page, where an `IframeAutoSizeClient` (or {@link IframeAutoSizeClientDirective }) reports it on the same channel.
 
 ## `@telperion/ng-pack/media`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/media/README.md
 
 - `audioLevelSignal` *function* — The loudness of an audio track as a signal: the RMS of its samples, from 0 (silence) to 1 (full scale), read every `interval` milliseconds. Built on `audioLevel` from `@telperion/dom-utils/media/audio`.
 - `AudioLevelSignalOptions` *interface* — Options of {@link audioLevelSignal}
@@ -126,6 +144,8 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 
 ## `@telperion/ng-pack/mfe`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/mfe/README.md
+
 - `createNgMfe` *function* — Makes an Angular app a remote: returns the `bootstrap` function a shell calls to start it (with `mountMfe` of `@telperion/mfe`, or `<tng-mfe-outlet>`).
 - `MfeErrorContext` *interface* — What a {@link MfeErrorDirective} template gets
 - `MfeErrorDirective` *class* — What `<tng-mfe-outlet>` shows when its remote failed to load or start:
@@ -137,6 +157,8 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 
 ## `@telperion/ng-pack/pagination`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/pagination/README.md
+
 - `Page` *interface* — A page of a paged list endpoint, as JSON: the client side of `Page` of `@telperion/nest-pack/pagination` (`Page.of(items, total, query)`). The items of one page, the count of all matching items, and the page and page size the server answered.
 - `PagedQuery` *class* — The query of a paged list, for a list endpoint that takes `PageQuery` of `@telperion/nest-pack/pagination` (`?page&pageSize&search`): the search a form types (trimmed and debounced), the filters the form's other controls choose, and the page, which starts over at 1 with every new search and every changed filter. Feed `searches` from the form and the page from a pager (`tui-pager` of `@telperion/ng-ui/pager`), and give `queryParams` to `fetcherSignal`.
 - `PagedQueryOptions` *interface* — Options of a {@link PagedQuery}
@@ -144,6 +166,8 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 - `PageSearch` *interface* — A value of a search form: what `(tngValueChange)` (or `NgForm`'s `valueChanges`) gives for a form with a control named `search`. The form's other controls are the filters of a {@link PagedQuery}.
 
 ## `@telperion/ng-pack/router`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/router/README.md
 
 - `MemoryLocationOptions` *interface* — Options of {@link provideMemoryLocation}.
 - `MemoryPlatformLocation` *class* — A `PlatformLocation` that keeps the router's history in memory: navigation never reads or changes the address bar, and `back()` / `forward()` move through the app's own history.
@@ -161,6 +185,8 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 
 ## `@telperion/ng-pack/runtime-config`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/runtime-config/README.md
+
 - `defineRuntimeConfig` *function* — Defines the deployed config of an app (e.g. `/environment.json`, written at deploy time) as an injection token. The config is loaded the first time the token is injected, with Angular's `rxResource`, and exposed as signals and as an `Observable`.
 - `provideRuntimeConfig` *function* — Holds the app's start (an app initializer) until the config of `token` is loaded; the app does not start when loading fails. Without it the config loads in the background and its users wait for `value$` or read `value()`.
 - `provideRuntimeConfigSource` *function* — Loads the config of `token` from `source` instead of fetching its `url`. The source returns the raw config (it still goes through `normalize`) as a value, a Promise or an Observable, and runs in an injection context.
@@ -170,6 +196,8 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 - `RuntimeConfigSourceContext` *interface* — What a {@link RuntimeConfigSource} is called with
 
 ## `@telperion/ng-pack/seo`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/seo/README.md
 
 - `ActivePageSeo` *interface* — A page's metadata as resolved for the active route: the route's (and its parents') {@link PageSeo} over the defaults, the page's path and its canonical URL. `jsonLd` is not part of it: it adds up over the route chain instead of being overridden, and its function form receives this object.
 - `PageSeo` *interface* — The metadata of a page, set per route with `Seo.data()` and app-wide with the `defaults` of `provideSeo()`. A route inherits what its parent routes set; the deepest route that sets a value wins (`jsonLd` adds up instead).
@@ -184,6 +212,8 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 
 ## `@telperion/ng-pack/session`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/session/README.md
+
 - `facetGuard` *function* — Opens a page only with a facet of the session, e.g. a recent sign-in. It waits until the facet is known. Without a session there are no facets either, so put `sessionGuard` before it to send those people somewhere else.
 - `nextUrl` *function* — Where to go after a sign-in: `next`, when it is an address of this app, else `fallback`. `next` comes from the URL, so anybody can put another site there.
 - `noSessionGuard` *function* — Opens a page only without a session, e.g. the sign-in page. Somebody with one goes to the page's `next` parameter when that is an address of this app, else to `otherwise`.
@@ -195,6 +225,8 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 - `sessionSignal` *function* — The state of a session of `@telperion/session` as a signal, `unknown` until it is known. Call it in an injection context.
 
 ## `@telperion/ng-pack/sse-client`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/sse-client/README.md
 
 - `provideSseClient` *function* — Provides the SseClient service with optional features. Configure SSE client with interceptors and other features using a functional API. Interceptors run in the order of their features.
 - `SSE_INTERCEPTORS` *const* — Injection token for providing SSE interceptors. Use with multi: true to provide multiple interceptors.
@@ -223,6 +255,8 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 
 ## `@telperion/ng-pack/storage-signals`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/storage-signals/README.md
+
 - `cookieStorageSignal` *function* — Creates a reactive signal connected to browser cookies.
 - `localStorageSignal` *function* — Creates a reactive signal connected to browser's localStorage.
 - `provideCookieStorage` *function* — Provides a CookieStorageProvider instance for dependency injection.
@@ -244,9 +278,13 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 
 ## `@telperion/ng-pack/tsf`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/tsf/README.md
+
 - `TsfModule` *class*
 
 ## `@telperion/ng-pack/utils`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/utils/README.md
 
 - `constructFetcher` *function* — Constructs a Fetcher that proxies HttpClient methods and returns a tuple of [error, response]. If the HttpClient method throws an error, it will be caught and returned as the first element of the tuple. If the HttpClient method succeeds, the response will be returned as the second element of the tuple. The tuple is a discriminated union: checking the error narrows the response.
 - `describeErrorCode` *function* — Words the `code` of a plain body with `codes`, as {@link describeHttpError } words the body of an error response.
@@ -273,6 +311,8 @@ Keywords: angular, angular-signals, analytics, consent, google-analytics, route-
 - `toSignal` *function* — Converts a value, Promise, or Observable into an Angular Signal. Accepts any of the three source types and normalises them through `@angular/core/rxjs-interop`'s `toSignal` under the hood.
 
 ## `@telperion/ng-pack/view-transition`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/view-transition/README.md
 
 - `viewTransitionSignal` *function* — A writable signal whose every write is a view transition: the browser takes a picture of the page, the value is written to `source`, Angular renders the new state, and then the browser animates from the old picture to the new page (`::view-transition-old(…)` / `::view-transition-new(…)`).
 - `ViewTransitionSignal` *interface* — The signal {@link viewTransitionSignal} returns: reads like its source, and writes to it inside a view transition.

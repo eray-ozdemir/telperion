@@ -1,31 +1,36 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import "./popover-element";
 import { AnchorFallbackController } from "./anchor-fallback";
-import type { PopoverElement } from "./popover-element";
+import { PopoverElement } from "./popover-element";
 
 /**
- * The fallback for engines without CSS anchor positioning. The test engines have it, so the
- * controller is attached by hand and the fallback rule is applied inline (inline styles beat the
- * anchor() rules).
+ * The fallback for engines without CSS anchor positioning, and for an anchor in another tree than
+ * the popover's, which CSS anchor names do not reach across. The test engines have anchor
+ * positioning, so the popover sits in a shadow root and its anchor in the light DOM.
  */
 describe("AnchorFallbackController", () => {
-  const FALLBACK_STYLE = "inset: auto; top: var(--tp-popover-fallback-y, auto); left: var(--tp-popover-fallback-x, auto); translate: none";
   /** Waits until the ResizeObserver has reported and the loop has written the position */
   const frames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const open = async (position: string, anchorStyle = "") => {
     document.body.innerHTML = `
       <div style="padding: 10px 100px">
         <button id="anchor" style="inline-size: 120px; block-size: 40px; ${anchorStyle}">Anchor</button>
-        <tp-popover target="#anchor" position="${position}" style="margin: 0; padding: 0; border: 0; ${FALLBACK_STYLE}">
-          <div style="inline-size: 60px; block-size: 20px"></div>
-        </tp-popover>
+        <div id="host"></div>
       </div>
     `;
 
-    const popover = document.querySelector("tp-popover") as PopoverElement;
+    const root = document.getElementById("host")!.attachShadow({ mode: "open" });
+    root.adoptedStyleSheets = [PopoverElement.styles.styleSheet!];
+    root.innerHTML = `
+      <tp-popover position="${position}" style="margin: 0; padding: 0; border: 0">
+        <div style="inline-size: 60px; block-size: 20px"></div>
+      </tp-popover>
+    `;
+
+    const popover = root.querySelector("tp-popover") as PopoverElement;
+    popover.anchor = document.getElementById("anchor");
     await popover.updateComplete;
-    new AnchorFallbackController(popover);
+    expect(popover.anchorInOtherTree).toBe(true);
     popover.showPopover();
     await frames();
 

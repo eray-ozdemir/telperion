@@ -275,25 +275,26 @@ import "@telperion/elements/popover";
 
 ### Select
 
-Form-associated, framework-agnostic selectbox built on `<tp-popover>`. Single-select by default; switches to multi-select with FIFO eviction via `max`. Selection state is signal-backed and discoverable across nested shadow DOM boundaries via `@lit/context`.
+Form-associated, framework-agnostic selectbox built on `<tp-popover>`. Unlike the native `<select>`, it holds any HTML among its `<tp-option>`s (wrappers, headings, separators, links, buttons), and its panel and control (the closed part: a search field, chips) can be replaced entirely, so one element covers every picker of an app, an organization switcher with a "Create organization" link included. Single-select by default; switches to multi-select with FIFO eviction via `max`. The selected values are the chosen ones that a registered `<tp-option>` carries, and the live state (`options`, `values`, `activeOption`, `open`) is exposed with events, so frameworks build complex pickers (virtual lists, categories, search) on it.
 
 **Includes:**
 - `<tp-select>` &mdash; the selectbox itself
 - `<tp-option>` &mdash; a single selectable item
-- `<tp-selected-content>` &mdash; live mirror of the current selection (used as the trigger label by default)
+- `<tp-selected-content>` &mdash; live mirror of the current selection (used as the control label by default)
 
 **Features:**
+- Any HTML in the panel: `<tp-option>`s at any depth, with content that is not an option (headings, separators) and actions (plain links and buttons, which are never selected) between them
 - Form-associated custom element with full `<form>` integration via `ElementInternals` (`name`, `disabled`, `required`, reset/restore callbacks, `validity`)
 - `max` attribute &mdash; `1` for single-select, any positive integer for multi-select with FIFO eviction at the cap, or `infinite` for unbounded selection
 - `min` attribute &mdash; lower-bound floor; user-driven deselection is ignored once the selection size hits `min`
 - Single-select submits a string; multi-select submits a `FormData` with one entry per value (matching native `<select multiple>`)
 - Accessible: WAI-ARIA select-only combobox (roles and states, keyboard with type-ahead, `<label>` / `aria-label` / `aria-labelledby` naming), checked with axe-core; Angular forms through `SelectValueAccessorDirective` in `@telperion/ng-pack/forms`
 - Auto-closes the popover when a selection fills the quota; stays open while accumulating in multi-select
-- Three slots: `slot="button"` (replace trigger), `slot="popover"` (replace panel content while keeping `<tp-option>` children registered for selection / validation / submission), and the default slot (option list)
+- Three slots: `slot="control"` (replace the control, interactive content included; `toggle-on` and `anchor` say which clicks open the panel and what it is placed against), `slot="popover"` (replace panel content while keeping `<tp-option>` children registered for selection / keyboard / validation / submission), and the default slot (option list)
 - `<tp-selected-content>` works anywhere in the descendant composed tree &mdash; including across shadow DOM boundaries
 - Signal-driven re-rendering via `withSignals` of `@telperion/lit-kit` &mdash; no manual change listeners
 - Palette-driven selection highlight via the shared shade-mixer mixin: pick a `color` token (`primary`, `secondary`, `success`, &hellip;) and tune intensity with `shade` (`0`&ndash;`1000`); tints the selected option (`--tp-select-selection-color`)
-- Framed default look (full-width trigger, panel at least as wide as the trigger), every value a `--tp-select-*` variable in `@layer base`, so variables, `::part()` and plain `tp-option` rules override it without `!important`
+- Framed default look (full-width control, panel at least as wide as the control), every value a `--tp-select-*` variable in `@layer base`, so variables, `::part()` and plain `tp-option` rules override it without `!important`
 
 #### JS/TS
 ```ts

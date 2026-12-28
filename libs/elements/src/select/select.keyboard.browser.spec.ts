@@ -238,13 +238,27 @@ describe("<tp-select> keyboard", () => {
       expect(await press("Escape")).toBe(false);
     });
 
-    it("closes on Tab and lets focus move on", async () => {
+    it("leaves Tab to the browser and closes once the focus leaves the select", async () => {
       const { select, press } = await setup();
       await press("Enter");
 
       expect(await press("Tab")).toBe(false);
+      expect(select.open).toBe(true);
+
+      document.querySelector<HTMLElement>("#before")!.focus();
+      await settle();
 
       expect(select.open).toBe(false);
+    });
+
+    it("stays open while the focus moves to a button in the panel", async () => {
+      const { select, press } = await setup("", `<tp-option value="apple">Apple</tp-option><button id="action">Create</button>`);
+      await press("Enter");
+
+      document.querySelector<HTMLElement>("#action")!.focus();
+      await settle();
+
+      expect(select.open).toBe(true);
     });
 
     it("dispatches toggle on the host", async () => {

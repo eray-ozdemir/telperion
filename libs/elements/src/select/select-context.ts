@@ -1,11 +1,12 @@
 import { createContext } from "@lit/context";
 
+import type { SELECTED_OPTIONS } from "./internal-props";
 import type { ReadableSignal } from "./option-host";
 import type { OptionElement } from "./option.element";
 
 /** What a `<tp-selected-content>` mirrors: the selected options, and the text it shows without one. */
 export interface SelectedContentSource {
-  readonly selectedOptions: ReadableSignal<readonly WeakRef<OptionElement>[]>;
+  readonly [SELECTED_OPTIONS]: ReadableSignal<readonly OptionElement[]>;
   readonly placeholder: string;
 }
 
