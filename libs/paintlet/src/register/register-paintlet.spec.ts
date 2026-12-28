@@ -141,6 +141,22 @@ describe('registerPaintlet', () => {
     expect(insertRule).toHaveBeenCalledWith(expect.stringContaining(`result: ${expected};`), 0);
   });
 
+  it('points the function at paint() only once the worklet is loaded', async () => {
+    const insertRule = vi.spyOn(FakeCSSStyleSheet.prototype, 'insertRule').mockReturnValue(0);
+    const loading = Promise.withResolvers<void>();
+    addModule.mockReturnValue(loading.promise);
+
+    const registered = registerPaintlet({ name: 'tp-test', worklet: TestPaintlet });
+    const rules = () => insertRule.mock.calls.map(([rule]) => rule);
+
+    expect(rules()).toEqual(['@function --tp-test() returns <image> { result: linear-gradient(#0000, #0000); }']);
+
+    loading.resolve();
+    await registered;
+
+    expect(rules().slice(1)).toEqual(['@function --tp-test() returns <image> { result: paint(tp-test); }']);
+  });
+
   it('is idempotent per name', async () => {
     const first = registerPaintlet({ name: 'tp-test', worklet: TestPaintlet });
     const second = registerPaintlet({ name: 'tp-test', worklet: TestPaintlet });
@@ -154,11 +170,13 @@ describe('registerPaintlet', () => {
 
   it('logs and rejects when the worklet fails to load', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const insertRule = vi.spyOn(FakeCSSStyleSheet.prototype, 'insertRule').mockReturnValue(0);
     addModule.mockRejectedValue(new Error('boom'));
 
     await expect(registerPaintlet({ name: 'tp-test', worklet: TestPaintlet })).rejects.toThrow('boom');
     expect(error).toHaveBeenCalledOnce();
     expect(URL.revokeObjectURL).toHaveBeenCalled();
+    expect(insertRule).not.toHaveBeenCalledWith(expect.stringContaining('paint('), expect.anything());
   });
 
   it('warns once and resolves false without the Paint API', async () => {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPaintFunctionRule } from './paint-function-rule';
+import { createPaintFunctionRule, createPlaceholderFunctionRule } from './paint-function-rule';
 
 describe('createPaintFunctionRule', () => {
   it('creates an argument-less function', () => {
@@ -28,5 +28,13 @@ describe('createPaintFunctionRule', () => {
     const rule = createPaintFunctionRule('tp-x', [{ name: 'size', syntax: '<number>', default: '4' }], { forwardArgs: false });
 
     expect(rule).toBe('@function --tp-x(--size type(<number>): 4) returns <image> { result: paint(tp-x); }');
+  });
+});
+
+describe('createPlaceholderFunctionRule', () => {
+  it('keeps the parameters and returns a transparent image', () => {
+    expect(createPlaceholderFunctionRule('tp-x', [{ name: 'size', syntax: '<number>', default: '4' }])).toBe(
+      '@function --tp-x(--size type(<number>): 4) returns <image> { result: linear-gradient(#0000, #0000); }'
+    );
   });
 });

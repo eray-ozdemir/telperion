@@ -1,6 +1,7 @@
 /**
  * Builds a copyable stylesheet from what a story actually rendered: inline `style`
- * attributes become rules, `<style>` blocks are kept, and `@keyframes` referenced by name
+ * attributes become rules (named after the element's class, so they match selectors in the
+ * story's `<style>` blocks), `<style>` blocks are kept, and `@keyframes` referenced by name
  * (e.g. ones a decorator added to the document) are pulled in from the page.
  *
  * Raw attribute text is used instead of the CSSOM, which would drop declarations
@@ -77,9 +78,9 @@ export function extractCss(container: HTMLElement): string {
 	const styleBlocks = [...container.querySelectorAll('style')].map((style) => dedent(style.textContent ?? ''));
 	const rules = styled.map((element, index) => {
 		const declarations = splitTopLevel(element.getAttribute('style') ?? '', ';');
-		const selector = styled.length === 1 ? '.paintlet' : `.paintlet-${index + 1}`;
+		const [className = styled.length === 1 ? 'paintlet' : `paintlet-${index + 1}`] = element.classList;
 
-		return { selector, declarations };
+		return { selector: `.${className}`, declarations };
 	});
 	const localCss = styleBlocks.join('\n');
 	const keyframes = [...new Set(rules.flatMap((rule) => animationNames(rule.declarations)))]

@@ -5,5 +5,6 @@ export * from './rain';
 export * from './pal-gradient';
 export * from './check';
 export * from './low-poly-mesh';
+export * from './mesh-gradient';
 export * from './plexus';
 export * from './ribbon';

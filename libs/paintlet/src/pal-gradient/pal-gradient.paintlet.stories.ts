@@ -1,97 +1,86 @@
-﻿import type { Meta, StoryObj } from '@storybook/web-components';
-import { css, html } from 'lit';
+import type { Meta, StoryObj } from '@storybook/web-components';
+import { html, nothing } from 'lit';
+import { cssExampleStory } from '../../examples/css-example';
+import '../mesh-gradient';
+import * as examples from '../../examples/pal-gradient';
 import { PalGradientPaintlet } from './pal-gradient.paintlet';
 
 /**
- * Story arguments interface for type safety
+ * Story arguments: the paintlet's properties, plus the element around it
+ * and the CSS that animates it.
  */
 interface PalGradientStoryArgs {
   colors: string;
-  animationDuration?: number;
-  complexity: number;
+  lines: number;
   seed: number;
-  compositePoints?: GlobalCompositeOperation;
-  compositeLines?: GlobalCompositeOperation;
-  width?: number;
-  height?: number;
+  depth: number;
+  spread: number;
+  drift: number;
+  offset: number;
+  blend: string;
+  /** CSS `animation` of the element */
+  animation: string;
+  /** Extra CSS for the story: its `@keyframes` */
+  css: string;
+  width: number;
+  height: number;
 }
 
-const blendingModes = [...PalGradientPaintlet.COMPOSITE_OPERATIONS];
-
+const range = (min: number, max: number, step: number) => ({ control: { type: 'range' as const, min, max, step } });
 const meta: Meta<PalGradientStoryArgs> = {
   title: 'Paintlets/PAL Gradient',
   tags: ['autodocs'],
   argTypes: {
-    colors: {
-      control: 'text',
-      description: 'Comma-separated list of colors',
-      table: {
-        type: { summary: 'string' },
-        defaultValue: { summary: "'#667eea, #764ba2, #f093fb, #4facfe'" },
-      },
-    },
-    animationDuration: {
-      control: { type: 'number', min: 1, max: 100, step: 1 },
-      description: 'Duration of the animation in seconds',
-      table: {
-        type: { summary: 'number' },
-        defaultValue: { summary: '5' },
-      },
-    },
-    complexity: {
-      control: { type: 'range', min: 3, max: 15, step: 1 },
-      description: 'Number of points that create the gradient',
-      table: {
-        type: { summary: 'number' },
-        defaultValue: { summary: '5' },
-      },
-    },
-    seed: {
-      control: { type: 'range', min: 0, max: 100, step: 1 },
-      description: 'Random seed for generation (change to get different patterns)',
-      table: {
-        type: { summary: 'number' },
-        defaultValue: { summary: '50' },
-      },
-    },
-    compositePoints: {
-      control: 'select',
-      options: blendingModes,
-      description: 'Global composite operation mode for points',
-      table: {
-        type: { summary: 'GlobalCompositeOperation' },
-        defaultValue: { summary: 'lighter' },
-      },
-    },
-    compositeLines: {
-      control: 'select',
-      options: blendingModes,
-      description: 'Global composite operation mode for gradient lines',
-      table: {
-        type: { summary: 'GlobalCompositeOperation' },
-        defaultValue: { summary: 'color-dodge' },
-      },
-    },
-    width: {
-      control: { type: 'range', min: 200, max: 800, step: 50 },
-      description: 'Width of the container',
-      table: {
-        type: { summary: 'number' },
-        defaultValue: { summary: '400' },
-      },
-    },
-    height: {
-      control: { type: 'range', min: 200, max: 800, step: 50 },
-      description: 'Height of the container',
-      table: {
-        type: { summary: 'number' },
-        defaultValue: { summary: '400' },
-      },
-    },
+    colors: { control: 'text', description: 'Comma-separated colours, the sheet first and then the creases' },
+    lines: { ...range(0, 60, 1), description: 'Number of creases' },
+    seed: { ...range(0, 100, 1), description: 'Seed of the point positions' },
+    depth: { ...range(0, 1, 0.05), description: 'Strength of the colour at the crease' },
+    spread: { ...range(0, 1.5, 0.05), description: "How far the colour reaches, as a fraction of the element's diagonal" },
+    drift: { ...range(0, 0.5, 0.01), description: 'How far the points move around their place' },
+    offset: { ...range(0, 1, 0.01), description: 'Moves the points around their place; 1 is one full turn' },
+    blend: { control: 'select', options: PalGradientPaintlet.BLEND_MODES, description: 'Composite operation of the creases' },
+    animation: { control: 'text', description: 'CSS `animation` of the element; `none` to stop it' },
+    css: { control: 'text', description: 'Extra CSS of the story: its `@keyframes`' },
+    width: { ...range(200, 1200, 50), description: 'Container width' },
+    height: { ...range(200, 700, 50), description: 'Container height' },
   },
   parameters: {
     docs: {
+      description: {
+        component: `
+# PAL Gradient Paintlet
 
+Points and lines: sharp creases that catch the light, like folded paper or layered glass.
+A line runs through each pair of neighbouring points; on one side its colour starts sharply and fades out.
+
+## CSS Custom Properties
+
+- \`--tp-pal-gradient-colors\`: Comma-separated colours, the sheet first and then the creases
+- \`--tp-pal-gradient-lines\`: Number of creases
+- \`--tp-pal-gradient-seed\`: Seed of the point positions
+- \`--tp-pal-gradient-depth\`: Strength of the colour at the crease (0 to 1)
+- \`--tp-pal-gradient-spread\`: How far the colour reaches, as a fraction of the element's diagonal
+- \`--tp-pal-gradient-drift\`: How far the points move around their place
+- \`--tp-pal-gradient-offset\`: Moves the points around their place; \`1\` is one full turn
+- \`--tp-pal-gradient-blend\`: Composite operation of the creases
+
+## Animation
+
+There is no built-in animation: every property is typed, so animate any of them with CSS.
+The offset loops seamlessly from \`0\` to \`1\` with \`linear\` timing:
+
+\`\`\`css
+@keyframes fold {
+  to { --tp-pal-gradient-offset: 1; }
+}
+
+.hero {
+  background-image: --tp-pal-gradient();
+  animation: fold 40s linear infinite;
+}
+\`\`\`
+        `,
+      },
     },
   },
 };
@@ -99,224 +88,107 @@ const meta: Meta<PalGradientStoryArgs> = {
 export default meta;
 type Story = StoryObj<PalGradientStoryArgs>;
 
-/**
- * Turns a comma-separated color list into `--tp-pal-gradient-color-N` declarations.
- * Colors go through custom properties rather than `--tp-pal-gradient(...)` arguments,
- * because `paint()` arguments still need Chrome's experimental web platform flag.
- */
-const colorProperties = (colors: string) =>
-  splitTopLevelCommas(colors)
-    .slice(0, PalGradientPaintlet.SUPPORTED_COLOR_COUNT)
-    .map((color, i) => `--tp-pal-gradient-color-${i + 1}: ${color};`)
-    .join(' ');
-
-function splitTopLevelCommas(value: string): string[] {
-  const parts: string[] = [];
-  let depth = 0;
-  let current = '';
-
-  for (const char of value) {
-    if (char === ',' && depth === 0) {
-      parts.push(current);
-      current = '';
-      continue;
-    }
-
-    if (char === '(') depth++;
-    if (char === ')') depth--;
-    current += char;
-  }
-
-  return [...parts, current].map(part => part.trim()).filter(Boolean);
-}
-
-/**
- * Render helper function to reduce code duplication
- */
-const renderPalGradient = (args: PalGradientStoryArgs) => html`
-  <div
-    style="
-      width: ${args.width || 400}px;
-      height: ${args.height || 400}px;
-      background-image: --tp-pal-gradient();
-      ${colorProperties(args.colors)}
-      animation: --tp-pal-gradient-animation(${args.animationDuration || 5}s);
-      --tp-pal-gradient-complexity: ${args.complexity};
-      --tp-pal-gradient-seed: ${args.seed};
-      --tp-pal-gradient-composite-points: ${args.compositePoints || 'lighter'};
-      --tp-pal-gradient-composite-lines: ${args.compositeLines || 'color-dodge'};
-      border: 1px solid #e0e0e0;
-      border-radius: 12px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    "
-  ></div>
+const palStyle = (args: PalGradientStoryArgs) => [
+  `width: ${args.width}px`,
+  `height: ${args.height}px`,
+  'border-radius: 12px',
+  'background-image: --tp-pal-gradient()',
+  `animation: ${args.animation}`,
+  `--tp-pal-gradient-colors: ${args.colors}`,
+  `--tp-pal-gradient-lines: ${args.lines}`,
+  `--tp-pal-gradient-seed: ${args.seed}`,
+  `--tp-pal-gradient-depth: ${args.depth}`,
+  `--tp-pal-gradient-spread: ${args.spread}`,
+  `--tp-pal-gradient-drift: ${args.drift}`,
+  `--tp-pal-gradient-offset: ${args.offset}`,
+  `--tp-pal-gradient-blend: ${args.blend}`,
+].join('; ');
+const renderPal = (args: PalGradientStoryArgs) => html`
+  ${args.css ? html`<style>${args.css}</style>` : nothing}
+  <div style=${palStyle(args)}></div>
 `;
-
-export const Default: Story = {
-  args: {
-    colors: "red, green, blue, white, white",
-    complexity: 10,
-    seed: 70,
-    animationDuration: 10,
-    compositePoints: "destination-over",
-    compositeLines: "difference",
-    width: 800,
-    height: 800,
-  },
-  render: renderPalGradient,
-  parameters: {
-    docs: {
-      description: {
-        story: 'Default PAL gradient with vibrant purple, blue, and pink colors. Points move in smooth circular paths.',
-      },
-    },
-  },
+const glass: PalGradientStoryArgs = {
+  colors: '#667eea, #764ba2, #f093fb, #4facfe',
+  lines: 6,
+  seed: 4,
+  depth: 0.7,
+  spread: 0.6,
+  drift: 0.12,
+  offset: 0,
+  blend: 'source-over',
+  animation: 'none',
+  css: '',
+  width: 900,
+  height: 450,
 };
+const story = (description: string, args: Partial<PalGradientStoryArgs>): Story => ({
+  args: { ...glass, ...args },
+  render: renderPal,
+  parameters: { docs: { description: { story: description } } },
+});
 
-export const ColorfullCircles: Story = {
-  args: {
-    colors: "yellow, magenta, cyan",
-    complexity: 10,
-    seed: 81,
-    animationDuration: 12,
-    compositePoints: "source-over",
-    compositeLines: "saturation",
-    width: 800,
-    height: 800,
-  },
-  render: renderPalGradient,
-  parameters: {
-    docs: {
-      description: {
-        story: 'Colorful circles with yellow, magenta, and cyan. Perfect for vibrant and playful designs.',
-      },
-    },
-  },
-};
+export const Glass = story('Layered sheets of coloured glass that turn slowly. The offset runs from 0 to 1, so the loop has no seam.', {
+  animation: 'pal-glass 40s linear infinite',
+  css: '@keyframes pal-glass { to { --tp-pal-gradient-offset: 1; } }',
+});
 
-export const ColorfullCirclesWithColorAnimation: Story = {
-  args: {
-    colors: "yellow, magenta, cyan",
-    complexity: 10,
-    seed: 81,
-    animationDuration: 12,
-    compositePoints: "source-over",
-    compositeLines: "saturation",
-    width: 800,
-    height: 800,
-  },
-  decorators: (story) => {
-    if (document.getElementById('pal-gradient-color-shift')) {
-      return story();
-    }
+export const Paper = story('Close, light colours: a sheet of folded paper behind text.', {
+  colors: '#f4f1ec, #ffffff, #d9cfc4, #c9d6df',
+  lines: 8,
+  seed: 2,
+});
 
-    const style = document.createElement('style');
-    style.id = 'pal-gradient-color-shift';
-    style.textContent = css`
-      @keyframes color-shift {
-        from {
-          --tp-pal-gradient-color-1: #ffff00;
-          --tp-pal-gradient-color-2: #ff00ff;
-          --tp-pal-gradient-color-3: #00ffff;
-        }
-        to {
-          --tp-pal-gradient-color-1: #ff0000;
-          --tp-pal-gradient-color-2: #00ff00;
-          --tp-pal-gradient-color-3: #0000ff;
-        }
-      }
-    `.cssText;
+export const Night = story('Deep red and blue planes on a dark sheet.', {
+  colors: '#0b1a2e, #1b6ca8, #420039, #d72638',
+  lines: 7,
+  seed: 9,
+});
 
-    document.head.appendChild(style);
-    return story();
-  },
-  render: args => html`
-    <div style="
-        width: ${args.width || 400}px;
-        height: ${args.height || 400}px;
-        background-image: --tp-pal-gradient();
-        animation: --tp-pal-gradient-animation(${args.animationDuration || 5}s), color-shift ${args.animationDuration || 5}s infinite alternate;
-        --tp-pal-gradient-complexity: ${args.complexity};
-        --tp-pal-gradient-seed: ${args.seed};
-        --tp-pal-gradient-composite-points: ${args.compositePoints as any || 'lighter'};
-        --tp-pal-gradient-composite-lines: ${args.compositeLines as any || 'color-dodge'};
-        border: 1px solid #e0e0e0;
-        border-radius: 12px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    "></div>
-  `,
-  parameters: {
-    docs: {
-      description: {
-        story: 'Colorful circles with yellow, magenta, and cyan. Perfect for vibrant and playful designs.',
-      },
-    },
-  },
-};
+export const Shards = story('A short spread keeps the colour close to the creases, so the sheet stays visible between them.', {
+  colors: '#8338ec, #ff006e, #3a86ff, #ffbe0b',
+  lines: 9,
+  seed: 12,
+  spread: 0.35,
+});
 
-export const Sunburn: Story = {
-  args: {
-    colors: "red, green",
-    complexity: 4,
-    seed: 33,
-    animationDuration: 10,
-    compositePoints: "difference",
-    compositeLines: "color-dodge",
-    width: 800,
-    height: 800
-  },
+export const Foil = story('`difference` blend: every crossing flips the colours, like a crumpled foil.', {
+  colors: '#101020, #5b8def, #ff5c8a, #43e5d0',
+  lines: 10,
+  seed: 21,
+  blend: 'difference',
+});
 
-  render: renderPalGradient,
+export const Unfold = story('`--tp-pal-gradient-depth` back and forth: the creases appear in a flat sheet and are smoothed out again.', {
+  animation: 'pal-unfold 5s ease-in-out infinite alternate',
+  css: '@keyframes pal-unfold { from { --tp-pal-gradient-depth: 0; } to { --tp-pal-gradient-depth: 0.9; } }',
+});
 
-  parameters: {
-    docs: {
-      description: {
-        story: "PAL gradient with red and green creating interesting color interactions through blend modes."
-      }
-    }
-  }
-};
+// Techniques: one stylesheet each, to copy as it is
+export const BreathingLight = cssExampleStory(meta, examples.breathingLight);
+export const Seasons = cssExampleStory(meta, examples.seasons);
+export const ScrollUnfold = cssExampleStory(meta, examples.scrollUnfold);
+export const HoverFold = cssExampleStory(meta, examples.hoverFold);
 
-export const Mekashine: Story = {
-  args: {
-    colors: "silver, rgb(from blue r g b / .1), white, rgb(from black r g b / .1)",
-    complexity: 5,
-    seed: 49,
-    animationDuration: 10,
-    compositePoints: "destination-over",
-    compositeLines: "color-burn",
-    width: 800,
-    height: 800
-  },
+// In a user interface
+export const OverMesh = cssExampleStory(meta, examples.overMesh);
+export const FacetedText = cssExampleStory(meta, examples.facetedText);
+export const Invitation = cssExampleStory(meta, examples.invitation);
+export const Gems = cssExampleStory(meta, examples.gems);
 
-  render: renderPalGradient,
-
-  parameters: {
-    docs: {
-      description: {
-        story: "Metallic effect using silver, white, and semi-transparent colors with special blend modes."
-      }
-    }
-  }
-};
-
-export const Playground: Story = {
-  args: {
-    colors: '#667eea, #764ba2, #f093fb, #4facfe',
-    complexity: 7,
-    seed: 50,
-    animationDuration: 10,
-    compositePoints: 'screen',
-    compositeLines: 'lighter',
-    width: 500,
-    height: 500,
-  },
-  render: renderPalGradient,
-  parameters: {
-    docs: {
-      description: {
-        story: 'Interactive playground to experiment with all parameters. Try different blend modes, complexities, seeds, and color combinations to create unique effects.',
-      },
-    },
-  },
-};
+/** Order of the stories; the first one is the preview on the docs site. */
+export const __namedExportsOrder = [
+  'Glass',
+  'Paper',
+  'Night',
+  'Shards',
+  'Foil',
+  'Unfold',
+  'BreathingLight',
+  'Seasons',
+  'ScrollUnfold',
+  'HoverFold',
+  'OverMesh',
+  'FacetedText',
+  'Invitation',
+  'Gems',
+];

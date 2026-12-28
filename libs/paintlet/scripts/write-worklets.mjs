@@ -16,6 +16,7 @@ import { pathToFileURL } from 'node:url';
 const PAINT_NAMES = {
   CheckPaintlet: 'tp-check',
   LowPolyMeshPaintlet: 'tp-low-poly-mesh',
+  MeshGradientPaintlet: 'tp-mesh-gradient',
   PalGradientPaintlet: 'tp-pal-gradient',
   PlexusPaintlet: 'tp-plexus',
   RibbonPaintlet: 'tp-ribbon',

@@ -9,3 +9,10 @@
 @source "../../../../../apps/osw/kit/core/src";
 @source "../../../../../apps/osw/kit/docs/src";
 @source "../../../../../apps/osw/kit/stories/src";
+
+/* Animates heroVisualStyle (home/hero-styles.ts) */
+@keyframes hero-mesh-drift {
+	to {
+		--tp-mesh-gradient-offset: 1;
+	}
+}

@@ -16,6 +16,10 @@ Keywords: css, paint, api, paintlet, worklet, houdini, css-paint, custom-paint, 
 
 - `LowPolyMeshPaintlet` *class* — Low Poly Mesh Paintlet Renders a triangulated mesh with shaded faces, producing a "crumpled paper" / low-poly art look (like the reference image).
 
+## `@telperion/paintlet/mesh-gradient`
+
+- `MeshGradientPaintlet` *class* — Mesh Gradient Paintlet A grid of colours whose points are pushed out of place, with the colours flowing smoothly between them along the bent grid lines. Colours are mixed in OKLab, so neighbours stay clean in between instead of turning grey.
+
 ## `@telperion/paintlet/paint.type`
 
 - `CSSPropertyDefinition` *interface* — CSS Custom Property Definition
@@ -24,7 +28,7 @@ Keywords: css, paint, api, paintlet, worklet, houdini, css-paint, custom-paint, 
 
 ## `@telperion/paintlet/pal-gradient`
 
-- `PalGradientPaintlet` *class* — PAL Gradient Paintlet (Points And Lines Gradient) Creates organic, flowing gradient meshes with multiple colors using a three-layer approach: 1. Conic gradient base with all colors distributed evenly 2. Radial gradients at animated points with sizes based on complexity 3. Linear gradients connecting adjacent points
+- `PalGradientPaintlet` *class* — PAL Gradient Paintlet (Points And Lines) Sharp creases that catch the light, like folded paper or layered glass. Points are scattered over the element and a line runs through each pair of neighbours. Every line is a crease: on one side its colour starts sharply and fades out, the other side is left as it was.
 
 ## `@telperion/paintlet/plexus`
 

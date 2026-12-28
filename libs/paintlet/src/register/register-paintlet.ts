@@ -1,5 +1,5 @@
 import { createAnimationRules } from './css/animation-rules';
-import { createPaintFunctionRule } from './css/paint-function-rule';
+import { createPaintFunctionRule, createPlaceholderFunctionRule } from './css/paint-function-rule';
 import { registerProperties } from './css/property-registration';
 import { getGlobalState } from './global-state';
 import { insertRules } from './style-sheet';
@@ -17,6 +17,10 @@ import { loadPaintWorklet } from './worklet-loader';
  * When the browser does not support `paint()` arguments, the generated
  * `--<name>()` function ignores its arguments and the worklet falls back to
  * its custom properties.
+ *
+ * Until the worklet is loaded, `--<name>()` returns a transparent image. Prefer
+ * it over a bare `paint(<name>)`, which Chrome may leave blank when an element
+ * uses it before the worklet is loaded.
  *
  * Resolves `true` once the worklet is loaded, `false` when the environment has
  * no CSS Paint API (SSR or unsupported browser). Rejects if the worklet fails
@@ -42,12 +46,16 @@ export function registerPaintlet(options: RegisterPaintletOptions): Promise<bool
   if (existing) return existing;
 
   registerProperties(properties);
-  insertRules([
-    ...createAnimationRules(animations),
-    createPaintFunctionRule(name, args, { forwardArgs: args.length === 0 || supportsPaintArguments() }),
-  ]);
+  insertRules([...createAnimationRules(animations), createPlaceholderFunctionRule(name, args)]);
 
-  const ready = loadPaintWorklet(paintWorklet, name, worklet, moduleUrl).then(() => true);
+  // Chrome can leave an element blank for good when it used `paint(<name>)`
+  // before the worklet registered that name. So the function returns a
+  // placeholder until then; the later rule of the same name wins.
+  const ready = loadPaintWorklet(paintWorklet, name, worklet, moduleUrl).then(() => {
+    insertRules([createPaintFunctionRule(name, args, { forwardArgs: args.length === 0 || supportsPaintArguments() })]);
+
+    return true;
+  });
 
   paintlets.set(name, ready);
   ready.catch(error => console.error(`[@telperion/paintlet] Failed to load paintlet "${name}".`, error));

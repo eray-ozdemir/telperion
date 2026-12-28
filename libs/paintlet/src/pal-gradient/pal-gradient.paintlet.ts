@@ -1,117 +1,92 @@
-﻿import { CSSPropertyDefinition, PaintRenderingContext2D, PaintSize } from '../paint.type';
+import { PaintRenderingContext2D, PaintSize } from '../paint.type';
 import { registerPaintlet } from '../register';
-
-/**
- * Represents a point with color and position
- */
-interface PalPoint {
-  x: number;
-  y: number;
-  color: string;
-}
 
 /**
  * Configuration for the PAL Gradient Paintlet
  */
 interface PalGradientConfig {
   colors: string[];
-  complexity: number;
+  lines: number;
   seed: number;
-  compositePoints: GlobalCompositeOperation;
-  compositeLines: GlobalCompositeOperation;
-  frame: number;
+  depth: number;
+  spread: number;
+  drift: number;
+  offset: number;
+  blend: GlobalCompositeOperation;
 }
 
 /**
- * PAL Gradient Paintlet (Points And Lines Gradient)
- * Creates organic, flowing gradient meshes with multiple colors using a three-layer approach:
- * 1. Conic gradient base with all colors distributed evenly
- * 2. Radial gradients at animated points with sizes based on complexity
- * 3. Linear gradients connecting adjacent points
+ * PAL Gradient Paintlet (Points And Lines)
+ * Sharp creases that catch the light, like folded paper or layered glass.
+ * Points are scattered over the element and a line runs through each pair of
+ * neighbours. Every line is a crease: on one side its colour starts sharply
+ * and fades out, the other side is left as it was.
+ *
+ * The first colour is the sheet itself and the others take turns on the
+ * creases. With a single colour nothing would show, so give at least two.
+ *
+ * There is no built-in animation: every property is registered with a type,
+ * so CSS animations and transitions interpolate it. Animating
+ * `--tp-pal-gradient-offset` from `0` to `1` with `linear` timing moves every
+ * point once around its place and loops seamlessly.
  *
  * Custom Properties:
- * - --tp-pal-gradient-complexity: Number of points (default: 5, affects circle sizes inversely)
- * - --tp-pal-gradient-seed: Random seed for generation (default: 0)
- * - --tp-pal-gradient-composite-points: Blend mode for points (default: screen)
- * - --tp-pal-gradient-composite-lines: Blend mode for connecting lines (default: lighter)
- * - --tp-pal-gradient-frame: Animation frame from 0 to 100 for circular motion (default: 0)
- * - --tp-pal-gradient-color-1 … --tp-pal-gradient-color-10: Gradient colors (default: none)
- *
- * Colors passed as `--tp-pal-gradient(...)` arguments require `paint()` argument
- * support (Chrome: "Experimental Web Platform features"). Elsewhere the arguments
- * are ignored; use the `--tp-pal-gradient-color-N` properties for portable styles.
+ * - `--tp-pal-gradient-colors`: Comma-separated colours, the sheet first and then the creases (default: `#667eea, #764ba2, #f093fb, #4facfe`)
+ * - `--tp-pal-gradient-lines`: Number of creases, at most 60 (default: `6`)
+ * - `--tp-pal-gradient-seed`: Seed of the point positions (default: `4`)
+ * - `--tp-pal-gradient-depth`: Strength of the colour at the crease, 0 to 1 (default: `0.7`)
+ * - `--tp-pal-gradient-spread`: How far the colour reaches, as a fraction of the element's diagonal (default: `0.6`)
+ * - `--tp-pal-gradient-drift`: How far the points move around their place, as a fraction of the element (default: `0.12`)
+ * - `--tp-pal-gradient-offset`: Moves the points around their place; `1` is one full turn (default: `0`)
+ * - `--tp-pal-gradient-blend`: Composite operation of the creases (default: `source-over`)
  *
  * @example
  * ```css
- * .element {
- *   --tp-pal-gradient-complexity: 7;
- *   --tp-pal-gradient-seed: 42;
- *   --tp-pal-gradient-composite-lines: difference;
- *   background-image: --tp-pal-gradient(#667eea, #764ba2, #f093fb, #4facfe);
- *   animation: --tp-pal-gradient-animation(10s);
+ * @keyframes fold {
+ *   to { --tp-pal-gradient-offset: 1; }
+ * }
+ *
+ * .hero {
+ *   background-color: #0b1a2e;
+ *   background-image: --tp-pal-gradient();
+ *   animation: fold 40s linear infinite;
+ *   --tp-pal-gradient-colors: #0b1a2e, #1b6ca8, #420039, #d72638;
+ *   --tp-pal-gradient-lines: 7;
  * }
  * ```
  */
 export class PalGradientPaintlet {
-  static readonly SUPPORTED_COLOR_COUNT = 10;
+  static BLEND_MODES = ['source-over', 'lighter', 'screen', 'multiply', 'overlay', 'soft-light', 'difference'];
 
-  static readonly PAL_GRADIENT_DEFAULTS: PalGradientConfig = {
+  static PAL_GRADIENT_DEFAULTS: PalGradientConfig = {
     colors: ['#667eea', '#764ba2', '#f093fb', '#4facfe'],
-    complexity: 5,
-    seed: 0,
-    compositePoints: 'screen',
-    compositeLines: 'lighter',
-    frame: 0,
+    lines: 6,
+    seed: 4,
+    depth: 0.7,
+    spread: 0.6,
+    drift: 0.12,
+    offset: 0,
+    blend: 'source-over',
   };
 
-  /**
-   * Canvas `globalCompositeOperation` values accepted by the composite properties.
-   */
-  static readonly COMPOSITE_OPERATIONS: readonly GlobalCompositeOperation[] = [
-    'source-over', 'source-in', 'source-out', 'source-atop',
-    'destination-over', 'destination-in', 'destination-out', 'destination-atop',
-    'lighter', 'copy', 'xor', 'multiply', 'screen', 'overlay',
-    'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light',
-    'soft-light', 'difference', 'exclusion', 'hue', 'saturation',
-    'color', 'luminosity',
-  ];
-
-  static readonly PROPERTIES: CSSPropertyDefinition[] = [
+  static PROPERTIES = [
     {
-      name: '--tp-pal-gradient-complexity',
+      name: '--tp-pal-gradient-colors',
+      syntax: '<color>#',
+      inherits: true,
+      initialValue: PalGradientPaintlet.PAL_GRADIENT_DEFAULTS.colors.join(', '),
+    },
+    ...(['lines', 'seed', 'depth', 'spread', 'drift', 'offset'] as const).map(key => ({
+      name: `--tp-pal-gradient-${key}`,
       syntax: '<number>',
       inherits: true,
-      initialValue: PalGradientPaintlet.PAL_GRADIENT_DEFAULTS.complexity,
-    },
-    {
-      name: '--tp-pal-gradient-seed',
-      syntax: '<number>',
-      inherits: true,
-      initialValue: PalGradientPaintlet.PAL_GRADIENT_DEFAULTS.seed,
-    },
-    {
-      name: '--tp-pal-gradient-composite-points',
-      syntax: PalGradientPaintlet.COMPOSITE_OPERATIONS.join(' | '),
-      inherits: true,
-      initialValue: PalGradientPaintlet.PAL_GRADIENT_DEFAULTS.compositePoints,
-    },
-    {
-      name: '--tp-pal-gradient-composite-lines',
-      syntax: PalGradientPaintlet.COMPOSITE_OPERATIONS.join(' | '),
-      inherits: true,
-      initialValue: PalGradientPaintlet.PAL_GRADIENT_DEFAULTS.compositeLines,
-    },
-    ...Array.from({ length: PalGradientPaintlet.SUPPORTED_COLOR_COUNT }, (_, i) => ({
-      name: `--tp-pal-gradient-color-${i + 1}`,
-      syntax: 'none | <color>',
-      inherits: true,
-      initialValue: 'none',
+      initialValue: PalGradientPaintlet.PAL_GRADIENT_DEFAULTS[key],
     })),
     {
-      name: '--tp-pal-gradient-frame',
-      syntax: '<number>',
+      name: '--tp-pal-gradient-blend',
+      syntax: PalGradientPaintlet.BLEND_MODES.join(' | '),
       inherits: true,
-      initialValue: PalGradientPaintlet.PAL_GRADIENT_DEFAULTS.frame,
+      initialValue: PalGradientPaintlet.PAL_GRADIENT_DEFAULTS.blend,
     },
   ];
 
@@ -119,203 +94,117 @@ export class PalGradientPaintlet {
     return this.PROPERTIES.map((prop) => prop.name);
   }
 
-  static get inputArguments(): string[] {
-    return Array.from({ length: PalGradientPaintlet.SUPPORTED_COLOR_COUNT }, () => 'none | <color>');
-  }
+  /** Upper bound on creases. */
+  #MAX_LINES = 60;
 
-  static get contextOptions() { return {alpha: true}; }
+  /** How the colour fades away from the crease: `[position, strength]`. */
+  #FADE = [[0, 1], [0.25, 0.6], [0.55, 0.22], [1, 0]];
 
-  /**
-   * Extract configuration from CSS custom properties
-   */
-  #getConfig(properties: StylePropertyMapReadOnly, args: CSSStyleValue[]): PalGradientConfig {
-    const propColors = Array.from({ length: PalGradientPaintlet.SUPPORTED_COLOR_COUNT }, (_, i) =>
-      properties.get(`--tp-pal-gradient-color-${i + 1}`)?.toString() || 'none'
-    );
+  #getConfig(properties: StylePropertyMapReadOnly): PalGradientConfig {
+    const d = PalGradientPaintlet.PAL_GRADIENT_DEFAULTS;
+    const num = (key: string, fallback: number) => {
+      const value = parseFloat(properties.get(`--tp-pal-gradient-${key}`)?.toString() ?? '');
 
-    const colors = propColors.map((color, index) =>
-      color !== 'none' ? color : args[index]?.toString() || 'none'
-    ).filter(color => color !== 'none');
+      return Number.isFinite(value) ? value : fallback;
+    };
+    // A list property comes back as one value per item.
+    const colors = properties.getAll('--tp-pal-gradient-colors').map((color) => String(color).trim()).filter(Boolean);
+    const blend = properties.get('--tp-pal-gradient-blend')?.toString().trim() ?? '';
 
     return {
-      colors: colors.length > 0 ? colors : PalGradientPaintlet.PAL_GRADIENT_DEFAULTS.colors,
-      complexity: parseFloat(
-        properties.get('--tp-pal-gradient-complexity')?.toString() ||
-        String(PalGradientPaintlet.PAL_GRADIENT_DEFAULTS.complexity)
-      ),
-      seed: parseFloat(
-        properties.get('--tp-pal-gradient-seed')?.toString() ||
-        String(PalGradientPaintlet.PAL_GRADIENT_DEFAULTS.seed)
-      ),
-      compositePoints: properties.get('--tp-pal-gradient-composite-points')?.toString() as GlobalCompositeOperation ?? PalGradientPaintlet.PAL_GRADIENT_DEFAULTS.compositePoints,
-      compositeLines: properties.get('--tp-pal-gradient-composite-lines')?.toString() as GlobalCompositeOperation ?? PalGradientPaintlet.PAL_GRADIENT_DEFAULTS.compositeLines,
-      frame: parseFloat(
-        properties.get('--tp-pal-gradient-frame')?.toString() ||
-        String(PalGradientPaintlet.PAL_GRADIENT_DEFAULTS.frame)
-      ),
+      colors: colors.length ? colors : d.colors,
+      lines: Math.min(this.#MAX_LINES, Math.max(0, Math.round(num('lines', d.lines)))),
+      seed: num('seed', d.seed),
+      depth: Math.min(1, Math.max(0, num('depth', d.depth))),
+      spread: Math.max(0, num('spread', d.spread)),
+      drift: num('drift', d.drift),
+      offset: num('offset', d.offset),
+      blend: (PalGradientPaintlet.BLEND_MODES.includes(blend) ? blend : d.blend) as GlobalCompositeOperation,
     };
   }
 
-  /**
-   * Seeded random number generator
-   */
-  #seededRandom(seed: number): number {
-    const x = Math.sin(seed) * 10000;
-    return x - Math.floor(x);
-  }
-
-  /**
-   * Generate points with colors ensuring all colors are used
-   * Each point moves in a circular path for smooth looping animation
-   */
-  #generatePoints(config: PalGradientConfig, geom: PaintSize): PalPoint[] {
-    const points: PalPoint[] = [];
-    const { colors, complexity, seed, frame } = config;
-
-    // Normalize frame from 0-100 to 0-1 for smooth circular motion
-    const normalizedFrame = frame / 100;
-
-    for (let i = 0; i < complexity; i++) {
-      const seedBase = seed + i * 123;
-      const baseX = this.#seededRandom(seedBase) * geom.width;
-      const baseY = this.#seededRandom(seedBase + 1) * geom.height;
-
-      // Create organic circular motion for each point
-      const radius = Math.min(geom.width, geom.height) * 0.15 * this.#seededRandom(seedBase + 5);
-      const startAngle = this.#seededRandom(seedBase + 6) * Math.PI * 2;
-      const angle = startAngle + (normalizedFrame * Math.PI * 2);
-
-      const x = baseX + Math.cos(angle) * radius;
-      const y = baseY + Math.sin(angle) * radius;
-
-      // Cycle through colors to ensure all are used
-      // First pass: assign colors in order
-      // Second pass: start over from beginning
-      const color = colors[i % colors.length];
-
-      points.push({
-        x,
-        y,
-        color,
-      });
-    }
-
-    return points;
-  }
-
-  /**
-   * Main paint method called by CSS Paint API
-   */
   paint(
     ctx: PaintRenderingContext2D,
-    geom: PaintSize,
-    properties: StylePropertyMapReadOnly,
-    args: CSSStyleValue[]
+    { width, height }: PaintSize,
+    properties: StylePropertyMapReadOnly
   ): void {
-    const config = this.#getConfig(properties, args);
-    const points = this.#generatePoints(config, geom);
+    if (width <= 0 || height <= 0) return;
 
-    if (points.length === 0) return;
+    const config = this.#getConfig(properties);
+    const [sheet, ...creases] = config.colors;
+    const points = Array.from({ length: config.lines + 1 }, (_, i) => this.#point(config, i, width, height));
 
-    // Layer 1: Create conic gradient base with all colors distributed evenly
-    // This provides a colorful background that all colors blend from
-    const conicGradient = ctx.createConicGradient((Math.abs(50 - 50) * 0.36 / 16) + 135, geom.width, geom.height);
+    ctx.fillStyle = sheet;
+    ctx.fillRect(0, 0, width, height);
+    ctx.globalCompositeOperation = config.blend;
 
-    // Distribute colors evenly around the 360-degree circle (only using first quarter for subtlety)
-    const colorCount = config.colors.length;
-    for (let i = 0; i < colorCount; i++) {
-      const stop = i / colorCount / 4;
-      conicGradient.addColorStop(stop, `color-mix(in oklab, white 50%, rgb(from ${config.colors[i]} r g b / .5))`);
+    for (let i = 0; i < config.lines && creases.length; i++) {
+      this.#paintCrease(ctx, config, points[i], points[i + 1], creases[i % creases.length], Math.hypot(width, height));
     }
-    // Add first color at the end to complete the circle
-    conicGradient.addColorStop(1 / 4, `color-mix(in oklab, white 50%, rgb(from ${config.colors[0]} r g b / .5))`);
 
-    ctx.fillStyle = conicGradient;
-    ctx.fillRect(0, 0, geom.width, geom.height);
+    ctx.globalCompositeOperation = 'source-over';
+  }
 
-    // Apply radial glow from corner using difference blend mode for depth
-    const maxDim = Math.max(geom.width, geom.height);
-    const radGrad = ctx.createRadialGradient(geom.width, geom.height, 0, 0, 0, maxDim);
-    radGrad.addColorStop(0, `rgba(255, 255, 255, 0.2)`);
-    radGrad.addColorStop(1, 'transparent');
-    ctx.fillStyle = radGrad;
+  /**
+   * Position of a point: its seeded place, moved around it by `drift` and `offset`.
+   */
+  #point({ seed, drift, offset }: PalGradientConfig, index: number, width: number, height: number): [number, number] {
+    const id = seed * 53 + index * 7;
+    const angle = (this.#random(id + 2) + offset) * Math.PI * 2;
+
+    return [
+      (this.#random(id) + Math.cos(angle) * drift) * width,
+      (this.#random(id + 1) + Math.sin(angle) * drift) * height,
+    ];
+  }
+
+  /**
+   * Fill the strip on one side of the line through both points: sharp at the
+   * line, transparent `spread` away from it.
+   */
+  #paintCrease(
+    ctx: PaintRenderingContext2D,
+    { depth, spread }: PalGradientConfig,
+    [ax, ay]: [number, number],
+    [bx, by]: [number, number],
+    color: string,
+    diagonal: number
+  ): void {
+    const length = Math.hypot(bx - ax, by - ay) || 1;
+    // Along the line, long enough to leave the element on both sides.
+    const alongX = ((bx - ax) / length) * diagonal * 2;
+    const alongY = ((by - ay) / length) * diagonal * 2;
+    // Away from the line, to where the colour is gone.
+    const awayX = (-(by - ay) / length) * diagonal * spread;
+    const awayY = ((bx - ax) / length) * diagonal * spread;
+    const gradient = ctx.createLinearGradient(ax, ay, ax + awayX, ay + awayY);
+
+    for (const [position, strength] of this.#FADE) {
+      gradient.addColorStop(position, `rgb(from ${color} r g b / calc(alpha * ${(strength * depth).toFixed(3)}))`);
+    }
+
+    ctx.fillStyle = gradient;
     ctx.beginPath();
-    ctx.arc(geom.width, geom.height, maxDim, 0, Math.PI * 2);
+    ctx.moveTo(ax - alongX, ay - alongY);
+    ctx.lineTo(ax + alongX, ay + alongY);
+    ctx.lineTo(ax + alongX + awayX, ay + alongY + awayY);
+    ctx.lineTo(ax - alongX + awayX, ay - alongY + awayY);
     ctx.fill();
+  }
 
-    // Layer 2: Draw radial gradients at points (sorted by size, biggest first)
-    ctx.globalCompositeOperation = config.compositePoints;
+  /**
+   * Seeded random number in [0, 1)
+   */
+  #random(seed: number): number {
+    const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
 
-    // Calculate complexity factor: higher complexity = smaller circles (reduces by 10% per point above 3)
-    const complexityFactor = Math.max(0.3, 1 - (config.complexity - 3) * 0.1);
-    const maxRadius = Math.min(geom.width, geom.height) * 1 * complexityFactor;
-    const minRadius = Math.min(geom.width, geom.height) * 0.1 * complexityFactor;
-
-    // Create array of circles with randomized sizes for organic appearance
-    const circles = points.map((point, i) => {
-      const randomFactor = this.#seededRandom(config.seed + i * 456);
-      const circleRadius = minRadius + (maxRadius - minRadius) * randomFactor * 16;
-      return { point, radius: circleRadius };
-    });
-
-    // Sort circles by radius in descending order (biggest first)
-    circles.sort((a, b) => b.radius - a.radius);
-
-    // Draw circles from biggest to smallest
-    for (const [index, { point, radius }] of Object.entries(circles)) {
-      const gradient = ctx.createRadialGradient(
-        point.x,
-        point.y,
-        0,
-        point.x,
-        point.y,
-        radius
-      );
-
-      gradient.addColorStop(0, `color-mix(in oklab, white 50%, ${point.color} 50%)`);
-      gradient.addColorStop(0.3, `rgb(from ${point.color} r g b / .5)`);
-      gradient.addColorStop(1, `transparent`);
-
-      ctx.fillStyle = gradient;
-      ctx.beginPath();
-      ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
-      ctx.fill();
-
-    }
-
-    // Layer 3: Draw linear gradients connecting adjacent points
-    // Creates smooth color transitions and ties the points together
-    ctx.globalCompositeOperation = config.compositeLines;
-
-    // Connect each point to the next, wrapping back to the first
-    for (let i = 0; i < points.length; i++) {
-      const point1 = points[i];
-      const point2 = points[(i + 1) % points.length];
-
-      const gradient = ctx.createLinearGradient(
-        point1.x,
-        point1.y,
-        point2.x,
-        point2.y
-      );
-
-      gradient.addColorStop(0, point1.color);
-      gradient.addColorStop(1, point2.color);
-
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, geom.width * 2, geom.height * 2);
-    }
+    return x - Math.floor(x);
   }
 }
 
 // Auto-register the paintlet when module loads
+// No built-in animation: animate the typed properties with CSS instead.
 registerPaintlet({
   name: 'tp-pal-gradient',
   worklet: PalGradientPaintlet,
-  args: Array.from({ length: PalGradientPaintlet.SUPPORTED_COLOR_COUNT }, (_, i) => ({
-    name: `color-${i + 1}`,
-    syntax: 'none | <color>',
-    default: `var(--tp-pal-gradient-color-${i + 1}, none)`,
-  })),
-  animations: { 'tp-pal-gradient-animation': '--tp-pal-gradient-frame' },
 });
