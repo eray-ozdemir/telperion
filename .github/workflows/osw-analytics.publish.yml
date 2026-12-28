@@ -1,0 +1,30 @@
+name: OSW / Analytics Docs / Publish
+
+# Deploys the analytics docs remote (https://open-source.telperion.tr/analytics).
+# - Called by analytics.publish.yml after every npm release, with that release's version.
+# - Pushing an `osw-analytics-vX.Y.Z` tag redeploys UI-only changes; the version shown is
+#   then the latest `analytics-v*` tag.
+
+on:
+  push:
+    tags:
+      - 'osw-analytics-v[0-9]+.[0-9]+.[0-9]+'
+  workflow_call:
+    inputs:
+      package-version:
+        description: analytics version the docs are generated for
+        required: true
+        type: string
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/osw-deploy.yml
+    permissions:
+      contents: read
+      deployments: write
+    with:
+      project: osw/analytics
+      site: osw-analytics
+      sitemap: https://analytics.open-source.telperion.tr/sitemap.xml
+      package-version: ${{ inputs.package-version }}
+    secrets: inherit
