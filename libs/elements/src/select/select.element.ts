@@ -43,6 +43,25 @@ declare global {
      * </tp-select>
      * ```
      *
+     * @example Any HTML among the options: groups, a separator and an action
+     * The value is the organization's id; the link is an action, not a `<tp-option>`
+     * (it is never selected). Navigate on `change` for a switcher.
+     * ```html
+     * <tp-select name="organization" aria-label="Organization">
+     *   <div class="group">
+     *     <strong>Mine</strong>
+     *     <tp-option value="telperion">Telperion</tp-option>
+     *     <tp-option value="acme">Acme Corp</tp-option>
+     *   </div>
+     *   <hr>
+     *   <a href="/organizations/new">+ Create organization</a>
+     * </tp-select>
+     * ```
+     *
+     * In this version the keyboard moves through the `<tp-option>`s only and `Tab` closes
+     * the panel, so links and buttons in it are reached by pointer; an action does not
+     * close the panel by itself (call `hidePopover()`).
+     *
      * Accessibility follows the WAI-ARIA APG "select-only combobox" pattern:
      * the trigger is `role="combobox"` (with `aria-expanded`,
      * `aria-controls` and `aria-activedescendant`), the panel is
@@ -191,8 +210,10 @@ declare global {
 
 /**
  * `<tp-select>` &mdash; a form-associated selectbox of `<tp-option>`s in a popover: a single select, or a
- * multi-select with `max` (a number, or `infinite`). `placeholder` shows while nothing is selected, and
- * the `button` slot replaces the trigger's content.
+ * multi-select with `max` (a number, or `infinite`). Unlike the native `<select>` it holds any HTML among
+ * its options (wrappers, headings, separators, and links or buttons as actions, which are never selected),
+ * and `slot="popover"` / `slot="button"` replace the whole panel / trigger. Use it for every picker,
+ * including ones with extras in the list; an action is a plain link or button, not a `<tp-option>`.
  */
 export class SelectElement extends OptionHostElement {
   static override styles = (() => {

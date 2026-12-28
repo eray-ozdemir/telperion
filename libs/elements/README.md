@@ -275,7 +275,7 @@ import "@telperion/elements/popover";
 
 ### Select
 
-Form-associated, framework-agnostic selectbox built on `<tp-popover>`. Single-select by default; switches to multi-select with FIFO eviction via `max`. Selection state is signal-backed and discoverable across nested shadow DOM boundaries via `@lit/context`.
+Form-associated, framework-agnostic selectbox built on `<tp-popover>`. Unlike the native `<select>`, it holds any HTML among its `<tp-option>`s (wrappers, headings, separators, links, buttons), and its panel and trigger can be replaced entirely, so one element covers every picker of an app, an organization switcher with a "Create organization" link included. Single-select by default; switches to multi-select with FIFO eviction via `max`. Selection state is signal-backed and discoverable across nested shadow DOM boundaries via `@lit/context`.
 
 **Includes:**
 - `<tp-select>` &mdash; the selectbox itself
@@ -283,6 +283,7 @@ Form-associated, framework-agnostic selectbox built on `<tp-popover>`. Single-se
 - `<tp-selected-content>` &mdash; live mirror of the current selection (used as the trigger label by default)
 
 **Features:**
+- Any HTML in the panel: `<tp-option>`s at any depth, with content that is not an option (headings, separators) and actions (plain links and buttons, which are never selected) between them
 - Form-associated custom element with full `<form>` integration via `ElementInternals` (`name`, `disabled`, `required`, reset/restore callbacks, `validity`)
 - `max` attribute &mdash; `1` for single-select, any positive integer for multi-select with FIFO eviction at the cap, or `infinite` for unbounded selection
 - `min` attribute &mdash; lower-bound floor; user-driven deselection is ignored once the selection size hits `min`

@@ -1,6 +1,10 @@
 # `<tp-select>`
 
-Framework-agnostic, form-associated selectbox built on top of [`<tp-popover>`](../popover/README.md). Single-select by default; switches to multi-select with FIFO eviction via the `max` attribute. Selection state is signal-backed (via [`@lit-labs/signals`](https://www.npmjs.com/package/@lit-labs/signals)), so it stays reactive across nested shadow DOM boundaries through [`@lit/context`](https://lit.dev/docs/data/context/). The selected-option highlight color is driven by the shared shade-mixer palette — set `color` and `shade` to retheme the control with the same tokens used by `<tp-button>` and any other `ShadeMixerLitElement`-based element.
+Framework-agnostic, form-associated selectbox built on top of [`<tp-popover>`](../popover/README.md).
+
+**It is not a styled copy of the native `<select>`.** A native `<select>` holds only `<option>`s. A `<tp-select>` holds any HTML: wrappers, headings, separators, icons, links and buttons sit between its `<tp-option>`s, and the whole panel or the whole trigger can be replaced. The `<tp-option>`s keep the selection, the form value and validation wherever they are. Reach for it for every picker in an app, including the ones with extras in the list: an organization switcher with a "Create organization" link, a grouped list, a list with a footer. See [What goes in the panel](#what-goes-in-the-panel).
+
+Single-select by default; switches to multi-select with FIFO eviction via the `max` attribute. Selection state is signal-backed (via [`@lit-labs/signals`](https://www.npmjs.com/package/@lit-labs/signals)), so it stays reactive across nested shadow DOM boundaries through [`@lit/context`](https://lit.dev/docs/data/context/). The selected-option highlight color is driven by the shared shade-mixer palette — set `color` and `shade` to retheme the control with the same tokens used by `<tp-button>` and any other `ShadeMixerLitElement`-based element.
 
 ## Highlights
 
@@ -11,6 +15,7 @@ Framework-agnostic, form-associated selectbox built on top of [`<tp-popover>`](.
 - Auto-closes the popover when a new selection fills the quota; stays open while accumulating in multi-select.
 - Palette-driven highlight color via the shared shade-mixer mixin — `color` (`primary`, `secondary`, …), `shade` (`0`–`1000`), and the auto-derived `mixer` tint the selected option (`--tp-select-selection-color`).
 - Framed default look (full-width trigger, panel at least as wide as the trigger, background, border, radius, shadow), every value a `--tp-select-*` variable in `@layer base` — see [CSS custom properties](#css-custom-properties).
+- Any HTML among the options: wrappers, headings, separators, links and buttons; `<tp-option>`s can sit at any depth.
 - Composable through three slots:
   - `slot="button"` — replace the trigger.
   - `slot="popover"` — replace the panel rendering while keeping `<tp-option>` children registered in the select context.
@@ -19,6 +24,52 @@ Framework-agnostic, form-associated selectbox built on top of [`<tp-popover>`](.
 - Light, signal-driven re-rendering via `withSignals` of `@telperion/lit-kit` — no manual change listeners.
 - Accessible: the WAI-ARIA APG [select-only combobox](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/) pattern, full keyboard support with type-ahead, named by `<label>` / `aria-label` / `aria-labelledby`, and checked with axe-core — see [Accessibility](#accessibility).
 - Angular: `ngModel` / `formControl` through `SelectValueAccessorDirective` from [`@telperion/ng-pack/forms`](../../../ng-pack/forms/README.md#selectvalueaccessordirective) — see [Angular forms](#angular-forms).
+
+## What goes in the panel
+
+The panel shows the select's children (the default slot), so it shows whatever HTML you put there, in your layout:
+
+- **`<tp-option>`s anywhere in the subtree.** An option finds its select through `@lit/context`, so it may sit inside wrappers, framework components or shadow roots. It is selectable, reached by the keyboard and submitted with the form, wherever it is.
+- **Content that is not an option.** Headings, separators, help text, images: they are shown as written and are never selected.
+- **Actions: links and buttons.** Write them as plain `<a href>` / `<button>`, next to the options. A click runs them (a press on them keeps the focus they take) and does not change the selection. They are not `<tp-option>`s: an option is a value of the field, an action is not.
+
+```html
+<!-- An organization switcher: the options are the organizations, the link is an action. -->
+<tp-select name="organization" aria-label="Organization" value="telperion">
+  <tp-option value="telperion">Telperion</tp-option>
+  <tp-option value="acme">Acme Corp</tp-option>
+  <hr>
+  <a href="/organizations/new">+ Create organization</a>
+</tp-select>
+```
+
+```html
+<!-- Groups: wrappers and headings around the options. -->
+<tp-select name="city" aria-label="City">
+  <div class="group">
+    <strong>Aegean</strong>
+    <tp-option value="izmir">İzmir</tp-option>
+    <tp-option value="mugla">Muğla</tp-option>
+  </div>
+  <div class="group">
+    <strong>Central Anatolia</strong>
+    <tp-option value="ankara">Ankara</tp-option>
+  </div>
+</tp-select>
+```
+
+**The value is the thing chosen, not a route.** In a switcher the value is the organization's id, and navigation follows the `change` event (`userInitiated` tells the user's pick from a programmatic one). Do not model actions as `<tp-option>`s whose value is a URL: they would become the field's value, and the trigger would show them as selected.
+
+**Replacing the panel.** Put an element with `slot="popover"` in the select to draw the whole panel yourself: a search field, a custom layout, a list your framework renders in windows. The `<tp-option>`s outside it stay registered (selection, form value and validation keep working) but are no longer shown; see [Custom popover content](#custom-popover-content-options-stay-live-but-hidden).
+
+**Replacing the trigger.** `slot="button"` replaces what the closed select shows; put [`<tp-selected-content>`](#tp-selected-content) in it to keep a live label.
+
+**Limits of this version.**
+
+- The keyboard moves through the `<tp-option>`s only, and `Tab` closes the panel: links and buttons in the panel are reached by pointer, not by keyboard.
+- The panel is a `role="listbox"`, which holds options only. Assistive technologies may not announce other content in it well: you own the accessibility of what you add.
+- An action does not close the panel by itself. Call `hidePopover()` on the select in its handler when the page stays.
+- `slot="button"` content sits inside the `role="combobox"` element, so it must not be interactive.
 
 ## Members
 
