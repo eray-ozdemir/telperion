@@ -12,6 +12,12 @@
       "@telperion/action": [
         "dist/libs/action/index.d.ts"
       ],
+      "@telperion/session": [
+        "dist/libs/session/index.d.ts"
+      ],
+      "@telperion/session/*": [
+        "dist/libs/session/*"
+      ],
       "@telperion/analytics": [
         "dist/libs/analytics/index.d.ts"
       ],

@@ -11,6 +11,7 @@
     "@telperion/js-utils",
     "@telperion/extra-ts-types",
     "@telperion/rx-utils",
+    "@telperion/session",
     "@telperion/sse",
     "@telperion/dom-utils",
     "@telperion/mfe",

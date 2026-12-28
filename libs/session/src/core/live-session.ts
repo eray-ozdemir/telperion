@@ -81,7 +81,8 @@ export class LiveSession<Data, Facets extends FacetSources<Data>> implements Wri
       )),
       takeUntil(this.#disposed),
     ));
-    this.state$ = this.#model$.pipe(distinctUntilChanged<SessionModel<Data>>(sameState), map(model => sessionState<Data, Facets>(model)));
+    // Replayed, so everybody gets the same object until something changes
+    this.state$ = replayed(this.#model$.pipe(distinctUntilChanged<SessionModel<Data>>(sameState), map(model => sessionState<Data, Facets>(model))));
     this.identity$ = LiveSession.#identities(this.#model$);
     this.#renewal$ = this.#current().pipe(
       switchMap(stale => (stale === null ? of(null) : this.#exclusively(() => this.#renewed(stale)))),

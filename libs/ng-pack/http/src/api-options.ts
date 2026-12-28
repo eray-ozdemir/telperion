@@ -58,6 +58,9 @@ export interface ApiAuth {
    * The session is over: the token expired and there is no `refresh`, the refresh failed, or the request
    * failed as `expired` again with the new token. The request still fails with its error.
    *
+   * Not called when the refresh failed with an `HttpErrorResponse` that says nothing about the session (status 0,
+   * 408, 429 or 5xx): the next request that fails as `expired` tries again.
+   *
    * @param error The refresh's error, or the request's
    */
   end?(error: unknown): void;

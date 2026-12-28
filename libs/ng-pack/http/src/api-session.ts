@@ -1,4 +1,4 @@
-import type { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, Injector } from '@angular/core';
 import {
   catchError, defaultIfEmpty, defer, first, from, map, type Observable, type ObservableInput, of, share, switchMap, take, throwError,
@@ -75,14 +75,15 @@ export class ApiSession {
 
   /**
    * A token to send again with: the current one when it changed since the request was sent (another
-   * request renewed it), else a refreshed one. Ends the session when there is none.
+   * request renewed it), else a refreshed one. Ends the session when there is none; a server that could not be
+   * asked leaves it as it is.
    */
   #renewed(auth: ApiAuth, sent: string | null | undefined, error: unknown): Observable<string> {
     return ApiSession.token(auth).pipe(
       switchMap(current => (current && current !== sent
         ? of(current)
         : auth.refresh
-          ? this.#refresh$.pipe(catchError((refreshError: unknown) => ApiSession.ended(auth, refreshError, true, error)))
+          ? this.#refresh$.pipe(catchError((refreshError: unknown) => ApiSession.ended(auth, refreshError, !ApiSession.unknown(refreshError), error)))
           : ApiSession.ended(auth, error, true))),
     );
   }
@@ -106,6 +107,11 @@ export class ApiSession {
     return from(failure(error)).pipe(
       map(response => !!response && (auth.expired ? auth.expired(response) : response.status === 401)),
     );
+  }
+
+  /** Whether a refresh failed without an answer about the session: no connection, a timeout, a limit or a failing server */
+  private static unknown(error: unknown): boolean {
+    return error instanceof HttpErrorResponse && ([0, 408, 429].includes(error.status) || error.status >= 500);
   }
 
   /**
