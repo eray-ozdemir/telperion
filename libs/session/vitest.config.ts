@@ -11,6 +11,8 @@ export default defineConfig(() => ({
     globals: true,
     environment: 'node',
     include: ['src/**/*.spec.ts'],
+    // Checks what createSession infers, which the running specs do not show
+    typecheck: { enabled: true, include: ['testing/**/*.spec-d.ts'], tsconfig: './tsconfig.spec.json' },
     reporters: ['default'],
     coverage: {
       reportsDirectory: '../../coverage/libs/session',
