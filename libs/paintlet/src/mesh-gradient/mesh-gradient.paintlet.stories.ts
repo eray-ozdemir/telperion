@@ -8,6 +8,7 @@ import './mesh-gradient.paintlet';
  */
 interface MeshGradientStoryArgs {
   colors: string;
+  weights: string;
   columns: number;
   warp: number;
   seed: number;
@@ -29,6 +30,7 @@ const meta: Meta<MeshGradientStoryArgs> = {
   tags: ['autodocs'],
   argTypes: {
     colors: { control: 'text', description: 'Comma-separated colours of the grid points, row by row' },
+    weights: { control: 'text', description: 'Comma-separated weights of the colours, 0.1 to 10; missing ones are 1' },
     columns: { ...range(2, 6, 1), description: 'Colours per row' },
     warp: { ...range(0, 1, 0.05), description: 'How far the points leave the regular grid' },
     seed: { ...range(0, 100, 1), description: 'Seed of the point positions' },
@@ -52,6 +54,7 @@ Colours are mixed in OKLab, so neighbours stay clean in between instead of turni
 ## CSS Custom Properties
 
 - \`--tp-mesh-gradient-colors\`: Comma-separated colours of the grid points, row by row
+- \`--tp-mesh-gradient-weights\`: Weights of the colours in the same order (0.1 to 10); a heavier colour looks larger
 - \`--tp-mesh-gradient-columns\`: Colours per row; the number of rows follows from it
 - \`--tp-mesh-gradient-warp\`: How far the points leave the regular grid (0 to 1)
 - \`--tp-mesh-gradient-seed\`: Seed of the point positions
@@ -89,6 +92,7 @@ const meshStyle = (args: MeshGradientStoryArgs) => [
   'background-image: --tp-mesh-gradient()',
   `animation: ${args.animation}`,
   `--tp-mesh-gradient-colors: ${args.colors}`,
+  `--tp-mesh-gradient-weights: ${args.weights}`,
   `--tp-mesh-gradient-columns: ${args.columns}`,
   `--tp-mesh-gradient-warp: ${args.warp}`,
   `--tp-mesh-gradient-seed: ${args.seed}`,
@@ -101,6 +105,7 @@ const renderMesh = (args: MeshGradientStoryArgs) => html`
 `;
 const vivid: MeshGradientStoryArgs = {
   colors: '#ff006e, #8338ec, #3a86ff, #ffbe0b, #fb5607, #06ffa5, #3a86ff, #ff006e, #8338ec',
+  weights: '1',
   columns: 3,
   warp: 0.9,
   seed: 3,
@@ -143,6 +148,14 @@ export const FourCorners = story('Four colours, one per corner: with no point in
 export const Warp = story('`--tp-mesh-gradient-warp` back and forth: from a regular grid to a bent one.', {
   animation: 'mesh-warp 6s ease-in-out infinite alternate',
   css: '@keyframes mesh-warp { from { --tp-mesh-gradient-warp: 0; } to { --tp-mesh-gradient-warp: 1; } }',
+});
+
+export const Weights = story('`--tp-mesh-gradient-weights` back and forth: the colour in the middle grows and shrinks.', {
+  animation: 'mesh-weights 4s ease-in-out infinite alternate',
+  css: `@keyframes mesh-weights {
+    from { --tp-mesh-gradient-weights: 1, 1, 1, 1, 0.3, 1, 1, 1, 1; }
+    to { --tp-mesh-gradient-weights: 1, 1, 1, 1, 5, 1, 1, 1, 1; }
+  }`,
 });
 
 export const HoverTransition = story('A plain transition instead of an animation: hover the mesh to change its colours.', {

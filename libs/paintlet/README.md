@@ -117,6 +117,7 @@ A grid of colours whose points are pushed out of place, with the colours flowing
 
 **Custom Properties:**
 - `--tp-mesh-gradient-colors`: Comma-separated colours of the grid points, row by row; `var()` and `color-mix()` work as items (default: 3 × 3 colours)
+- `--tp-mesh-gradient-weights`: Comma-separated weights of the colours in the same order, 0.1 to 10; missing ones are `1` (default: `1`)
 - `--tp-mesh-gradient-columns`: Colours per row, at least 2 (default: `3`)
 - `--tp-mesh-gradient-warp`: How far the points leave the regular grid, 0 to 1 (default: `0.6`)
 - `--tp-mesh-gradient-seed`: Seed of the point positions (default: `1`)
@@ -124,6 +125,16 @@ A grid of colours whose points are pushed out of place, with the colours flowing
 - `--tp-mesh-gradient-step`: Height in px of the strips the mesh is painted with; larger is cheaper but coarser (default: `4`)
 
 The number of rows follows from the number of colours and columns. If the last row is incomplete, the last colour fills it up. The border points only slide along their own edge, so the mesh always covers the whole element. A grid needs at least three columns and three rows to have a point that moves in both directions; with two rows and two columns nothing moves.
+
+**Weights:** A colour with a higher weight than its neighbours looks larger: it takes up more of the way towards them, up to their points, which stay in place. Only the ratio between neighbours counts. The higher it is, the sharper the change next to the lighter colour; ratios up to about 4 stay soft.
+
+```css
+.hero {
+  background-image: --tp-mesh-gradient();
+  --tp-mesh-gradient-colors: #667eea, #764ba2, #f093fb, #4facfe, #ff9a9e, #fad0c4;
+  --tp-mesh-gradient-weights: 1, 1, 3, 1, 0.5, 1;
+}
+```
 
 **Example:**
 
@@ -144,7 +155,7 @@ The number of rows follows from the number of colours and columns. If the last r
 }
 ```
 
-There is no built-in animation: every property is registered with a type, so CSS animations and transitions interpolate it. `--tp-mesh-gradient-offset` loops seamlessly from `0` to `1` with `linear` timing. `--tp-mesh-gradient-colors` interpolates colour by colour when both ends have the same number of colours, otherwise it switches halfway.
+There is no built-in animation: every property is registered with a type, so CSS animations and transitions interpolate it. `--tp-mesh-gradient-offset` loops seamlessly from `0` to `1` with `linear` timing. `--tp-mesh-gradient-colors` interpolates colour by colour when both ends have the same number of colours, otherwise it switches halfway. The same goes for `--tp-mesh-gradient-weights`, so write out every weight on both ends.
 
 **Opaque:** The alpha of a colour is ignored. Use `opacity` or `mask-image` on the element to let something shine through.
 

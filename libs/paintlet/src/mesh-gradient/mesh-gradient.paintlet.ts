@@ -4,14 +4,19 @@ import { registerPaintlet } from '../register';
 /** An `x, y` position in px, or in grid cells before it is scaled. */
 type MeshPoint = [x: number, y: number];
 
-/** Lightness, a and b of a colour in OKLab. */
-type OklabColor = [l: number, a: number, b: number];
+/**
+ * Lightness, a and b of a colour in OKLab, each multiplied by the colour's
+ * weight, and the weight itself. Mixing these four plainly and dividing by the
+ * mixed weight gives the heavier colour more of the way.
+ */
+type WeightedColor = [l: number, a: number, b: number, weight: number];
 
 /**
  * Configuration for the Mesh Gradient Paintlet
  */
 interface MeshGradientConfig {
   colors: string[];
+  weights: number[];
   columns: number;
   warp: number;
   seed: number;
@@ -29,6 +34,10 @@ interface MeshGradientConfig {
  * follows from the number of colours and columns. The border points only slide
  * along their own edge, so the mesh always covers the whole element.
  *
+ * `--tp-mesh-gradient-weights` makes single colours look larger or smaller: a
+ * colour with a higher weight than its neighbours takes up more of the way
+ * towards them, up to their points. The points themselves stay in place.
+ *
  * The mesh is opaque: the alpha of a colour is ignored. Use `opacity` or
  * `mask-image` on the element to let something shine through.
  *
@@ -39,6 +48,7 @@ interface MeshGradientConfig {
  *
  * Custom Properties:
  * - `--tp-mesh-gradient-colors`: Comma-separated colours of the grid points, row by row (default: 3 × 3 colours)
+ * - `--tp-mesh-gradient-weights`: Comma-separated weights of the colours in the same order, 0.1 to 10; missing ones are `1` (default: `1`)
  * - `--tp-mesh-gradient-columns`: Colours per row, at least 2 (default: `3`)
  * - `--tp-mesh-gradient-warp`: How far the points leave the regular grid, 0 to 1 (default: `0.6`)
  * - `--tp-mesh-gradient-seed`: Seed of the point positions (default: `1`)
@@ -63,6 +73,7 @@ interface MeshGradientConfig {
 export class MeshGradientPaintlet {
   static MESH_GRADIENT_DEFAULTS: MeshGradientConfig = {
     colors: ['#667eea', '#764ba2', '#f093fb', '#4facfe', '#c77dff', '#ff9a9e', '#43e5d0', '#5b8def', '#fad0c4'],
+    weights: [1],
     columns: 3,
     warp: 0.6,
     seed: 1,
@@ -76,6 +87,12 @@ export class MeshGradientPaintlet {
       syntax: '<color>#',
       inherits: true,
       initialValue: MeshGradientPaintlet.MESH_GRADIENT_DEFAULTS.colors.join(', '),
+    },
+    {
+      name: '--tp-mesh-gradient-weights',
+      syntax: '<number>#',
+      inherits: true,
+      initialValue: MeshGradientPaintlet.MESH_GRADIENT_DEFAULTS.weights.join(', '),
     },
     {
       name: '--tp-mesh-gradient-columns',
@@ -101,6 +118,9 @@ export class MeshGradientPaintlet {
    */
   #MAX_SHIFT = 0.45;
 
+  /** Lightest and heaviest a colour can be; beyond it the way to the next colour turns into a hard edge. */
+  #WEIGHT_RANGE = [0.1, 10];
+
   /** Points sampled along a strip in each cell; even, as a strip is painted in two halves. */
   #SAMPLES = 8;
 
@@ -118,10 +138,13 @@ export class MeshGradientPaintlet {
       return Number.isFinite(value) ? value : fallback;
     };
     // A list property comes back as one value per item.
-    const colors = properties.getAll('--tp-mesh-gradient-colors').map((color) => String(color).trim()).filter(Boolean);
+    const list = (key: string) =>
+      properties.getAll(`--tp-mesh-gradient-${key}`).map((item) => String(item).trim()).filter(Boolean);
+    const colors = list('colors');
 
     return {
       colors: colors.length ? colors : d.colors,
+      weights: list('weights').map(parseFloat),
       columns: Math.max(2, Math.round(num('columns', d.columns))),
       warp: Math.min(1, Math.max(0, num('warp', d.warp))),
       seed: num('seed', d.seed),
@@ -139,7 +162,7 @@ export class MeshGradientPaintlet {
 
     const config = this.#getConfig(properties);
     const rows = Math.max(2, Math.ceil(config.colors.length / config.columns));
-    const colors = config.colors.map((color) => this.#toOklab(ctx, color));
+    const colors = config.colors.map((color, i) => this.#toWeighted(ctx, color, config.weights[i]));
     const points = this.#gridPoints(config, rows, width, height);
     // The last colour fills up an incomplete last row.
     const colorAt = (column: number, row: number) =>
@@ -162,23 +185,29 @@ export class MeshGradientPaintlet {
   }
 
   /**
-   * OKLab numbers of any CSS colour: the canvas parses the mix and gives it
-   * back as `oklab(l a b)`.
+   * OKLab numbers of any CSS colour, multiplied by its weight: the canvas
+   * parses the mix and gives it back as `oklab(l a b)`.
    */
-  #toOklab(ctx: PaintRenderingContext2D, color: string): OklabColor {
+  #toWeighted(ctx: PaintRenderingContext2D, color: string, weight = 1): WeightedColor {
+    const [lightest, heaviest] = this.#WEIGHT_RANGE;
+    const w = Math.min(heaviest, Math.max(lightest, weight));
+
     ctx.fillStyle = `color-mix(in oklab, ${color}, ${color})`;
 
     const [l = 0, a = 0, b = 0] = (String(ctx.fillStyle).match(/none|-?[\d.]+(?:e[-+]?\d+)?/g) ?? [])
       .map((value) => parseFloat(value) || 0);
 
-    return [l, a, b];
+    return [l * w, a * w, b * w, w];
   }
 
   /**
    * The colour as sRGB hex, clipped to that gamut. The browser parses hex
    * several times faster than `oklab()`, and a mesh has thousands of stops.
    */
-  #toHex([lightness, a, b]: OklabColor): string {
+  #toHex([weightedL, weightedA, weightedB, weight]: WeightedColor): string {
+    const lightness = weightedL / weight;
+    const a = weightedA / weight;
+    const b = weightedB / weight;
     const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
     const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
     const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
@@ -236,7 +265,7 @@ export class MeshGradientPaintlet {
   #paintCell(
     ctx: PaintRenderingContext2D,
     points: MeshPoint[][],
-    [topLeft, topRight, bottomLeft, bottomRight]: OklabColor[],
+    [topLeft, topRight, bottomLeft, bottomRight]: WeightedColor[],
     step: number
   ): void {
     // Counted on the cell's own height, as warped cells differ in size.
@@ -264,7 +293,7 @@ export class MeshGradientPaintlet {
    * Paint the area between two curves. It is split into two halves, each with
    * its own gradient direction, so the gradient follows a bent strip.
    */
-  #paintStrip(ctx: PaintRenderingContext2D, top: MeshPoint[], bottom: MeshPoint[], left: OklabColor, right: OklabColor): void {
+  #paintStrip(ctx: PaintRenderingContext2D, top: MeshPoint[], bottom: MeshPoint[], left: WeightedColor, right: WeightedColor): void {
     const half = this.#SAMPLES / 2;
 
     for (const from of [0, half]) {
@@ -313,8 +342,13 @@ export class MeshGradientPaintlet {
     return t * t * (3 - 2 * t);
   }
 
-  #mix(from: OklabColor, to: OklabColor, t: number): OklabColor {
-    return [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t];
+  #mix(from: WeightedColor, to: WeightedColor, t: number): WeightedColor {
+    return [
+      from[0] + (to[0] - from[0]) * t,
+      from[1] + (to[1] - from[1]) * t,
+      from[2] + (to[2] - from[2]) * t,
+      from[3] + (to[3] - from[3]) * t,
+    ];
   }
 
   /** Weights of four neighbouring points on a Catmull-Rom curve, at `t` between the middle two. */

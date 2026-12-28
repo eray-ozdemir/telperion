@@ -39,11 +39,11 @@ function recordingContext(strips: Strip[]): PaintRenderingContext2D {
   } as unknown as PaintRenderingContext2D;
 }
 
-function render(colors: string[], values: Record<string, number> = {}, width = 400, height = 300): Strip[] {
+function render(colors: string[], values: Record<string, number> = {}, weights: number[] = [], width = 400, height = 300): Strip[] {
   const strips: Strip[] = [];
   const properties = {
     get: (name: string) => values[name.replace('--tp-mesh-gradient-', '')],
-    getAll: () => colors,
+    getAll: (name: string) => (name.endsWith('-weights') ? weights : colors),
   } as unknown as StylePropertyMapReadOnly;
 
   new MeshGradientPaintlet().paint(recordingContext(strips), { width, height }, properties);
@@ -78,6 +78,36 @@ describe('MeshGradientPaintlet', () => {
 
     expect(first('0.627955/0.224863/0.125846')).toBe('#ff0000');
     expect(first('0.85/-0.35/0.25')).toMatch(/^#00ff[0-9a-f]{2}$/);
+  });
+
+  describe('weights', () => {
+    const corners = ['0.2/0/0', '0.8/0/0', '0.2/0/0', '0.8/0/0'];
+    const row = (weights: number[]) => render(corners, { columns: 2 }, weights).slice(0, 2).flatMap(({ stops }) => stops.map(([, color]) => color));
+
+    it('gives a heavier colour more of the way to its neighbours', () => {
+      const [even, dark, light] = [[], [3, 1, 3, 1], [1, 3, 1, 3]].map(row);
+
+      // The middle, where equal weights meet halfway.
+      expect(dark[4] < even[4]).toBe(true);
+      expect(light[4] > even[4]).toBe(true);
+    });
+
+    it('leaves the colours at the points as they are', () => {
+      const [even, heavy] = [[], [5, 1, 5, 1]].map(row);
+
+      expect([heavy[0], heavy[9]]).toEqual([even[0], even[9]]);
+    });
+
+    it('counts missing weights as 1 and compares weights only with each other', () => {
+      expect(row([1])).toEqual(row([]));
+      expect(row([1, 1, 1, 1])).toEqual(row([]));
+      expect(row([2, 2, 2, 2])).toEqual(row([]));
+    });
+
+    it('limits extreme weights', () => {
+      expect(row([0, 1, -4, 1])).toEqual(row([0.1, 1, 0.1, 1]));
+      expect(row([99, 1, 99, 1])).toEqual(row([10, 1, 10, 1]));
+    });
   });
 
   it('covers the element up to its edges, however far it is warped', () => {
