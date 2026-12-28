@@ -9,7 +9,6 @@ export function Catalog() {
 	const [query, setQuery] = useState('');
 	const [filter, setFilter] = useState<EcosystemFilter>('all');
 	const groups = useMemo(() => groupLibraries(libraries, filter, query), [filter, query]);
-
 	const reset = () => {
 		setQuery('');
 		setFilter('all');

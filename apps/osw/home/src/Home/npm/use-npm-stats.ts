@@ -7,8 +7,10 @@ export function useNpmStats(name: string | undefined): NpmStats | undefined {
 
 	useEffect(() => {
 		if (!name) return;
+
 		let active = true;
 		fetchNpmStats(name).then((result) => active && setStats(result));
+
 		return () => {
 			active = false;
 		};

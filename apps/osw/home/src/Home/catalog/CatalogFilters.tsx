@@ -12,7 +12,6 @@ interface CatalogFiltersProps {
 const chipBase = 'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors';
 const chipAllOn = 'border-transparent bg-linear-to-r from-primary-550 to-secondary-550 text-white shadow-sm shadow-secondary-500/25';
 const chipOff = 'border-neutral-40 bg-white text-neutral-660 hover:border-secondary-240 hover:text-neutral-900';
-
 const countFor = (filter: EcosystemFilter) =>
 	filter === 'all' ? libraries.length : libraries.filter((lib) => lib.ecosystem === filter).length;
 
@@ -27,6 +26,7 @@ export function CatalogFilters({ query, onQueryChange, filter, onFilterChange }:
 			<div role="group" aria-label="Filter by ecosystem" className="flex flex-wrap gap-2">
 				{chips.map((chip) => {
 					const active = filter === chip.id;
+
 					return (
 						<button
 							key={chip.id}

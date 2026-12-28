@@ -4,8 +4,8 @@ import { withModuleFederation } from '@nx/module-federation/webpack';
 import { configureDevServer, configureExtensions, configureWarnings, oswShared, overrideMiniCssPluginOptions, overrideTsCompilerOptions } from '@osw/build';
 
 export default composePlugins(
-  withNx({extractCss: false}),
-  withReact({generateIndexHtml: false}),
+  withNx({ extractCss: false }),
+  withReact({ generateIndexHtml: false }),
   withModuleFederation({
     name: 'osw/home',
     // Bundles its own copy of the stateless kits (@osw/react, @osw/docs), like the docs remotes
@@ -17,7 +17,7 @@ export default composePlugins(
     dts: false,
     library: { type: 'module' }
   }),
-  (config, ctx) => {
+  (config) => {
     // Ignore source map warnings from 3rd party libraries
     configureWarnings(config);
 
@@ -26,7 +26,7 @@ export default composePlugins(
 
     // Disable emitting CSS files for Module Federation builds
     // as CSS is injected via JS at runtime
-    overrideMiniCssPluginOptions(config, {runtime: false});
+    overrideMiniCssPluginOptions(config, { runtime: false });
 
     // Override TypeScript compiler options for modern JavaScript output
     overrideTsCompilerOptions(config);
