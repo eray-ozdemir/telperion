@@ -6,19 +6,13 @@ import type { CSSProperties } from 'react';
  * `--tp-*()` drop the declaration and keep the fallback.
  */
 
-/** Animated PAL gradient in the osw brand colors */
+/** Drifting mesh gradient in the osw brand colors; `hero-mesh-drift` is in docs.css */
 export const heroVisualStyle = {
-	backgroundImage: '--tp-pal-gradient()',
-	animation: '--tp-pal-gradient-animation(24s)',
-	'--tp-pal-gradient-color-1': '#6366f1',
-	'--tp-pal-gradient-color-2': '#8b5cf6',
-	'--tp-pal-gradient-color-3': '#14b8a6',
-	'--tp-pal-gradient-color-4': '#f59e0b',
-	'--tp-pal-gradient-complexity': 7,
-	'--tp-pal-gradient-seed': 42,
-	// Additive modes (`screen`, `lighter`) wash these brand colors out to white
-	'--tp-pal-gradient-composite-points': 'source-over',
-	'--tp-pal-gradient-composite-lines': 'soft-light',
+	backgroundImage: '--tp-mesh-gradient()',
+	animation: 'hero-mesh-drift 30s linear infinite',
+	'--tp-mesh-gradient-colors': '#6366f1, #8b5cf6, #14b8a6, #8b5cf6, #f59e0b, #6366f1, #14b8a6, #6366f1, #8b5cf6',
+	'--tp-mesh-gradient-columns': 3,
+	'--tp-mesh-gradient-warp': 0.9,
 } as CSSProperties;
 
 /** Faint low-poly backdrop behind the hero */

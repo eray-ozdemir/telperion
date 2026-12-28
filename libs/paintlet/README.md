@@ -61,6 +61,8 @@ Apply the ripple effect using the custom CSS function:
 }
 ```
 
+The function returns a transparent image until the paintlet's worklet is loaded, then the paintlet appears. Use it instead of a bare `paint(tp-ripple)`: Chrome can leave an element blank for good when it uses `paint()` before the worklet is loaded.
+
 ### Available Paintlets
 
 #### Ripple
@@ -109,127 +111,87 @@ Creates an animated rain effect with customizable raindrops.
 }
 ```
 
-#### PAL Gradient (Points And Lines)
+#### Mesh Gradient
 
-Creates organic, flowing gradients with multiple colors using a three-layer rendering approach: a conic gradient base, radial gradients at animated points, and linear gradients connecting them.
+A grid of colours whose points are pushed out of place, with the colours flowing smoothly between them along the bent grid lines. Colours are mixed in OKLab, so neighbours stay clean in between instead of turning grey.
 
 **Custom Properties:**
-- `--tp-pal-gradient-complexity`: Number of points (default: `5`, affects circle sizes inversely)
-- `--tp-pal-gradient-seed`: Random seed for generation (default: `0`)
-- `--tp-pal-gradient-composite-points`: Blend mode for points (default: `screen`)
-- `--tp-pal-gradient-composite-lines`: Blend mode for connecting lines (default: `lighter`)
-- `--tp-pal-gradient-frame`: Animation frame from 0 to 100 for circular motion (default: `0`)
-- `--tp-pal-gradient-color-1` through `--tp-pal-gradient-color-10`: Individual color variables (default: `none`)
+- `--tp-mesh-gradient-colors`: Comma-separated colours of the grid points, row by row; `var()` and `color-mix()` work as items (default: 3 × 3 colours)
+- `--tp-mesh-gradient-columns`: Colours per row, at least 2 (default: `3`)
+- `--tp-mesh-gradient-warp`: How far the points leave the regular grid, 0 to 1 (default: `0.6`)
+- `--tp-mesh-gradient-seed`: Seed of the point positions (default: `1`)
+- `--tp-mesh-gradient-offset`: Moves the points around their place; `1` is one full turn (default: `0`)
+- `--tp-mesh-gradient-step`: Height in px of the strips the mesh is painted with; larger is cheaper but coarser (default: `4`)
 
-**Usage with Function Arguments:**
+The number of rows follows from the number of colours and columns. If the last row is incomplete, the last colour fills it up. The border points only slide along their own edge, so the mesh always covers the whole element. A grid needs at least three columns and three rows to have a point that moves in both directions; with two rows and two columns nothing moves.
 
-Pass colors as function arguments (up to 10 colors supported):
-
-> ⚠️ Function arguments rely on `paint()` argument support, which Chrome still ships behind
-> **Experimental Web Platform features** (`chrome://flags`). Without it the arguments are
-> ignored and the default colors are used, so prefer the CSS variables below for production.
+**Example:**
 
 ```css
-.pal-gradient {
-  background-image: --tp-pal-gradient(#667eea, #764ba2, #f093fb, #4facfe);
-  --tp-pal-gradient-complexity: 7;
-  --tp-pal-gradient-seed: 42;
+@keyframes mesh-drift {
+  to { --tp-mesh-gradient-offset: 1; }
+}
+
+.hero {
+  background-color: #8338ec;
+  background-image: --tp-mesh-gradient();
+  animation: mesh-drift 30s linear infinite;
+  --tp-mesh-gradient-colors:
+    #ff006e, #8338ec, #3a86ff,
+    #ffbe0b, #fb5607, #06ffa5,
+    #3a86ff, #ff006e, #8338ec;
+  --tp-mesh-gradient-columns: 3;
 }
 ```
 
-**Usage with CSS Variables (recommended):**
+There is no built-in animation: every property is registered with a type, so CSS animations and transitions interpolate it. `--tp-mesh-gradient-offset` loops seamlessly from `0` to `1` with `linear` timing. `--tp-mesh-gradient-colors` interpolates colour by colour when both ends have the same number of colours, otherwise it switches halfway.
 
-Use CSS custom properties; this works in every [supported browser](#browser-support):
+**Opaque:** The alpha of a colour is ignored. Use `opacity` or `mask-image` on the element to let something shine through.
+
+**Cost:** The drawing cost grows with the element's height, the number of columns and a smaller `--tp-mesh-gradient-step`. For a large animated background, raise the step to `6` or `8` and prefer fewer columns.
+
+#### PAL Gradient (Points And Lines)
+
+Sharp creases that catch the light, like folded paper or layered glass. Points are scattered over the element and a line runs through each pair of neighbours. Every line is a crease: on one side its colour starts sharply and fades out.
+
+**Custom Properties:**
+- `--tp-pal-gradient-colors`: Comma-separated colours, the sheet first and then the creases, which take turns; give at least two (default: `#667eea, #764ba2, #f093fb, #4facfe`)
+- `--tp-pal-gradient-lines`: Number of creases, at most 60 (default: `6`)
+- `--tp-pal-gradient-seed`: Seed of the point positions (default: `4`)
+- `--tp-pal-gradient-depth`: Strength of the colour at the crease, 0 to 1 (default: `0.7`)
+- `--tp-pal-gradient-spread`: How far the colour reaches, as a fraction of the element's diagonal (default: `0.6`)
+- `--tp-pal-gradient-drift`: How far the points move around their place, as a fraction of the element (default: `0.12`)
+- `--tp-pal-gradient-offset`: Moves the points around their place; `1` is one full turn (default: `0`)
+- `--tp-pal-gradient-blend`: Composite operation of the creases: `source-over`, `lighter`, `screen`, `multiply`, `overlay`, `soft-light` or `difference` (default: `source-over`)
+
+**Example:**
 
 ```css
-.pal-gradient-vars {
+@keyframes fold {
+  to { --tp-pal-gradient-offset: 1; }
+}
+
+.hero {
+  background-color: #0b1a2e;
   background-image: --tp-pal-gradient();
-  --tp-pal-gradient-color-1: #667eea;
-  --tp-pal-gradient-color-2: #764ba2;
-  --tp-pal-gradient-color-3: #f093fb;
-  --tp-pal-gradient-color-4: #4facfe;
-  --tp-pal-gradient-complexity: 7;
-  --tp-pal-gradient-seed: 42;
+  animation: fold 40s linear infinite;
+  --tp-pal-gradient-colors: #0b1a2e, #1b6ca8, #420039, #d72638;
+  --tp-pal-gradient-lines: 7;
 }
 ```
 
-**Animated Example:**
+There is no built-in animation: animate any property with CSS. `--tp-pal-gradient-offset` loops seamlessly from `0` to `1` with `linear` timing. A transparent first colour leaves the element's own background visible under the creases.
 
-```css
-.animated-pal {
-  background-image: --tp-pal-gradient();
-  animation: --tp-pal-gradient-animation(10s);
-  --tp-pal-gradient-color-1: #ff006e;
-  --tp-pal-gradient-color-2: #8338ec;
-  --tp-pal-gradient-color-3: #3a86ff;
-  --tp-pal-gradient-color-4: #06ffa5;
-  --tp-pal-gradient-complexity: 8;
-  --tp-pal-gradient-seed: 15;
-  --tp-pal-gradient-composite-points: screen;
-  --tp-pal-gradient-composite-lines: lighter;
-}
-```
+**Upgrading from the earlier PAL gradient:** the look is new, so check it by eye. The old one mixed blurred circles and full-size gradients, which washed out to white with its default settings; for soft, flowing colours use the [mesh gradient](#mesh-gradient) instead.
 
-**Advanced Blend Modes:**
-
-Experiment with different composite operations for unique effects:
-
-```css
-.custom-blend {
-  background-image: --tp-pal-gradient(#ffd3e1, #c8b6ff, #b8e0ff);
-  --tp-pal-gradient-composite-points: lighten;
-  --tp-pal-gradient-composite-lines: color-dodge;
-}
-```
-
-**Animating Colors:**
-
-Create dynamic color transitions by animating the color variables:
-
-```css
-.color-morphing {
-  background-image: --tp-pal-gradient();
-  animation: color-shift 5s infinite alternate;
-}
-
-@keyframes color-shift {
-  0% {
-    --tp-pal-gradient-color-1: #667eea;
-    --tp-pal-gradient-color-2: #764ba2;
-    --tp-pal-gradient-color-3: #f093fb;
-  }
-  100% {
-    --tp-pal-gradient-color-1: #ff006e;
-    --tp-pal-gradient-color-2: #8338ec;
-    --tp-pal-gradient-color-3: #3a86ff;
-  }
-}
-```
-
-**Combining Animations:**
-
-Combine point movement with color transitions for mesmerizing effects:
-
-```css
-.full-animation {
-  background-image: --tp-pal-gradient();
-  animation: 
-    --tp-pal-gradient-animation(10s),
-    color-pulse 8s infinite alternate;
-  --tp-pal-gradient-complexity: 8;
-}
-
-@keyframes color-pulse {
-  0%, 100% {
-    --tp-pal-gradient-color-1: #667eea;
-    --tp-pal-gradient-color-2: #764ba2;
-  }
-  50% {
-    --tp-pal-gradient-color-1: #ff6b9d;
-    --tp-pal-gradient-color-2: #c44569;
-  }
-}
-```
+| Before | Now |
+| --- | --- |
+| `--tp-pal-gradient-color-1` … `-10` | `--tp-pal-gradient-colors: <list>` |
+| `--tp-pal-gradient(#667eea, …)` | `--tp-pal-gradient()` with `--tp-pal-gradient-colors` |
+| `--tp-pal-gradient-complexity` | `--tp-pal-gradient-lines` |
+| `--tp-pal-gradient-composite-points`, `-composite-lines` | `--tp-pal-gradient-blend` |
+| `--tp-pal-gradient-frame` (0 to 100) | `--tp-pal-gradient-offset` (0 to 1) |
+| `animation: --tp-pal-gradient-animation(10s)` | your own `@keyframes` on `--tp-pal-gradient-offset` |
 
 #### Plexus
 
@@ -320,7 +282,7 @@ Animating `--tp-ribbon-twist` or `--tp-ribbon-wave` changes how much the band tu
 
 By default a paintlet's worklet is serialized into a `blob:` URL and loaded with `CSS.paintWorklet.addModule()`. A page whose policy allows scripts only from its own origin (`script-src 'self'`, no `blob:`) blocks that, and the paintlet draws nothing. Serve the worklet files from the page's origin instead:
 
-1. **Ship the worklet files.** The package contains one self-contained ES module per built-in paintlet (no imports), named after its paint name: `worklets/tp-check.js`, `worklets/tp-low-poly-mesh.js`, `worklets/tp-pal-gradient.js`, `worklets/tp-plexus.js`, `worklets/tp-rain.js`, `worklets/tp-ripple.js`. Copy them into a folder your app serves with the package's `tp-paintlet` command, for example in a script that runs before the build:
+1. **Ship the worklet files.** The package contains one self-contained ES module per built-in paintlet (no imports), named after its paint name: `worklets/tp-check.js`, `worklets/tp-low-poly-mesh.js`, `worklets/tp-mesh-gradient.js`, `worklets/tp-pal-gradient.js`, `worklets/tp-plexus.js`, `worklets/tp-rain.js`, `worklets/tp-ribbon.js`, `worklets/tp-ripple.js`. Copy them into a folder your app serves with the package's `tp-paintlet` command, for example in a script that runs before the build:
 
    ```json
    {
