@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import * as ts from 'typescript';
+import { entryReadme } from './readme';
 import { firstParagraph } from './text';
 import type { ApiSymbol, EntryApi, Library } from './types';
 
@@ -75,6 +76,7 @@ export function libraryApi(program: ts.Program, workspaceRoot: string, library: 
 	return exported
 		.map(({ entry, symbols }) => ({
 			importPath: entry.importPath,
+			readme: entryReadme(workspaceRoot, `libs/${library.id}`, entry.file.replace(/\\/g, '/')),
 			symbols: symbols
 				.filter((symbol) => owners.get(symbol.resolved) === entry.importPath)
 				.map(({ name, kind, summary }) => ({ name, kind, summary })),

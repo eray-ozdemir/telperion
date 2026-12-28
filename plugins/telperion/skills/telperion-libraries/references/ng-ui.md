@@ -10,6 +10,8 @@ Keywords: angular, angular-ui, ui, components, forms, tailwind, tailwindcss, sec
 
 ## `@telperion/ng-ui/form/field`
 
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-ui/form/field/README.md
+
 - `BaseFieldComponent` *class* — The base of every field (`tui-field`, `tui-check-field`, `tui-check-group`, `tui-choice-field`): a label and a hint, and the state of the control it shows (errors, pristine, touched, required, focus), read from the projected `ngModel`. It decides when the error shows and what describes the control.
 - `CheckFieldComponent` *class* — A checkbox (or radio) with its label text next to it, and an info line under it.
 - `CheckGroupComponent` *class* — Labelled group of `tui-check-field`s: a fieldset whose legend looks like the label of a `tui-field`, with an optional hint under the group.
@@ -38,6 +40,8 @@ Keywords: angular, angular-ui, ui, components, forms, tailwind, tailwindcss, sec
 - `SelectFocusWatcherDirective` *class* — Tells a field when a `<tp-select>` (`@telperion/elements/select`) or a `<tp-fan>` (`@telperion/elements/fan`) has focus. Their focus sits on the combobox inside the element's shadow root, so the host sees `focusin` / `focusout` (which bubble out of it) rather than its own `focus` / `blur`.
 
 ## `@telperion/ng-ui/pager`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-ui/pager/README.md
 
 - `PagerComponent` *class* — Previous and next buttons for a `PagedQuery` of `@telperion/ng-pack/pagination`, with where the list stands between them (`Page 2 of 5 · 112 in all`). The buttons set the query's page; the summary and their disabled states follow the page the server answered (`null` before it did).
 - `PagerSummary` *interface* — Where a pager stands, for its summary

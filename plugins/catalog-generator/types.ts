@@ -24,6 +24,8 @@ export interface ApiSymbol {
 /** Public API of one entry point */
 export interface EntryApi {
 	importPath: string;
+	/** Workspace-relative README of the entry point, when it has one of its own */
+	readme?: string;
 	symbols: ApiSymbol[];
 }
 
