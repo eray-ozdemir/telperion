@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components';
 import { html, nothing } from 'lit';
+import { cssExampleStory } from '../../examples/css-example';
+import * as examples from '../../examples/mesh-gradient';
 import './mesh-gradient.paintlet';
 
 /**
@@ -170,3 +172,38 @@ export const HoverTransition = story('A plain transition instead of an animation
     }
   `,
 });
+
+// Techniques: one stylesheet each, to copy as it is
+export const Lava = cssExampleStory(meta, examples.lava);
+export const DayAndNight = cssExampleStory(meta, examples.dayAndNight);
+export const ScrollPalette = cssExampleStory(meta, examples.scrollPalette);
+export const Loader = cssExampleStory(meta, examples.loader);
+
+// In a user interface
+export const PageHero = cssExampleStory(meta, examples.pageHero);
+export const GradientText = cssExampleStory(meta, examples.gradientText);
+export const GradientBorder = cssExampleStory(meta, examples.gradientBorder);
+export const Glow = cssExampleStory(meta, examples.glow);
+export const Button = cssExampleStory(meta, examples.button);
+export const Avatars = cssExampleStory(meta, examples.avatars);
+
+/** Order of the stories; the first one is the preview on the docs site. */
+export const __namedExportsOrder = [
+  'Drift',
+  'Pastel',
+  'Ember',
+  'FourCorners',
+  'Warp',
+  'Weights',
+  'HoverTransition',
+  'Lava',
+  'DayAndNight',
+  'ScrollPalette',
+  'Loader',
+  'PageHero',
+  'GradientText',
+  'GradientBorder',
+  'Glow',
+  'Button',
+  'Avatars',
+];

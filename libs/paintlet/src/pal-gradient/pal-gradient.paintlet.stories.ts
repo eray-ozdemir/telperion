@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/web-components';
 import { html, nothing } from 'lit';
+import { cssExampleStory } from '../../examples/css-example';
+import '../mesh-gradient';
+import * as examples from '../../examples/pal-gradient';
 import { PalGradientPaintlet } from './pal-gradient.paintlet';
 
 /**
@@ -159,3 +162,33 @@ export const Unfold = story('`--tp-pal-gradient-depth` back and forth: the creas
   animation: 'pal-unfold 5s ease-in-out infinite alternate',
   css: '@keyframes pal-unfold { from { --tp-pal-gradient-depth: 0; } to { --tp-pal-gradient-depth: 0.9; } }',
 });
+
+// Techniques: one stylesheet each, to copy as it is
+export const BreathingLight = cssExampleStory(meta, examples.breathingLight);
+export const Seasons = cssExampleStory(meta, examples.seasons);
+export const ScrollUnfold = cssExampleStory(meta, examples.scrollUnfold);
+export const HoverFold = cssExampleStory(meta, examples.hoverFold);
+
+// In a user interface
+export const OverMesh = cssExampleStory(meta, examples.overMesh);
+export const FacetedText = cssExampleStory(meta, examples.facetedText);
+export const Invitation = cssExampleStory(meta, examples.invitation);
+export const Gems = cssExampleStory(meta, examples.gems);
+
+/** Order of the stories; the first one is the preview on the docs site. */
+export const __namedExportsOrder = [
+  'Glass',
+  'Paper',
+  'Night',
+  'Shards',
+  'Foil',
+  'Unfold',
+  'BreathingLight',
+  'Seasons',
+  'ScrollUnfold',
+  'HoverFold',
+  'OverMesh',
+  'FacetedText',
+  'Invitation',
+  'Gems',
+];

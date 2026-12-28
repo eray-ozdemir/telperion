@@ -289,6 +289,131 @@ Animating `--tp-ribbon-twist` or `--tp-ribbon-wave` changes how much the band tu
 
 **Cost:** Each strand is one stroke with its own gradient, so the drawing cost grows with `--tp-ribbon-lines`. For a solid-looking band, fewer thick strands look the same as many thin ones and are cheaper.
 
+## Animating and Recipes
+
+The mesh gradient, the PAL gradient and the ribbon have no built-in animation. Their properties are registered with a type, so plain CSS animates them. The examples below use the mesh gradient; each has a live version, and the PAL gradient its own, in the Storybook stories and on the docs site.
+
+### Ways to animate
+
+**Loop:** run the offset from `0` to `1` with `linear` timing; the end meets the start.
+
+```css
+@keyframes drift {
+  to { --tp-mesh-gradient-offset: 1; }
+}
+
+.hero {
+  background-image: --tp-mesh-gradient();
+  animation: drift 30s linear infinite;
+}
+```
+
+**Several at once:** give each property its own `@keyframes` and duration. With different durations the picture hardly ever repeats.
+
+```css
+@keyframes bend {
+  from { --tp-mesh-gradient-warp: 0.4; }
+  to { --tp-mesh-gradient-warp: 1; }
+}
+
+.lava {
+  background-image: --tp-mesh-gradient();
+  animation:
+    drift 24s linear infinite,
+    bend 9s ease-in-out infinite alternate;
+}
+```
+
+**On hover:** a transition on the property itself.
+
+```css
+.button {
+  background-image: --tp-mesh-gradient();
+  --tp-mesh-gradient-columns: 2;
+  --tp-mesh-gradient-colors: #4338ca, #be185d, #1d4ed8, #6d28d9;
+  --tp-mesh-gradient-weights: 1, 0.3, 1, 1;
+  transition: --tp-mesh-gradient-weights 0.5s;
+}
+
+.button:is(:hover, :focus-visible) {
+  --tp-mesh-gradient-weights: 1, 10, 1, 1;
+}
+```
+
+**With the scroll position:** `animation-timeline` replaces time, without JavaScript.
+
+```css
+.page {
+  background-image: --tp-mesh-gradient();
+  animation: drift linear;
+  animation-timeline: scroll();
+}
+```
+
+What each property does when it is animated:
+
+| Property | Effect |
+| --- | --- |
+| `--tp-mesh-gradient-offset` | The colours flow around their places |
+| `--tp-mesh-gradient-colors` | One palette blends into another |
+| `--tp-mesh-gradient-weights` | Single colours grow and shrink |
+| `--tp-mesh-gradient-warp` | A regular grid bends and straightens |
+| `--tp-pal-gradient-offset` | The folds turn and slide |
+| `--tp-pal-gradient-colors` | The sheet and the creases change colour |
+| `--tp-pal-gradient-depth` | The folds appear in a flat sheet |
+| `--tp-pal-gradient-spread` | The light widens from the creases |
+| `--tp-pal-gradient-drift` | The folds move away from their places |
+
+The `seed` of both jumps at random on every frame, and `columns`, `lines` and `blend` switch abruptly, so leave these still.
+
+### Things to make
+
+A paintlet is a normal CSS image, so it goes wherever a background does:
+
+```css
+/* Text */
+.headline {
+  color: transparent;
+  background-image: --tp-mesh-gradient();
+  background-clip: text;
+}
+
+/* Border */
+.card {
+  border: 4px solid transparent;
+  background:
+    linear-gradient(#111827, #111827) padding-box,
+    --tp-mesh-gradient() border-box;
+}
+
+/* Two paintlets: folded glass over a mesh */
+.glass {
+  background-image: --tp-pal-gradient(), --tp-mesh-gradient();
+  --tp-pal-gradient-colors: transparent, #ffffff, #1e1b4b;
+  --tp-pal-gradient-depth: 0.4;
+}
+
+/* A different picture per person: <span class="avatar" data-seed="42"> */
+.avatar {
+  border-radius: 50%;
+  background-image: --tp-mesh-gradient();
+  --tp-mesh-gradient-seed: attr(data-seed type(<number>), 1);
+}
+```
+
+### Good manners
+
+- Stop large movements for people who ask for it:
+
+  ```css
+  @media (prefers-reduced-motion: reduce) {
+    .hero { animation: none; }
+  }
+  ```
+
+- An animated paintlet is painted again on every frame. Keep animated areas few, and raise `--tp-mesh-gradient-step` on large ones.
+- Chrome does not run paint worklets inside links. Put the paintlet on an element next to or around the `<a>`, not in it.
+
 ## Strict Content-Security-Policy
 
 By default a paintlet's worklet is serialized into a `blob:` URL and loaded with `CSS.paintWorklet.addModule()`. A page whose policy allows scripts only from its own origin (`script-src 'self'`, no `blob:`) blocks that, and the paintlet draws nothing. Serve the worklet files from the page's origin instead:
