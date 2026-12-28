@@ -518,7 +518,7 @@ deltaE('#d9302f', '#008a17', 'deutan'); // …much closer for a deuteranope
 
 ### Crypto
 
-Web Crypto helpers that run in browsers (secure contexts), Node.js 19+, Deno, Bun and workers, and a SHA-256 for large contents that needs no Web Crypto.
+Web Crypto helpers that run in browsers (secure contexts), Node.js 19+, Deno, Bun and workers, random codes for people to read, and a SHA-256 for large contents that needs no Web Crypto.
 
 #### [Get Subtle](https://open-source.telperion.tr/js-utils/crypto/get-subtle)
 Returns `crypto.subtle`, or throws an error that says why it is missing (browsers expose it only on HTTPS and `localhost`).
@@ -551,6 +551,16 @@ const last = await jwtChain.fold(jwts, { key: ROOT_KEY_BASE64, kid: 'root' }, (s
   key: String(link.claims['key'] ?? signer.key),
   kid: link.claims['sub'] as string | undefined,
 }));
+```
+
+#### [Random Code](https://open-source.telperion.tr/js-utils/crypto/random-code)
+A random code for people to read, print or type, with every character of the alphabet equally likely. The default `READABLE_ALPHABET` has 21 lower-case letters and digits that nobody takes for one another on paper. Needs no secure context. A short code can be guessed (9 readable characters are about 40 bits): limit the attempts, and use a long random token for secrets.
+
+```typescript
+import { randomCode } from "@telperion/js-utils/crypto";
+
+randomCode(9);               // e.g. 'k7xw3mhc9'
+randomCode(6, '0123456789'); // e.g. '402913'
 ```
 
 #### [SHA-256](https://open-source.telperion.tr/js-utils/crypto/sha256)
@@ -679,6 +689,20 @@ connected(["0,0", "1,0", "3,0"], beside); // false: "3,0" is apart
 ```
 
 ### Grid
+
+#### [Cells Path](https://open-source.telperion.tr/js-utils/grid/cells-path)
+One SVG path for the filled cells of a square grid, a unit per cell, with a rectangle for each horizontal run. Needs no DOM, so an `<svg>`, a canvas (`Path2D`) and a PDF made on a server can share it. For QR codes, pixel icons and game boards.
+
+```typescript
+import { cellsPath } from "@telperion/js-utils/grid";
+import QRCode from "qrcode";
+
+const { modules } = QRCode.create("https://example.com", { errorCorrectionLevel: "Q" });
+const path = cellsPath(modules.size, (x, y) => !!modules.get(y, x));
+const extent = modules.size + 2 * 4; // the white frame scanners need, 4 cells on each side
+
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 ${extent} ${extent}" shape-rendering="crispEdges"><path fill="#fff" d="M-4-4h${extent}v${extent}h-${extent}z"/><path d="${path}"/></svg>`;
+```
 
 #### [Grid Map](https://open-source.telperion.tr/js-utils/grid/grid-map)
 An immutable map of values on a 2D grid of whole-number cells (`x` to the right, `y` down): a collection like `Map`, with the grid's own questions. Built on `KeyedMap`, cells keyed as `"x,y"`.
