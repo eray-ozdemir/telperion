@@ -89,8 +89,8 @@ describe("<tp-fan> selection", () => {
     it("keeps the selection when the selected option is picked again", async () => {
       const { fan, option } = await setup(`<tp-fan aria-label="Size" value="m">${SIZES}</tp-fan>`);
 
-      fan.deselectOption(option("m"));
-      fan.toggleOption(option("m"));
+      fan.deselect(option("m").value);
+      fan.toggle(option("m").value);
       await settle();
 
       expect(fan.value).toBe("m");

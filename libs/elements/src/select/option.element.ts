@@ -2,7 +2,16 @@ import { css, type PropertyValues, ReactiveElement } from "lit";
 import { property, state } from "lit/decorators.js";
 import { consume, ContextRoot } from "@lit/context";
 
-import { ACTIVE_OPTION, ACTIVE_VISIBLE, REGISTER_OPTION, SCROLLS_ACTIVE_OPTION, SHOULD_REGISTER_TO_SELECT, UNREGISTER_OPTION } from "./internal-props";
+import {
+  ACTIVE_OPTION,
+  ACTIVE_VISIBLE,
+  OPTION_CHANGED,
+  REGISTER_OPTION,
+  SCROLLS_ACTIVE_OPTION,
+  SELECTED_VALUES,
+  SHOULD_REGISTER_TO_SELECT,
+  UNREGISTER_OPTION,
+} from "./internal-props";
 import { type OptionHost, optionHostContext } from "./option-host";
 import { adoptDocumentStyles } from "@telperion/dom-utils/style/adopt-document-styles";
 import { withSignals } from "@telperion/lit-kit/with-signals";
@@ -177,7 +186,24 @@ export class OptionElement extends withSignals(ReactiveElement) {
 
   /** `aria-label`, watched: the copy in `<tp-selected-content>` is a named image while it is set. */
   @property({ attribute: "aria-label" })
-  private label: string | null = null;
+  private ariaLabelText: string | null = null;
+
+  /** The `label` attribute: the text that stands for the option where its content does not do (type-ahead, search). */
+  @property({ attribute: "label" })
+  private labelText: string | null = null;
+
+  /**
+   * The text of the option, for type-ahead and for searching in a custom popover: the `label`
+   * attribute, else `aria-label`, else the text content, with white space collapsed.
+   */
+  get label(): string {
+    return (this.labelText ?? this.ariaLabelText ?? this.textContent ?? "").replace(/\s+/g, " ").trim();
+  }
+
+  /** Whether the option's value is selected in its `<tp-select>` (two options with the same value are both). */
+  get selected(): boolean {
+    return this.host?.[SELECTED_VALUES].get().has(this.value) ?? false;
+  }
 
   /**
    * Whether the keyboard points at this option (the combobox's `aria-activedescendant`). Reflected
@@ -219,7 +245,7 @@ export class OptionElement extends withSignals(ReactiveElement) {
     // One with an `aria-label` is an image of that name (the attribute: axe-core reads no internals),
     // since a generic element's label does not count.
     if (!this[SHOULD_REGISTER_TO_SELECT]) {
-      const role = this.label ? "img" : null;
+      const role = this.ariaLabelText ? "img" : null;
 
       this.#internals.role = role;
 
@@ -234,9 +260,7 @@ export class OptionElement extends withSignals(ReactiveElement) {
     // the listbox as having no options. An author's own `role` is left alone.
     if (!this.hasAttribute("role")) this.setAttribute("role", "option");
 
-    const next = this.host?.selectedOptions
-      .get()
-      .some((ref) => ref.deref() === this) ?? false;
+    const next = this.selected;
 
     this.toggleAttribute("selected", next);
     this.#internals.ariaSelected = String(next);
@@ -265,6 +289,11 @@ export class OptionElement extends withSignals(ReactiveElement) {
     if (changed.has("host") && this[SHOULD_REGISTER_TO_SELECT]) {
       (changed.get("host") as OptionHost | undefined)?.[UNREGISTER_OPTION](this);
       this.host?.[REGISTER_OPTION](this);
+    }
+
+    // The host reads the value, the label and `disabled` (which values exist, type-ahead, navigation).
+    if (this[SHOULD_REGISTER_TO_SELECT] && ["value", "disabled", "labelText", "ariaLabelText"].some(key => changed.has(key))) {
+      this.host?.[OPTION_CHANGED](this);
     }
 
     if (changed.has("active") && this.active && this.host?.[SCROLLS_ACTIVE_OPTION]) {

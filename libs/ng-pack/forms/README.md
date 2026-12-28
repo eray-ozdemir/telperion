@@ -432,8 +432,8 @@ also follows the fan when the selected option goes away.
 - The element tells the value it settled on with a `tp-value-settle` event; the accessor compares it
   with the model and sets the control's value (`emitModelToViewChange: false`) when they differ.
 - A written value waits for its option while there is no option at all (options still loading); once
-  options are there, a value none of them has falls back to the first one. Options that arrive
-  together (one `@for`) count as one batch.
+  options are there, a value none of them has falls back to the first one, until an option with it
+  arrives. Options that arrive together (one `@for`) count as one batch.
 - `required` only fails while the fan has no option, as it then has no value.
 
 ## `RangeValueAccessorDirective`

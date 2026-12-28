@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/web-components";
-import { html } from "lit";
+import { html, render } from "lit";
 
 import "./select.element";
 import "./option.element";
@@ -62,7 +62,7 @@ const demoStyles = html`
       font-family: system-ui, sans-serif;
       min-width: 12rem;
     }
-    tp-select::part(button) {
+    tp-select::part(control) {
       padding: 0.4rem 0.75rem;
       border: 1px solid #d4d4d8;
       border-radius: 6px;
@@ -161,8 +161,8 @@ export const Disabled: Story = {
   `,
 };
 
-/** Custom trigger button via `slot="button"`. Embed `<tp-selected-content>` to mirror the selection. */
-export const CustomButton: Story = {
+/** A custom control via `slot="control"`. Embed `<tp-selected-content>` to mirror the selection. */
+export const CustomControl: Story = {
   render: () => html`
     ${demoStyles}
     <style>
@@ -178,7 +178,7 @@ export const CustomButton: Story = {
       }
     </style>
     <tp-select max="infinite">
-      <div slot="button" class="custom-trigger">
+      <div slot="control" class="custom-trigger">
         <span>🍇</span>
         <tp-selected-content></tp-selected-content>
       </div>
@@ -226,7 +226,7 @@ export const CustomPlaceholder: Story = {
  * The options remain children of `<tp-select>`, so they still register with
  * the select context and participate in selection/validation/form submission —
  * they just aren't displayed. Pair it with the programmatic API
- * (`selectOption` / `value`) or with custom UI inside the slot to drive
+ * (`values` / `select()`) or with custom UI inside the slot to drive
  * selection without the default option list.
  *
  * In this demo, the four `<tp-option>`s are kept in context but the panel
@@ -267,7 +267,7 @@ export const CustomPopoverContent: Story = {
           <span>Options are in context but hidden — pick via the button.</span>
           <button @click=${(e: Event) => {
             const select = (e.currentTarget as HTMLElement).closest("tp-select") as SelectElement;
-            select.value = "apple,cherry";
+            select.values = ["apple", "cherry"];
           }}>Pick apple + cherry</button>
         </div>
       </div>
@@ -275,7 +275,85 @@ export const CustomPopoverContent: Story = {
   `,
 };
 
-/** A standalone `<tp-selected-content>` placed outside the trigger acts as a live label. */
+/**
+ * A search field as the control and a custom popover, built only on what `<tp-select>` exposes:
+ * every `<tp-option>` stays registered (selection, form value, keyboard), while the panel shows the
+ * categories that have matches, or the matching options of one category, from `options`,
+ * `activeOption` and `values`. The story's own arrow keys move `activeOption` over the options shown
+ * (it prevents the default, so the select leaves those keys alone); `Enter` picks the active one.
+ */
+export const SearchWithCategories: Story = {
+  render: () => {
+    const cities = [
+      ["Marmara", "Istanbul", "Bursa", "Edirne"],
+      ["Aegean", "Izmir", "Aydin", "Mugla"],
+      ["Central Anatolia", "Ankara", "Konya", "Eskisehir"],
+    ];
+    /** The matches of the search, their categories, and the options shown: those of one category. */
+    const view = (select: SelectElement) => {
+      const query = select.querySelector("input")!.value.trim().toLowerCase();
+      const matches = select.options.filter(option => option.label.toLowerCase().includes(query));
+      const categories = [...new Set(matches.map(option => option.dataset["category"]!))];
+      const chosen = select.dataset["category"];
+      const shown = categories.length === 1 || chosen
+        ? matches.filter(option => option.dataset["category"] === (chosen ?? categories[0]))
+        : [];
+
+      return { matches, categories, chosen, shown };
+    };
+    /** Arrow keys walk the shown options only. */
+    const walk = (e: KeyboardEvent) => {
+      const select = e.currentTarget as SelectElement;
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      const { shown } = view(select);
+
+      if (!step || !select.open || !shown.length) return;
+
+      e.preventDefault();
+      const index = shown.indexOf(select.activeOption!);
+      select.activeOption = shown[Math.min(Math.max(index + step, 0), shown.length - 1)] ?? shown[0]!;
+    };
+    const draw = (select: SelectElement) => {
+      const { matches, categories, chosen, shown } = view(select);
+      const pick = (option: OptionElement) => select.select(option.value);
+
+      render(shown.length
+        ? html`${chosen ? html`<button type="button" class="back" @click=${() => { delete select.dataset["category"]; draw(select); }}>← All regions</button>` : ""}
+          ${shown.map(option => html`<div class="row" ?data-active=${option === select.activeOption} ?data-selected=${select.values.includes(option.value)}
+            @click=${() => pick(option)}>${option.label}</div>`)}`
+        : html`${categories.map(category => html`<button type="button" class="row" @click=${() => { select.dataset["category"] = category; draw(select); }}>
+            ${category} (${matches.filter(option => option.dataset["category"] === category).length})</button>`)}
+          ${categories.length ? "" : html`<div class="row">No city</div>`}`,
+        select.querySelector<HTMLElement>("[slot=popover]")!);
+    };
+    const redraw = (e: Event) => draw(e.currentTarget as SelectElement);
+
+    return html`
+      ${demoStyles}
+      <style>
+        .search { display: flex; gap: 0.25rem; padding: 0.25rem; border: 1px solid #d4d4d8; border-radius: 6px; background: white; }
+        .search input { border: 0; outline: 0; font: inherit; }
+        .row { display: block; inline-size: 100%; text-align: start; padding: 0.3rem 0.75rem; border: 0; background: none; font: inherit; cursor: pointer; }
+        .row[data-active] { outline: 2px solid currentColor; outline-offset: -2px; }
+        .row[data-selected] { background: #e0f2fe; }
+        .back { padding: 0.3rem 0.75rem; border: 0; background: none; cursor: pointer; }
+      </style>
+      <tp-select name="city" toggle-on="none" anchor=".search" @keydown=${{ handleEvent: walk, capture: true }}
+        @focusin=${(e: Event) => { (e.currentTarget as SelectElement).open = true; }}
+        @tp-options-change=${redraw} @tp-active-option-change=${redraw} @change=${redraw} @toggle=${redraw}
+        @input=${(e: Event) => { const select = e.currentTarget as SelectElement; delete select.dataset["category"]; select.open = true; draw(select); }}>
+        <div slot="control" class="search">
+          <tp-selected-content></tp-selected-content>
+          <input placeholder="Search a city" aria-label="City" role="combobox">
+        </div>
+        <div slot="popover"></div>
+        ${cities.map(([category, ...names]) => names.map(name => html`<tp-option value=${name!.toLowerCase()} data-category=${category!}>${name}</tp-option>`))}
+      </tp-select>
+    `;
+  },
+};
+
+/** A standalone `<tp-selected-content>` placed outside the control acts as a live label. */
 export const StandaloneSelectedContent: Story = {
   render: () => html`
     ${demoStyles}
@@ -343,8 +421,8 @@ export const ChangeEvent: Story = {
       const log = (e.currentTarget as HTMLElement)
         .closest(".demo-form")!
         .querySelector("output")!;
-      const labels = e.selectedOptions.map(opt => opt.textContent?.trim() ?? "");
-      const line = `change → value=${JSON.stringify(e.value)}  options=[${labels.join(", ")}]`;
+      const labels = e.selectedOptions.map(opt => opt.label);
+      const line = `change → values=${JSON.stringify(e.values)} added=${JSON.stringify(e.added)} removed=${JSON.stringify(e.removed)} user=${e.userInitiated}  options=[${labels.join(", ")}]`;
       log.textContent = `${line}\n${log.textContent ?? ""}`.trim();
     };
     return html`
@@ -357,7 +435,7 @@ export const ChangeEvent: Story = {
   },
 };
 
-/** Programmatic API: `selectOption` / `deselectOption` / `toggleOption` plus the `value` setter. */
+/** Programmatic API: `select()` / `deselect()` / `toggle()` by value, plus the `values` setter. */
 export const ProgrammaticApi: Story = {
   render: () => {
     const getSelect = (e: Event): SelectElement =>
@@ -369,16 +447,12 @@ export const ProgrammaticApi: Story = {
       <div class="demo-form">
         <tp-select max="infinite" placeholder="Use the buttons">${fruitOptions}</tp-select>
         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <button @click=${(e: Event) => getSelect(e).toggle("apple")}>Toggle apple</button>
           <button @click=${(e: Event) => {
-            const s = getSelect(e);
-            const opt = s.querySelector('tp-option[value="apple"]') as OptionElement;
-            s.toggleOption(opt);
-          }}>Toggle apple</button>
+            getSelect(e).values = ["banana", "cherry"];
+          }}>Set values=[banana, cherry]</button>
           <button @click=${(e: Event) => {
-            getSelect(e).value = "banana,cherry";
-          }}>Set value=banana,cherry</button>
-          <button @click=${(e: Event) => {
-            getSelect(e).value = "";
+            getSelect(e).values = [];
           }}>Clear</button>
         </div>
       </div>
@@ -387,8 +461,8 @@ export const ProgrammaticApi: Story = {
 };
 
 /**
- * The library's default look, without the demo styles: a full-width trigger,
- * a framed panel at least as wide as the trigger and a tinted selection. The
+ * The library's default look, without the demo styles: a full-width control,
+ * a framed panel at least as wide as the control and a tinted selection. The
  * second select overrides a few `--tp-select-*` variables.
  */
 export const DefaultStyles: Story = {

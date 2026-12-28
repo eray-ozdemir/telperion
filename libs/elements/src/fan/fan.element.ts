@@ -4,7 +4,7 @@ import { property } from "lit/decorators.js";
 import { type LogicalAxis, LogicalAxes } from "@telperion/dom-utils/event/logical-axes";
 import { adoptDocumentStyles } from "@telperion/dom-utils/style/adopt-document-styles";
 
-import { ACTIVE_OPTION, SCROLLS_ACTIVE_OPTION } from "../select/internal-props";
+import { ACTIVE_OPTION, SCROLLS_ACTIVE_OPTION, SELECTED_OPTIONS } from "../select/internal-props";
 import { OptionHostElement } from "../select/option-host-element";
 import type { OptionElement } from "../select/option.element";
 import { type SelectedContentSource, selectContext } from "../select/select-context";
@@ -40,7 +40,7 @@ declare global {
      * Accessibility follows the WAI-ARIA APG "select-only combobox" pattern, like `<tp-select>`: the
      * trigger is `role="combobox"` and the strip `role="listbox"` (with `aria-orientation`). Focus
      * stays on the trigger; the arrow keys along the axis, `Home`, `End` and type-ahead move the
-     * active option, `Enter` / `Space` open and pick, `Escape` and `Tab` close. Name it with
+     * active option, `Enter` / `Space` open and pick, `Escape` closes, and the strip closes once the focus leaves the fan. Name it with
      * `<label for>`, a wrapping `<label>`, `aria-label` or `aria-labelledby` on the host.
      *
      * @attr value    - The `value` of the selected `<tp-option>`.
@@ -167,7 +167,7 @@ export class FanElement extends OptionHostElement {
 
   /** Mirrored by the `<tp-selected-content>` in the trigger. There is always a selection: no placeholder. */
   @provide({ context: selectContext })
-  protected readonly selectedContent: SelectedContentSource = { selectedOptions: this.selectedOptions, placeholder: "" };
+  protected readonly selectedContent: SelectedContentSource = { [SELECTED_OPTIONS]: this[SELECTED_OPTIONS], placeholder: "" };
 
   /** Where the strip sits since it opened; the closing strip moves from there. */
   #origin: FanPoint = { x: 0, y: 0 };
@@ -212,12 +212,9 @@ export class FanElement extends OptionHostElement {
     return values[0] ?? null;
   }
 
-  /** The chosen option, else the first enabled one, else the first one: never empty while there are options. */
-  protected override resolveSelection(chosen: readonly WeakRef<OptionElement>[]): readonly WeakRef<OptionElement>[] {
-    return [...chosen.map(ref => ref.deref()), ...this.navigableOptions, ...this.registeredOptions]
-      .filter((option): option is OptionElement => option !== undefined)
-      .slice(0, 1)
-      .map(option => new WeakRef(option));
+  /** The chosen value, else the first enabled option's, else the first option's: never empty while there are options. */
+  protected override resolveValues(values: readonly string[]): readonly string[] {
+    return [...values, ...[...this.navigableOptions, ...this.registeredOptions].map(option => option.value)].slice(0, 1);
   }
 
   get #trigger(): HTMLElement | null {
@@ -229,7 +226,7 @@ export class FanElement extends OptionHostElement {
   }
 
   get #selected(): OptionElement | undefined {
-    return this.selectedOptions.get()[0]?.deref();
+    return this.selectedOptions[0];
   }
 
   /** Spreads the options out from the selected one. No-op without options or while disabled. */
@@ -285,7 +282,6 @@ export class FanElement extends OptionHostElement {
         aria-invalid=${this.hostInvalid ?? nothing}
         .ariaDescribedByElements=${FanElement.referenced(this, this.hostDescribedBy)}
         .ariaActiveDescendantElement=${this.open ? this[ACTIVE_OPTION].get() : null}
-        @keydown=${this.handleKeydown}
         @pointerdown=${this.hideActive}
         @focus=${this.handleFocus}
         @click=${this.togglePopover}>

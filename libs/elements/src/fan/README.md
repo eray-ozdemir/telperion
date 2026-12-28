@@ -131,15 +131,17 @@ The frame comes from the palette too (`--tp-color-white`, `--tp-color-contrast`,
 | `name`     | `name`     |            | Form field name.                                                                    |
 | `disabled` | `disabled` | `false`    | Non-interactive; left out of the form.                                              |
 | `required` | `required` | `false`    | Without any option, `valueMissing`.                                                 |
-| `open`     | `open`     | `false`    | Reflects whether the options are spread out (read-only).                            |
+| `open`     | `open`     | `false`    | Whether the options are spread out; writing it spreads or folds them.               |
 | `color`    | `color`    | `contrast` | Palette token of the selection tint: `contrast`, `primary`, `secondary`, `tertiary`, `quaternary`, `success`, `danger`, `warning`, `neutral` or your own (see [Colors](#colors)). |
 | `shade`    | `shade`    | `500`      | `0`–`1000`: lightens (below `500`) or darkens (above) `color`.                      |
 | `mixer`    | `mixer`    | `none`     | `none`, `black` or `white`, derived from `shade` (read-only).                       |
 
 | Member                                   | Description                                                                 |
 | ---------------------------------------- | --------------------------------------------------------------------------- |
-| `selectedOptions: Signal<WeakRef<…>[]>`  | Read-only signal of the selection (one option, or none without options).    |
-| `selectOption(option)`                   | Selects an option.                                                          |
+| `values: readonly string[]` / `value`    | The selected value (one, or none without options). Writing it selects it; a value no option carries falls back to the first option until one does. |
+| `selectedOptions: readonly OptionElement[]` | The selected option(s).                                                  |
+| `select(value)` / `toggle(value)`        | Selects a value.                                                            |
+| `options` / `activeOption`               | The registered options and the active one, as on `<tp-select>` (shared base class `OptionHostElement`). |
 | `showPopover()` / `hidePopover()` / `togglePopover()` | Spread the options out / fold them up; no-op without options. |
 | `internals` / `form` / `validity` / …    | Standard form-associated surface from `ElementInternals`.                   |
 | `checkValidity()` / `reportValidity()`   | Standard form validity helpers.                                             |
@@ -163,7 +165,7 @@ Focus stays on the trigger (`role="combobox"`); the strip is a `role="listbox"`.
 | `Home` / `End`                       | Open on the first / last option | Move to the first / last option       |
 | `Enter` / `Space`                    | Open                           | Pick the active option and close       |
 | `Escape`                             |                                | Close                                  |
-| `Tab`                                |                                | Close and move on                      |
+| `Tab`                                | Move on                        | Move on; the strip closes once the focus leaves the fan |
 | Characters                           | Open on the matching option    | Move to the matching option (type-ahead) |
 
 ## Slots and parts
@@ -204,4 +206,4 @@ All default styles sit in `@layer base` and read these variables with their defa
 
 ## Events for form bindings
 
-`tp-value-settle` (not bubbling) tells that the value has settled: once a write to `value` has been applied to the options there are, and after every other change, the first sync and the fallback to the first option included. A form binding reads `value` on it to keep its model in step with what the fan shows; `change` stays for edits. It does not fire while there is no option yet for a written value.
+`tp-value-settle` (not bubbling) tells that the value has settled: after a write to `value` while there are options (also when the fan falls back to the option it already showed), and after every other change, the first sync and the fallback to the first option included. A form binding reads `value` on it to keep its model in step with what the fan shows; `change` stays for edits. It does not fire while there is no option yet.

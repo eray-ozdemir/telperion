@@ -161,6 +161,16 @@ export class PopoverElement extends LitElement {
           left: var(--tp-popover-fallback-x, auto);
           translate: none;
         }
+
+        /* An anchor in another tree (a light-DOM element for a popover in a shadow root): CSS anchor
+           names do not reach across trees, so AnchorFallbackController places it here too. */
+        &[data-anchor-fallback] {
+          inset: auto;
+          top: var(--tp-popover-fallback-y, auto);
+          left: var(--tp-popover-fallback-x, auto);
+          translate: none;
+          --tp-popover-anchor-width: var(--tp-popover-fallback-anchor-width, auto);
+        }
       }
     `;
 
@@ -176,6 +186,14 @@ export class PopoverElement extends LitElement {
   /** CSS query selector resolved against `document`. */
   @property({ reflect: true })
   target: string | null = null;
+
+  /**
+   * The anchor element itself, for code: wins over `target`. An element in another tree than the
+   * popover's works too (e.g. a light-DOM element for a popover in a shadow root), where a
+   * `target` selector, looked up in the popover's own tree, cannot reach it.
+   */
+  @property({ attribute: false })
+  anchor: HTMLElement | null = null;
 
   /** Placement spec — see class docs. */
   @property({ reflect: true })
@@ -206,8 +224,13 @@ export class PopoverElement extends LitElement {
   /** Per-instance anchor id (without the leading `--`). */
   readonly #anchorId = uniqueId("tp-popover");
 
-  /** Places the popover in engines without CSS anchor positioning; `null` where CSS does it */
-  protected readonly anchorFallback = AnchorFallbackController.needed ? new AnchorFallbackController(this) : null;
+  /** Places the popover where CSS anchor positioning cannot: in engines without it, and for an anchor in another tree */
+  protected readonly anchorFallback = new AnchorFallbackController(this);
+
+  /** Whether the anchor sits in another tree than the popover, which CSS anchor names do not reach across. */
+  get anchorInOtherTree(): boolean {
+    return this.#anchorEl !== null && this.#anchorEl.getRootNode() !== this.getRootNode();
+  }
 
   /** Currently resolved anchor element (if any). */
   #anchorEl: HTMLElement | null = null;
@@ -252,7 +275,7 @@ export class PopoverElement extends LitElement {
 
   protected override updated(changed: Map<string, unknown>): void {
     if (changed.has("mode")) this.#syncMode();
-    if (changed.has("target")) {
+    if (changed.has("target") || changed.has("anchor")) {
       this.#syncAnchor();
       this.#syncTrigger();
     }
@@ -326,6 +349,8 @@ export class PopoverElement extends LitElement {
   // -- Anchor resolution ----------------------------------------------------
 
   #resolveTarget(): HTMLElement | null {
+    if (this.anchor) return this.anchor;
+
     const selector = this.target;
     if (selector) {
       try {
@@ -360,6 +385,7 @@ export class PopoverElement extends LitElement {
     this.#releaseAnchor();
     this.#anchorEl = next;
     if (next) this.#applyAnchorTo(next);
+    this.toggleAttribute("data-anchor-fallback", this.anchorInOtherTree);
   }
 
   #applyAnchorTo(el: HTMLElement): void {

@@ -1,28 +1,39 @@
 import { provide } from "@lit/context";
-import { computed, signal, Signal } from "@lit-labs/signals";
+import { computed, signal } from "@lit-labs/signals";
 import { LitElement } from "lit";
 import { property } from "lit/decorators.js";
 import type { LogicalAxis } from "@telperion/dom-utils/event/logical-axes";
 import { sliceBefore } from "@telperion/js-utils/array/slice-before";
 import { debounceWithKey } from "@telperion/js-utils/function/debounce";
+import { withSignals } from "@telperion/lit-kit/with-signals";
 
-import { ACTIVE_OPTION, ACTIVE_VISIBLE, REGISTER_OPTION, SCROLLS_ACTIVE_OPTION, UNREGISTER_OPTION } from "./internal-props";
+import {
+  ACTIVE_OPTION,
+  ACTIVE_VISIBLE,
+  OPTION_CHANGED,
+  REGISTER_OPTION,
+  SCROLLS_ACTIVE_OPTION,
+  SELECTED_OPTIONS,
+  SELECTED_VALUES,
+  UNREGISTER_OPTION,
+} from "./internal-props";
 import { type OptionHost, optionHostContext } from "./option-host";
 import { OptionElement } from "./option.element";
 import { SelectChangeEvent } from "./select-change-event";
 import { SelectKeyboard, type SelectKeyIntent } from "./select-keyboard";
-import { withSignals } from "@telperion/lit-kit/with-signals";
 import { ShadeMixerLitElement } from "../utils/shade-mixer-lit-element";
 
 /**
  * The form-associated core of an element that holds `<tp-option>`s in a listbox popover:
- * `<tp-select>`, `<tp-fan>`.
+ * `<tp-select>`, `<tp-fan>`. Public, so other pickers can be built on it.
  *
- * Owns the selection (`selectedOptions`, `value`), the form side (`ElementInternals`, validity,
- * reset and restore, the `change` event), option registration, the keyboard (after the WAI-ARIA APG
- * "select-only combobox" pattern, along {@link optionAxis}) and the accessible name. A subclass renders a
- * `role="combobox"` trigger and a `role="listbox"` popover, binds the `handle*` listeners to them,
- * and says how many options may be selected ({@link selectionMax}, {@link selectionMin}).
+ * Owns the selection (`values`, `value`, `selectedOptions`), the form side (`ElementInternals`,
+ * validity, reset and restore, the `change` event), option registration (`options`), the keyboard
+ * (after the WAI-ARIA APG "select-only combobox" pattern, along {@link optionAxis}, listened on the
+ * host), the active option and the accessible name. The selected values are the chosen ones that a
+ * registered `<tp-option>` carries. A subclass renders a control and a popover, binds the `handle*`
+ * listeners to them, and says how many options may be selected ({@link selectionMax},
+ * {@link selectionMin}).
  */
 export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement) implements OptionHost {
   /**
@@ -37,6 +48,12 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
    */
   static readonly SETTLE_EVENT = "tp-value-settle";
 
+  /** Fired (not bubbling) when the registered options change: added, removed, moved, or a value, label or `disabled` changed. */
+  static readonly OPTIONS_CHANGE_EVENT = "tp-options-change";
+
+  /** Fired (not bubbling) when {@link activeOption} changes. */
+  static readonly ACTIVE_OPTION_CHANGE_EVENT = "tp-active-option-change";
+
   static formAssociated = true;
 
   /** Focusing the host (e.g. by clicking its `<label>`) focuses the combobox inside. */
@@ -44,8 +61,11 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
 
   private static OPTION_ELEMENTS = [OptionElement];
 
+  /** Text fields: keys that type into them (characters, `Space`, `Home` / `End`) are theirs. */
+  private static TEXT_FIELD = 'input:not([type="button"], [type="checkbox"], [type="radio"], [type="submit"], [type="reset"], [type="image"], [type="range"], [type="color"], [type="file"]), textarea, [contenteditable]:not([contenteditable="false"])';
+
   /** Elements that take focus themselves; a press on one inside the panel may move focus there. */
-  private static FOCUSABLE = "input, textarea, select, button, a[href], [tabindex], [contenteditable]";
+  protected static FOCUSABLE = "input, textarea, select, button, a[href], [tabindex], [contenteditable]";
 
   /**
    * The elements an ID reference list (`aria-labelledby`, …) on `host` points at, in its tree.
@@ -93,13 +113,80 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
     return target instanceof Element && target.closest(OptionHostElement.FOCUSABLE) !== null;
   }
 
-  /** The registered options, in registration order. */
-  readonly #options = signal<ReadonlySet<OptionElement>>(new Set());
+  /** Document order of two nodes, for `sort`. */
+  private static documentOrder(a: Node, b: Node): number {
+    return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+  }
+
+  /** The values of `values` without duplicates or empty ones, in their order. */
+  private static unique(values: Iterable<string>): string[] {
+    return [...new Set([...values].map(value => String(value).trim()))].filter(Boolean);
+  }
+
+  /** The values of a comma-joined `value`. */
+  private static split(value: string | null | undefined): string[] {
+    return OptionHostElement.unique((value ?? "").split(","));
+  }
+
+  /**
+   * The registered options. Kept as a mutable set with a version signal, not a new set per
+   * registration: thousands of options register in one task, and copying the set each time would
+   * cost the square of their number.
+   */
+  readonly #registry = new Set<OptionElement>();
+  readonly #registryVersion = signal(0);
+
+  /**
+   * The registered options, in document order. Sorted again only when the registry changed; options
+   * usually register in document order, which the sort runs through in linear time.
+   */
+  readonly #options = computed(() => {
+    this.#registryVersion.get();
+
+    return [...this.#registry].sort(OptionHostElement.documentOrder);
+  });
+
+  /** The values the registered options carry: only these can be selected. */
+  readonly #registeredValues = computed(() => new Set(this.#options.get().map(option => option.value)));
+
+  /** The registered options by value (two options may share one). */
+  readonly #optionsByValue = computed(() => this.#options.get().reduce(
+    (byValue, option) => byValue.set(option.value, [...byValue.get(option.value) ?? [], option]),
+    new Map<string, readonly OptionElement[]>(),
+  ));
+
+  /**
+   * The values picked by the user or written by code, in selection order. They are kept whether or
+   * not an option carries them: what counts as selected is {@link values}, the chosen values some
+   * registered option carries.
+   */
+  protected readonly chosen = signal<readonly string[]>([]);
+
+  /** The selected values: the chosen ones that registered options carry, as {@link resolveValues} sees them. */
+  readonly #values = computed(() => {
+    const registered = this.#registeredValues.get();
+
+    return this.resolveValues(this.chosen.get().filter(value => registered.has(value)));
+  });
+
+  /** The selected values as a set; read by `<tp-option>`. */
+  readonly [SELECTED_VALUES] = computed<ReadonlySet<string>>(() => new Set(this.#values.get()));
+
+  /** The selected options, in selection order; read by `<tp-selected-content>`. */
+  readonly [SELECTED_OPTIONS] = computed<readonly OptionElement[]>(() => {
+    const byValue = this.#optionsByValue.get();
+
+    return this.#values.get().flatMap(value => byValue.get(value) ?? []);
+  });
+
+  /** The registered `<tp-option>`s, in document order: every option of the element, shown or not. */
+  get options(): readonly OptionElement[] {
+    return this.#options.get();
+  }
 
   /** The registered options, in document order. */
-  protected get registeredOptions(): OptionElement[] {
-    return [...this.#options.get()]
-      .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+  protected get registeredOptions(): readonly OptionElement[] {
+    return this.#options.get();
   }
 
   /** The options the keyboard reaches: the enabled ones, in document order. */
@@ -129,16 +216,16 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
   readonly [ACTIVE_OPTION] = signal<OptionElement | null>(null);
 
   /**
-   * Whether the active option is shown, like `:focus-visible`: a key press on the combobox shows it,
-   * a pointer press or move hides it, and closing the listbox resets it. Read by `<tp-option>`.
+   * Whether the active option is shown, like `:focus-visible`: a key press shows it, a pointer
+   * press or move hides it, and closing the listbox resets it. Read by `<tp-option>`.
    */
   readonly [ACTIVE_VISIBLE] = signal(false);
 
   /** Whether the active option scrolls itself into view; read by `<tp-option>`. */
   readonly [SCROLLS_ACTIVE_OPTION]: boolean = true;
 
-  /** The selection the user made last (by mouse or keyboard); a `change` to it is user-initiated. */
-  #userSelection: readonly WeakRef<OptionElement>[] | null = null;
+  /** The value right after the user's last pick (by mouse or keyboard): a `change` to it is user-initiated. */
+  #userValue: string | null = null;
 
   /** Characters typed for type-ahead, cleared after {@link SelectKeyboard.TYPEAHEAD_TIMEOUT}. */
   #typeahead = "";
@@ -168,28 +255,43 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
   @provide({ context: optionHostContext })
   protected readonly optionHost: OptionHost = this;
 
-  /** The options picked by the user or by code, in selection order. */
-  protected readonly chosen = signal<readonly WeakRef<OptionElement>[]>([]);
+  /**
+   * The selected values, in selection order: the written or picked values that a registered
+   * `<tp-option>` carries. Writing it selects those values; a value without an option is kept and
+   * counts once an option with it registers. Values must not contain commas.
+   */
+  get values(): readonly string[] {
+    return this.#values.get();
+  }
+  set values(next: Iterable<string> | null | undefined) {
+    this.chosen.set(OptionHostElement.unique(next ?? []));
+  }
 
-  /** The selected options, in selection order: the chosen ones, as {@link resolveSelection} sees them. */
-  readonly selectedOptions = computed(() => this.resolveSelection(this.chosen.get()));
-
-  #lastSetValue: string | null = null;
-  #assignValueDebouncer = Symbol("tpselect:assignValueDebouncer");
-  readonly #value = computed(() =>
-    this.selectedOptions
-      .get()
-      .map((ref) => ref.deref()?.value ?? "")
-      .filter(Boolean)
-      .join(","),
-  );
-  @property({ type: String, reflect: true, noAccessor: true })
+  /** The selected values, comma-joined; writing it writes {@link values}. Also the `value` attribute. */
+  @property({ type: String, noAccessor: true })
   get value(): string {
-    return this.#value.get();
+    return this.values.join(",");
   }
   set value(next: string | null) {
-    this.#lastSetValue = next ?? "";
-    debounceWithKey(this.#assignValueDebouncer, this.#assignValue, 10, this);
+    this.values = OptionHostElement.split(next);
+  }
+
+  /** The selected `<tp-option>`s, in selection order (every option of a selected value). */
+  get selectedOptions(): readonly OptionElement[] {
+    return this[SELECTED_OPTIONS].get();
+  }
+
+  /**
+   * The option the keyboard points at while the listbox is open: the arrow keys move it over the
+   * enabled options in document order, `Enter` picks it. A custom popover reads it to highlight its
+   * own element and writes it to move it its own way (shown like after a key press).
+   */
+  get activeOption(): OptionElement | null {
+    return this[ACTIVE_OPTION].get();
+  }
+  set activeOption(option: OptionElement | null) {
+    this[ACTIVE_OPTION].set(option);
+    this[ACTIVE_VISIBLE].set(option !== null);
   }
 
   /** Form field name. Submitted with the owning `<form>`. */
@@ -204,22 +306,56 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
   @property({ type: Boolean, reflect: true })
   required = false;
 
-  @property({ type: Boolean, reflect: true })
-  open = false;
+  readonly #open = signal(false);
+
+  /** Whether the open state should be applied once the listbox is rendered. */
+  #openOnFirstUpdate = false;
+
+  /**
+   * Whether the listbox is open. Writing it opens or closes it, like `showPopover()` /
+   * `hidePopover()`; the `toggle` event tells every change.
+   */
+  @property({ type: Boolean, reflect: true, noAccessor: true })
+  get open(): boolean {
+    return this.#open.get();
+  }
+  set open(next: boolean) {
+    if (!this.hasUpdated) {
+      this.#openOnFirstUpdate = next;
+
+      return;
+    }
+
+    if (next === this.open) return;
+
+    if (next) {
+      this.showPopover();
+    } else {
+      this.hidePopover();
+    }
+  }
 
   readonly #internals: ElementInternals;
-  /** Initial `value` captured on connect so `formResetCallback` can restore it. */
-  #initialValue = "";
+  /** Initial values captured on connect so `formResetCallback` can restore them. */
+  #initialValues: readonly string[] = [];
   /**
-   * Last `value` for which a `change` event was emitted (or considered for
+   * Values for which a `change` event was emitted last (or considered for
    * emission). `null` means "no sync has happened yet" — used to suppress
    * the very first `willUpdate` so we don't emit a phantom change on mount.
    */
-  #lastEmittedValue: string | null = null;
+  #lastEmitted: readonly string[] | null = null;
+  /** The `chosen` list the last {@link SETTLE_EVENT} was for. */
+  #settledChosen: readonly string[] | null = null;
+  /** The options and the active option the last change events told. */
+  #toldOptions: readonly OptionElement[] | null = null;
+  #toldActive: OptionElement | null = null;
 
   constructor() {
     super();
     this.#internals = this.attachInternals();
+    // On the host, so a custom control in the light DOM and the element's own combobox go the same way.
+    this.addEventListener("keydown", event => this.handleKeydown(event));
+    this.addEventListener("focusout", event => this.#handleFocusOut(event));
   }
 
   /** Live `ElementInternals` (validity, form, labels, etc.). */
@@ -263,32 +399,38 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
 
   override connectedCallback(): void {
     super.connectedCallback();
-    // A written value may still wait for its options, which connect after the host.
-    this.#initialValue = this.#lastSetValue ?? this.value;
+    // The written values, also those whose options connect after the host.
+    this.#initialValues = this.chosen.get();
   }
 
   /**
-   * Keep `ElementInternals` in sync with the current value and validity.
-   * Reading `this.value` here transitively reads `selectedOptions`, so the
-   * `withSignals` base tracks it and re-runs `willUpdate` whenever
-   * the selection changes — no `updateEffect` needed.
+   * Keep `ElementInternals` in sync with the current value and validity, and tell changes.
+   * Reading the values here transitively reads the registered options, so the `withSignals` base
+   * tracks them and re-runs `willUpdate` whenever the selection or the options change.
    */
   protected override willUpdate(changed: Map<string, unknown>): void {
     // The shade mixer derives `mixer` and `--tp-shade` from `shade` here.
     super.willUpdate(changed);
     this.#syncForm();
     this.#dispatchChange();
+    this.#tellOptions();
   }
 
-  /** The selected options for the `chosen` ones; a subclass may add a default. */
-  protected resolveSelection(chosen: readonly WeakRef<OptionElement>[]): readonly WeakRef<OptionElement>[] {
-    return chosen;
+  protected override firstUpdated(changed: Map<string, unknown>): void {
+    super.firstUpdated(changed);
+
+    if (this.#openOnFirstUpdate) this.showPopover();
+  }
+
+  /** The selected values for the chosen ones that options carry; a subclass may add a default. */
+  protected resolveValues(values: readonly string[]): readonly string[] {
+    return values;
   }
 
   // -- Form-associated callbacks ------------------------------------------
 
   formResetCallback(): void {
-    this.value = this.#initialValue;
+    this.values = this.#initialValues;
   }
 
   formDisabledCallback(disabled: boolean): void {
@@ -296,25 +438,11 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
   }
 
   formStateRestoreCallback(state: File | string | FormData | null): void {
-    if (state == null) {
-      this.value = "";
+    const values = state instanceof FormData
+      ? [...state.values()].filter((value): value is string => typeof value === "string")
+      : OptionHostElement.split(typeof state === "string" ? state : "");
 
-      return;
-    }
-
-    if (typeof state === "string") {
-      this.value = state;
-
-      return;
-    }
-
-    if (state instanceof FormData) {
-      const values: string[] = [];
-      state.forEach((v) => {
-        if (typeof v === "string") values.push(v);
-      });
-      this.value = values.join(",");
-    }
+    this.values = values;
   }
 
   /**
@@ -324,7 +452,7 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
    * `<select multiple>`). Also updates validity for `required`.
    */
   #syncForm(): void {
-    const values = this.value === "" ? [] : this.value.split(",");
+    const values = this.values;
 
     this.#internals.setFormValue(this.formValueOf(values));
 
@@ -368,74 +496,86 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
   }
 
   /**
-   * Dispatch a `SelectChangeEvent` when the joined value has actually
-   * changed. Suppresses the very first sync so consumers don't see a
-   * phantom `change` on mount (matches native `<select>` behavior).
+   * Dispatch a `SelectChangeEvent` when the selected values have changed. Suppresses the very first
+   * sync so consumers don't see a phantom `change` on mount (matches native `<select>` behavior).
    */
   #dispatchChange(): void {
-    const current = this.value;
+    const values = this.values;
+    const value = values.join(",");
+    const last = this.#lastEmitted;
+    const changed = last === null || value !== last.join(",");
 
-    if (current === this.#lastEmittedValue) return;
+    if (changed) {
+      const isInitialSync = last === null || (last.length === 0 && this.emptyValueIsUnset);
+      this.#lastEmitted = values;
 
-    const isInitialSync = this.#lastEmittedValue === null || (this.#lastEmittedValue === "" && this.emptyValueIsUnset);
-    this.#lastEmittedValue = current;
+      if (!isInitialSync) {
+        this.dispatchEvent(new SelectChangeEvent({
+          values,
+          selectedOptions: this.selectedOptions,
+          added: values.filter(item => !last.includes(item)),
+          removed: last.filter(item => !values.includes(item)),
+          userInitiated: value === this.#userValue,
+        }));
+      }
 
-    if (!isInitialSync) {
-      const selection = this.selectedOptions.get();
-      const selectedOptions = selection
-        .map(ref => ref.deref())
-        .filter(Boolean) as OptionElement[];
-
-      this.dispatchEvent(new SelectChangeEvent({
-        value: current,
-        selectedOptions,
-        userInitiated: selection === this.#userSelection,
-      }));
+      this.#userValue = null;
     }
 
     // After `change`: a form binding has taken the user's pick by then.
-    this.#settle(false);
+    this.#settle(changed);
   }
 
   /**
-   * Tells that the value has settled, with {@link SETTLE_EVENT}: when no written value waits for
-   * its options, or when `applied`, a write has just been tried against the options there are.
+   * Tells that the value has settled, with {@link SETTLE_EVENT}: after the value changed, and after a
+   * write that the options there are leave as it was (`<tp-fan>` falling back to the same option).
    */
-  #settle(applied: boolean): void {
-    if (!this.announcesSettledValue || (this.#lastSetValue !== null && !applied)) return;
+  #settle(changed: boolean): void {
+    const chosen = this.chosen.get();
 
+    if (!this.announcesSettledValue || !this.options.length || (!changed && chosen === this.#settledChosen)) return;
+
+    this.#settledChosen = chosen;
     this.dispatchEvent(new Event(OptionHostElement.SETTLE_EVENT));
   }
 
-  selectOption(option: OptionElement): void {
-    const current = this.chosen.get();
+  /** Fires {@link OPTIONS_CHANGE_EVENT} and {@link ACTIVE_OPTION_CHANGE_EVENT} when they changed since the last update. */
+  #tellOptions(): void {
+    const options = this.options;
+    const active = this.activeOption;
+    const first = this.#toldOptions === null;
 
-    if (current.find(ref => ref.deref() === option)) return;
+    if (options !== this.#toldOptions) {
+      this.#toldOptions = options;
 
-    const next = [...current, new WeakRef(option)];
-    const trimmed = next.length > this.selectionMax
-      ? next.slice(next.length - this.selectionMax)
-      : next;
-    this.chosen.set(trimmed);
+      if (!first) this.dispatchEvent(new Event(OptionHostElement.OPTIONS_CHANGE_EVENT));
+    }
+
+    if (active !== this.#toldActive) {
+      this.#toldActive = active;
+      this.dispatchEvent(new Event(OptionHostElement.ACTIVE_OPTION_CHANGE_EVENT));
+    }
   }
 
-  deselectOption(option: OptionElement): void {
-    const current = this.chosen.get();
-    const optionRef = current.find(ref => ref.deref() === option);
-
-    if (!optionRef) return;
-
-    if (current.length <= this.selectionMin) return;
-    this.chosen.set(current.filter(ref => ref !== optionRef));
+  /**
+   * Selects `value`. Like a pick, it first drops chosen values no option carries, then the oldest
+   * values beyond `max` (first in, first out).
+   */
+  select(value: string): void {
+    this.chosen.set(OptionHostElement.unique([...this.values, value]).slice(-this.selectionMax));
   }
 
-  toggleOption(option: OptionElement): void {
-    const ref = this.chosen.get().find(ref => ref.deref() === option);
+  /** Deselects `value` (not guarded by `min`, which only guards the user). */
+  deselect(value: string): void {
+    this.chosen.set(this.chosen.get().filter(chosen => chosen !== value));
+  }
 
-    if (ref) {
-      this.deselectOption(option);
+  /** Selects `value`, or deselects it when it is selected. */
+  toggle(value: string): void {
+    if (this.values.includes(value)) {
+      this.deselect(value);
     } else {
-      this.selectOption(option);
+      this.select(value);
     }
   }
 
@@ -469,12 +609,12 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
    * ```
    */
   override hidePopover(): void {
-    this.listbox.hidePopover();
+    if (this.listbox.matches(":popover-open")) this.listbox.hidePopover();
   }
 
   /**
    * Open the listbox popover; delegated to the listbox inside the shadow
-   * root, like {@link togglePopover}.
+   * root, like {@link togglePopover}. No-op if it is already open.
    *
    * @example
    * ```ts
@@ -482,29 +622,28 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
    * ```
    */
   override showPopover(): void {
-    this.listbox.showPopover();
+    if (!this.listbox.matches(":popover-open")) this.listbox.showPopover();
   }
 
   [REGISTER_OPTION](option: OptionElement): void {
-    this.#options.set(new Set([...this.#options.get(), option]));
-
-    // A written value may name options that only arrive now.
-    if (this.#lastSetValue !== null) {
-      debounceWithKey(this.#assignValueDebouncer, this.#assignValue, 10, this);
-    }
+    this.#registry.add(option);
+    this.#bumpRegistry();
   }
 
   [UNREGISTER_OPTION](option: OptionElement): void {
-    this.#options.set(new Set([...this.#options.get()].filter(registered => registered !== option)));
+    // Its value stays chosen: an option with that value coming back (a re-render) keeps the selection.
+    this.#registry.delete(option);
+    this.#bumpRegistry();
 
     if (this[ACTIVE_OPTION].get() === option) this[ACTIVE_OPTION].set(null);
+  }
 
-    const chosen = this.chosen.get();
-    const optionRef = chosen.find(ref => ref.deref() === option);
+  [OPTION_CHANGED](): void {
+    this.#bumpRegistry();
+  }
 
-    if (!optionRef) return;
-
-    this.chosen.set(chosen.filter(ref => ref !== optionRef));
+  #bumpRegistry(): void {
+    this.#registryVersion.set(this.#registryVersion.get() + 1);
   }
 
   /** Picks the clicked option (`click` on the listbox). */
@@ -519,7 +658,7 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
     this.#pick(option, "toggle");
   }
 
-  /** Keeps focus on the combobox when an option (not a focusable control in the panel) is pressed (`mousedown` on the listbox). */
+  /** Keeps focus where it is when an option (not a focusable control in the panel) is pressed (`mousedown` on the listbox). */
   protected handleListboxPress(e: MouseEvent): void {
     if (!OptionHostElement.pressesFocusable(e)) e.preventDefault();
   }
@@ -540,7 +679,10 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
 
   /** Follows the listbox opening and closing (`toggle` on the listbox) and re-dispatches it on the host. */
   protected handleListboxToggle(e: ToggleEvent): void {
-    this.open = e.newState === "open";
+    const wasOpen = this.#open.get();
+
+    this.#open.set(e.newState === "open");
+    this.requestUpdate("open", wasOpen);
     this[ACTIVE_VISIBLE].set(this.open && this[ACTIVE_VISIBLE].get());
     this[ACTIVE_OPTION].set(
       this.open
@@ -555,20 +697,41 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
     this.requestUpdate();
   }
 
-  /** The keyboard of the combobox (`keydown`). */
+  /** Focus left the element (`Tab` included): the listbox closes. Focus moving inside it, or to nowhere (another window), keeps it. */
+  #handleFocusOut(e: FocusEvent): void {
+    const next = e.relatedTarget;
+
+    if (!this.open || !(next instanceof Node) || this.contains(next) || this.renderRoot.contains(next)) return;
+
+    this.hidePopover();
+  }
+
+  /**
+   * The keyboard (`keydown` on the host, from the element's own combobox or from a custom control).
+   * A key an app handled already (`preventDefault()`) is left alone. In a text field the keys that type
+   * are the field's; on a button or link in the panel or the control, `Enter` and `Space` are theirs.
+   */
   protected handleKeydown(e: KeyboardEvent): void {
-    if (this.disabled) return;
+    if (this.disabled || e.defaultPrevented) return;
 
     const intent = SelectKeyboard.intent(e, this.open, this.#typeahead !== "", this.optionAxis, this);
 
-    if (!intent) return;
+    if (!intent || this.#keyBelongsToTarget(e)) return;
 
-    // Tab still moves focus on; every other handled key is the element's own.
-    if (intent.kind !== "close" || intent.refocus) e.preventDefault();
-
+    e.preventDefault();
     this[ACTIVE_VISIBLE].set(true);
-
     this.#perform(intent);
+  }
+
+  /** Whether the focused element (outside the element's own shadow tree) takes the key itself. */
+  #keyBelongsToTarget(e: KeyboardEvent): boolean {
+    const target = e.composedPath()[0];
+
+    if (!(target instanceof Element) || this.renderRoot.contains(target)) return false;
+
+    if (target.matches(OptionHostElement.TEXT_FIELD)) return SelectKeyboard.typesIntoField(e, this.open);
+
+    return (e.key === "Enter" || e.key === " ") && target.closest(OptionHostElement.FOCUSABLE) !== null;
   }
 
   #perform(intent: SelectKeyIntent): void {
@@ -596,8 +759,8 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
         return;
       case "close":
         this.hidePopover();
-
-        if (intent.refocus) this.renderRoot.querySelector<HTMLElement>("[role=combobox]")?.focus();
+        // Back to the element's own combobox, if it has one and the focus was in the panel.
+        this.renderRoot.querySelector<HTMLElement>("[role=combobox]")?.focus();
 
         return;
       case "type":
@@ -622,21 +785,21 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
   }
 
   /**
-   * Picks `option` for the user (mouse or keyboard): `select` keeps it selected, `toggle` flips it.
-   * A user pick replaces a written value still waiting for its options, and closes the listbox
-   * once the selection is full.
+   * Picks `option` for the user (mouse or keyboard): `select` keeps it selected, `toggle` flips it
+   * (not below `min`). Closes the listbox once the selection is full.
    */
   #pick(option: OptionElement, how: "select" | "toggle"): void {
-    if (how === "select") {
-      this.selectOption(option);
-    } else {
-      this.toggleOption(option);
+    const selected = this.values.includes(option.value);
+
+    if (how === "select" || !selected) {
+      this.select(option.value);
+    } else if (this.values.length > this.selectionMin) {
+      this.deselect(option.value);
     }
 
-    this.#lastSetValue = null;
-    this.#userSelection = this.selectedOptions.get();
+    this.#userValue = this.value;
 
-    if (this.selectedOptions.get().length >= this.selectionMax) this.hidePopover();
+    if (this.values.length >= this.selectionMax) this.hidePopover();
   }
 
   /**
@@ -653,26 +816,5 @@ export abstract class OptionHostElement extends withSignals(ShadeMixerLitElement
     if (this.hostLabel) return this.hostLabel;
 
     return OptionHostElement.textOf([...this.#internals.labels] as Element[], this);
-  }
-
-  /**
-   * Selects the options of the written value. The value stays pending until every one of its
-   * options has registered (they may load later); a user pick drops it.
-   */
-  #assignValue() {
-    if (this.#lastSetValue === null) return;
-
-    const values = this.#lastSetValue.split(",").map((s) => s.trim()).filter(Boolean);
-    const options = Array.from(this.#options.get());
-    const matched = values
-      .map((value) => options.find((option) => option.value === value))
-      .filter((option): option is OptionElement => option !== undefined);
-
-    if (matched.length === values.length) this.#lastSetValue = null;
-
-    this.chosen.set(matched.map((option) => new WeakRef(option)));
-    // Also when the write leaves the value as it was (`<tp-fan>` falling back to the same option),
-    // and when an option of it is missing: there are options, and the write has been applied to them.
-    this.#settle(options.length > 0);
   }
 }

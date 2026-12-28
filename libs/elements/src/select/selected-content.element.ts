@@ -7,7 +7,7 @@ import { adoptDocumentStyles } from "@telperion/dom-utils/style/adopt-document-s
 import { SignalLitElement } from "@telperion/lit-kit/signal-lit-element";
 import type { OptionElement } from "./option.element";
 import { type SelectedContentSource, selectContext } from "./select-context";
-import { SHOULD_REGISTER_TO_SELECT } from "./internal-props";
+import { SELECTED_OPTIONS, SHOULD_REGISTER_TO_SELECT } from "./internal-props";
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -22,15 +22,15 @@ declare global {
      * this element's light DOM; clones are inert (they don't register
      * back to the select) and carry `part="selected-content-option"`.
      *
-     * Used as the default content of the `<tp-select>` trigger button,
+     * Used as the default content of the `<tp-select>` control,
      * but can be placed anywhere a label-style mirror is useful.
      *
      * @example
      * ```html
      * <tp-select>
-     *   <button slot="button">
+     *   <div slot="control">
      *     <tp-selected-content></tp-selected-content>
-     *   </button>
+     *   </div>
      *   <tp-option value="apple">Apple</tp-option>
      * </tp-select>
      * ```
@@ -92,7 +92,7 @@ export class SelectedContentElement extends SignalLitElement {
 
   protected override render(): unknown {
     const placeholder = this.select?.placeholder ?? "";
-    const selectedOptions = this.select?.selectedOptions.get().map(ref => ref.deref()!).filter(Boolean) ?? [];
+    const selectedOptions = this.select?.[SELECTED_OPTIONS].get() ?? [];
     const clones = this.#getOptionClones(selectedOptions);
 
     return !selectedOptions.length
@@ -100,7 +100,7 @@ export class SelectedContentElement extends SignalLitElement {
       : clones.map(clone => html`${clone}`);
   }
 
-  #getOptionClones(options: OptionElement[]): OptionElement[] {
+  #getOptionClones(options: readonly OptionElement[]): OptionElement[] {
     return options.map(option => {
       let mirror = this.#cloneCache.get(option);
 
