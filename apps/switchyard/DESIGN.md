@@ -91,8 +91,18 @@ it posts one report:
   | System | CPU | Memory |
   | --- | --- | --- |
   | Linux | `/proc/stat`; waiting for a disk is idle | `/proc/meminfo`, total − available |
-  | macOS | `iostat`, as the kernel's counters need cgo | `vm_stat`, what Activity Monitor calls used |
+  | macOS | `iostat`, as the kernel's counters need cgo | `top` and `vm_stat`, see below |
   | Windows | `GetSystemTimes`; compared with `% Processor Time` on a machine under WSL load: 55% and 57% | `GlobalMemoryStatusEx` |
+
+  **Memory on macOS** is min(anonymous − purgeable, footprints of all processes without their compressed part) +
+  wired + compressor. Activity Monitor's "used" takes the anonymous pages in full. They also hold what a program gave
+  back and the kernel has not taken yet, and Docker Desktop's virtual machine gives back most of what its containers
+  used: an idle Mac of 36 GB looked 70% full. Such pages are in no process's footprint. The footprints come from `top`,
+  which may see the processes of every user. It takes 0.3 s of one processor, so memory is measured every 15 s, not after
+  every CPU window. If `top` fails, the anonymous pages count in full, as in Activity Monitor. Known errors: `top` gives
+  a process of 10 GB or more in whole GB; anonymous memory that no process is charged for is missed (less than 1 GB on
+  that Mac, seen when containers had taken all that was given back); and the file cache inside Docker's virtual machine
+  counts as used.
 
   A load that cannot be read is left out: unlike an unknown power it does not keep jobs away.
 - **Retry.** After a failed report it waits 1, 2, 4, 8 and then at most 15 s, and measures again, so

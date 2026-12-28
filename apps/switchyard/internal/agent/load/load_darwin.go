@@ -35,14 +35,22 @@ func busy(ctx context.Context, window time.Duration) (float64, error) {
 	return parseIostat(out)
 }
 
-func memory(ctx context.Context) (usage, error) {
+// memory is measured for every report, not after every window: top takes about
+// 0.3 s of one processor, most of it to look at each process.
+var memory = atMostEvery(reportEvery, time.Now, measureMemory)
+
+const reportEvery = 15 * time.Second
+
+func measureMemory(ctx context.Context) (usage, error) {
 	total, err := unix.SysctlUint64("hw.memsize")
 	if err != nil {
 		return usage{}, fmt.Errorf("hw.memsize: %w", err)
 	}
-	out, err := output(ctx, patience, "/usr/bin/vm_stat")
+	vmStat, err := output(ctx, patience, "/usr/bin/vm_stat")
 	if err != nil {
 		return usage{}, err
 	}
-	return parseVMStat(out, int64(total))
+	// top may see the processes of all users. Without it macMemory does with vm_stat.
+	top, _ := output(ctx, patience, "/usr/bin/top", "-l", "1", "-stats", "mem,cmprs")
+	return macMemory(vmStat, top, int64(total))
 }

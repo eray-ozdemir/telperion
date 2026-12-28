@@ -197,8 +197,9 @@ quarantine flag with `xattr -d com.apple.quarantine switchyard-agent-darwin-arm6
   `ac`.
 - `load` is that of the whole machine, whatever runs on it. `cpu` is the busy percent of all processors, the
   mean of the last minute, so a short spike does not show. `memory` is in bytes; what is only a cache does
-  not count as used. On Windows both include the virtual machine of Docker Desktop or WSL. If the load
-  cannot be read it is left out, and jobs still come.
+  not count as used. On macOS neither does what programs have given back, so it can be well below the "Memory
+  Used" of Activity Monitor, above all with Docker Desktop. On Windows both include the virtual machine of Docker
+  Desktop or WSL. If the load cannot be read it is left out, and jobs still come.
 - If the server does not answer, the agent tries again after 1, 2, 4, 8 and then every 15 s.
 - A machine is offline after 60 s without a report.
 

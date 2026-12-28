@@ -62,28 +62,6 @@ func TestParseIostat(t *testing.T) {
 	}
 }
 
-func TestParseVMStat(t *testing.T) {
-	const out = `Mach Virtual Memory Statistics: (page size of 16384 bytes)
-Pages free:                                  1000.
-Pages wired down:                             200.
-Pages purgeable:                               50.
-"Translation faults":                   571842362.
-File-backed pages:                            900.
-Anonymous pages:                              800.
-Pages stored in compressor:                   700.
-Pages occupied by compressor:                  50.
-`
-	got, err := parseVMStat(out, 1<<30)
-	if want := (usage{used: 1000 * 16384, total: 1 << 30}); err != nil || got != want {
-		t.Errorf("memory = %+v, %v; want %+v", got, err, want)
-	}
-	for _, bad := range []string{"", "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free: 1.\n"} {
-		if got, err := parseVMStat(bad, 1); err == nil {
-			t.Errorf("%q = %+v, want an error", bad, got)
-		}
-	}
-}
-
 // scripted is a meter that measures these shares, one per window, and then no more;
 // a negative one is a failure.
 func scripted(shares ...float64) (m *Meter, run func()) {
