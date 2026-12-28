@@ -49,9 +49,15 @@ declare global {
  * `<tp-dialog>` &mdash; a modal dialog whose state is the `open` property.
  *
  * - `open` set to `true` shows the inner native `<dialog>` with `showModal()`; `false` closes it.
- * - When the **user** closes it (`Esc`, the backdrop with `closedby="any"`, or a
- *   `form[method=dialog]` in its content), `open` turns `false` and `tp-dialog-close` fires with
- *   the dialog's `returnValue`. Setting `open` to `false` from outside closes it silently.
+ * - When it closes in any other way than `open` being set to `false` (`Esc`, the backdrop with
+ *   `closedby="any"`, a `form[method=dialog]` in its content, a command, `close()`), `open` turns
+ *   `false` and `tp-dialog-close` fires with the dialog's `returnValue`.
+ * - It speaks the interface of the native `<dialog>` too: `showModal()`, `close()`, `requestClose()`,
+ *   `returnValue`, a `close` event after every close and a cancelable `cancel` event before a
+ *   dismissal, so code written for a native dialog works with it.
+ * - Buttons open and close it without script: `<tp-button command="show-modal" commandfor="id">`, or a
+ *   native `<button>` with the same attributes where the browser has `referenceTarget`. A native button
+ *   elsewhere uses the custom commands `--show-modal` and `--close`.
  * - Slotted `form[method=dialog]` (and submitters with `formmethod="dialog"`) close it with the
  *   submitter's `value` as `returnValue`, like they close a native `<dialog>` they are inside of.
  *   The submitter is a native `<button>` or a `<tp-button type="submit">`.
@@ -67,7 +73,9 @@ declare global {
  * @attr {"any" | "closerequest" | "none"} [closedby="closerequest"] - How the user can close it; forwarded to the native `closedby`.
  * @attr {string} [label=""] - Accessible name of the dialog (`aria-label` of the inner `<dialog>`).
  *
- * @fires tp-dialog-close - When the user closes the dialog. `detail: { returnValue }`.
+ * @fires tp-dialog-close - When the dialog closes, except by setting `open` to `false`. `detail: { returnValue }`.
+ * @fires close - After every close, also by `open = false`. Does not bubble, like the native one.
+ * @fires cancel - Before the user dismisses the dialog (`Esc`, the backdrop) and on `requestClose()`. Cancel it to keep the dialog open. Does not bubble.
  *
  * @slot - The dialog content.
  *
@@ -100,6 +108,21 @@ declare global {
 export class DialogElement extends LitElement {
   static override styles = dialogStyles;
 
+  /**
+   * An id in the page that names the `<tp-dialog>` (`commandfor`) means the inner `<dialog>`, where the
+   * browser has `referenceTarget`; elsewhere the option is ignored.
+   */
+  static override shadowRootOptions: ShadowRootInit & { referenceTarget?: string } = { ...LitElement.shadowRootOptions, referenceTarget: "dialog" };
+
+  /**
+   * The commands a native button can send in every browser with `commandfor`: without `referenceTarget`
+   * it does not know that the element is a dialog, and sends only commands that start with `--`.
+   */
+  static readonly #COMMANDS: Readonly<Record<string, (dialog: DialogElement, source: Element | null) => void>> = {
+    "--show-modal": dialog => dialog.showModal(),
+    "--close": (dialog, source) => dialog.close(source?.getAttribute("value") ?? undefined),
+  };
+
   /** Whether the dialog is shown (modal). */
   @property({ type: Boolean, reflect: true })
   open = false;
@@ -122,26 +145,85 @@ export class DialogElement extends LitElement {
    */
   #opener: Element | null = null;
 
+  /** Whether `open = false` closed the native dialog, which is the one close that is not reported. */
+  #closedByOpen = false;
+
+  constructor() {
+    super();
+    this.addEventListener("command", event => {
+      const { command, source } = event as Event & { command: string; source: Element | null };
+
+      DialogElement.#COMMANDS[command]?.(this, source);
+    });
+  }
+
   /** The native dialog's `returnValue` from the last time it closed. */
   get returnValue(): string {
     return this.dialog?.returnValue ?? "";
   }
 
+  /** Shows the dialog, as `HTMLDialogElement.showModal()`; does nothing while it is open. */
+  showModal(): void {
+    this.open = true;
+    this.#follow();
+  }
+
+  /**
+   * Closes the dialog, as `HTMLDialogElement.close()`; does nothing while it is closed. Unlike
+   * `open = false` it is reported with `tp-dialog-close`.
+   *
+   * @param returnValue The new {@link returnValue}; without it the value stays
+   */
+  close(returnValue?: string): void {
+    if (this.hasUpdated) this.dialog.close(returnValue);
+
+    this.open = false;
+  }
+
+  /**
+   * Asks the dialog to close, as `HTMLDialogElement.requestClose()` and as `Esc` does: `cancel` fires
+   * first and can keep it open. Browsers without `requestClose()` close it at once.
+   *
+   * @param returnValue The new {@link returnValue}; without it the value stays
+   */
+  requestClose(returnValue?: string): void {
+    (this.dialog?.requestClose ?? this.dialog?.close)?.call(this.dialog, returnValue);
+  }
+
+  /**
+   * The animations of the dialog, as a native `<dialog>` has them on itself: the host has no box to
+   * animate. After `close` they are the closing animation, so waiting for them to finish tells when
+   * the dialog has left the screen.
+   */
+  override getAnimations(options?: GetAnimationsOptions): Animation[] {
+    return [...super.getAnimations(options), ...(this.dialog?.getAnimations(options) ?? [])];
+  }
+
   protected override render(): unknown {
     return html`<dialog
+      id="dialog"
       part="dialog"
       closedby=${this.closedby}
       aria-label=${this.label || nothing}
+      @toggle=${this.#onToggle}
+      @cancel=${this.#onCancel}
       @close=${this.#onClose}
       @submit=${this.#onSubmit}
     ><slot></slot></dialog>`;
   }
 
-  /** Brings the native dialog in line with `open`. */
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
 
-    if (this.open === this.dialog.open) return;
+    // Only then: a dialog the user has just closed must not be shown again before its `close` event
+    if (changed.has("open")) this.#follow();
+  }
+
+  /** Brings the native dialog, once it is rendered, in line with `open`. */
+  #follow(): void {
+    if (!this.hasUpdated || this.open === this.dialog.open) return;
+
+    this.#closedByOpen = !this.open;
 
     if (!this.open) return this.dialog.close();
 
@@ -150,16 +232,37 @@ export class DialogElement extends LitElement {
     this.dialog.showModal();
   }
 
+  /** The browser opened the native dialog itself, for a button's `command="show-modal"`: `open` follows. */
+  #onToggle(event: Event): void {
+    if (event.target !== this.dialog || !this.dialog.open || this.open) return;
+
+    this.#closedByOpen = false;
+    this.dialog.returnValue = "";
+    this.open = true;
+  }
+
+  /** `cancel` of the native dialog stays in the shadow root: the host's own decides whether the dialog closes. */
+  #onCancel(event: Event): void {
+    // A file input in the content has a `cancel` event that bubbles up to here
+    if (event.target !== this.dialog) return;
+
+    if (!this.dispatchEvent(new Event("cancel", { cancelable: event.cancelable }))) event.preventDefault();
+  }
+
   /**
-   * The native dialog closed. If `open` is still `true` the user closed it, so `open` follows
-   * and the close is reported; when `open` was set to `false` from outside it is already `false`.
+   * The native dialog closed: `open` follows, and the close is reported unless `open = false` made it.
    */
   #onClose(): void {
+    // The event is a task late: a dialog shown again in the meantime is not closed
+    if (this.dialog.open) return;
+
     this.#restoreFocus();
 
-    if (!this.open) return;
-
     this.open = false;
+    this.dispatchEvent(new Event("close"));
+
+    if (this.#closedByOpen) return;
+
     this.dispatchEvent(
       new CustomEvent<DialogCloseEventDetail>("tp-dialog-close", {
         bubbles: true,

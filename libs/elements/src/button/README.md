@@ -48,6 +48,8 @@ A button with only text looks the same as an inline block: same size, no extra s
 | `formtarget` | as `target` on `<form>`                                                                       | _(none)_    | Submit only: overrides the form's `target`.                                                  |
 | `popovertarget` | id                                                                                       | _(none)_    | The popover it opens and closes (see [Popovers](#popovers)).                                 |
 | `popovertargetaction` | `toggle` \| `show` \| `hide`                                                       | `toggle`    | What it does to that popover.                                                                |
+| `command`  | `show-modal` \| `close` \| `request-close` \| `--…` | _(none)_    | What it tells the element of `commandfor` (see [Commands](#commands)). |
+| `commandfor` | id | _(none)_    | The element the `command` is for. |
 | `href`     | URL                                                                                           | _(none)_    | Makes it a link to this URL (see [Links](#links)). Without it, it is a button.               |
 | `target`   | `_blank` \| `_self` \| frame name \| &hellip;                                                 | _(none)_    | Link only: where to open `href`, as on `<a>`.                                                |
 | `rel`      | link types                                                                                    | _(none)_    | Link only: e.g. `noopener`, `external`, as on `<a>`.                                         |
@@ -261,9 +263,10 @@ The browser accepts only a native submit button as a submitter, so `event.submit
 
 Browsers only treat native `<button>` / `<input type="submit">` elements as a form's default button, so on its own a form whose only submit control is a custom element either submits without asking the button (one text field, even while the button is disabled) or ignores `Enter` (two or more text fields). `<tp-button type="submit">` takes the default button's role itself, following the [HTML spec](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#implicit-submission):
 
-- `Enter` in a text field of the form clicks the form's **first submit button in tree order** (native or `<tp-button>`) when that is a `<tp-button>`. Later submit buttons do nothing.
+- `Enter` in a text field, a checkbox or a radio button of the form clicks the form's **first submit button in tree order** (native or `<tp-button>`) when that is a `<tp-button>`. Later submit buttons do nothing.
 - If that button is `disabled`, nothing is submitted.
-- Text fields are the inputs the spec lists as blocking implicit submission: `text`, `search`, `url`, `tel`, `email`, `password`, `date`, `month`, `week`, `time`, `datetime-local` and `number` (the same types Chrome and Firefox submit on). `Enter` in a `<textarea>`, a checkbox, a select, … is left alone.
+- Text fields are the inputs the spec lists as blocking implicit submission: `text`, `search`, `url`, `tel`, `email`, `password`, `date`, `month`, `week`, `time`, `datetime-local` and `number` (the same types Chrome and Firefox submit on). `Enter` in a `<textarea>`, a select, … is left alone.
+- `Enter` in a `range` or `color` input is left to the browser: Chrome, Firefox and Safari do not agree on those.
 - `Enter` during IME composition, or after another handler called `preventDefault()`, is left alone.
 - If the form's first submit button is a native one, the browser handles it as usual.
 - `Enter` on the `<tp-button>` itself keeps its normal activation.
@@ -290,7 +293,32 @@ The behaviour comes from `ImplicitSubmissionController` (exported from `@telperi
 - With `type="submit"` or `type="reset"` and a form, the button acts on the form only. `popovertarget` does not apply to a link.
 - With `<tp-popover>` set `trigger="manual"` when the button is also its `target`: its default `trigger="click"` would toggle it a second time.
 
-Unlike a native button it does not set `aria-details`, and `command` / `commandfor` are not supported.
+Unlike a native button it does not set `aria-details`.
+
+## Commands
+
+`command` and `commandfor` open and close a dialog without script, as on a native `<button>`: any element with the interface of the native `<dialog>`, so a `<dialog>`, a [`<tp-dialog>`](../dialog/README.md) or a dialog element of your own.
+
+```html
+<tp-button command="show-modal" commandfor="remove">Remove</tp-button>
+
+<tp-dialog id="remove" label="Remove the item">
+  <p>Remove this item?</p>
+  <tp-button command="close" commandfor="remove" variant="outline">Keep</tp-button>
+</tp-dialog>
+```
+
+| `command`       | What the dialog does |
+| --------------- | -------------------- |
+| `show-modal`    | Opens as a modal. |
+| `close`         | Closes; the button's `value` is its `returnValue`. |
+| `request-close` | Closes as `Esc` does: `cancel` fires first and can keep it open. |
+| `--anything`    | Nothing by itself: a custom command is the `command` event alone. |
+
+- The element gets a cancelable `command` event first, with `command` and `source` (the button). `preventDefault()` on it keeps the dialog as it is.
+- `commandForElement` takes the element itself, for one without an id or outside the button's shadow root.
+- It happens after all `click` listeners, and `preventDefault()` on the `click` stops it. With `type="submit"` or `type="reset"` and a form the button acts on the form only, and a link sends no command. With both, `commandfor` comes before `popovertarget`.
+- The popover commands (`toggle-popover`, …) are not supported: use [`popovertarget`](#popovers).
 
 ## Links
 
@@ -317,7 +345,7 @@ With `href`, `<tp-button>` is a link that looks like a button. Use it for naviga
 - Disabled buttons set `aria-disabled="true"` and receive `tabindex="-1"`, so screen readers and keyboard users skip them.
 - Activation via `Space` and `Enter` matches native button behaviour and dispatches a regular `click` event (see [Activation](#activation)).
 - `pressed` makes it a toggle button: `aria-pressed` comes through `ElementInternals` (`true` / `false`, none while `pressed` is `null`). The button does not flip it; set it from your state, e.g. on `click` (see [Toggle buttons](#toggle-buttons)).
-- `Enter` in a text field submits the form through its first submit button, as with native buttons (see [Implicit submission](#implicit-submission-enter-in-a-field)).
+- `Enter` in a field submits the form through its first submit button, as with native buttons (see [Implicit submission](#implicit-submission-enter-in-a-field)).
 
 ### Toggle buttons
 
@@ -348,6 +376,13 @@ be a sprouted attribute (the element changing its consumer's markup, which shows
 hydration and DOM diffs), and an author `role` attribute overrides the `ElementInternals` default,
 so the element could no longer tell your own `role` from its own. Add `role="button"` yourself only
 when a tool must see it; it does no harm, as the role is the same.
+
+Playwright is such a tool: its `getByRole("button")` reads attributes, so it finds a `<tp-button>` only
+with the role on it. Without it, use `getByText()` or `page.locator("tp-button", { hasText: "Save" })`.
+
+```html
+<tp-button role="button">Save</tp-button>
+```
 
 
 ### JS / TS
