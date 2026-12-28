@@ -1,0 +1,30 @@
+name: OSW / Runner Route Docs / Publish
+
+# Deploys the runner-route docs remote (https://open-source.telperion.tr/runner-route).
+# - Called by runner-route.publish.yml after every action release, with that release's version.
+# - Pushing an `osw-runner-route-vX.Y.Z` tag redeploys UI-only changes; the version shown is
+#   then the latest `runner-route-v*` tag.
+
+on:
+  push:
+    tags:
+      - 'osw-runner-route-v[0-9]+.[0-9]+.[0-9]+'
+  workflow_call:
+    inputs:
+      package-version:
+        description: runner-route version the docs are generated for
+        required: true
+        type: string
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/osw-deploy.yml
+    permissions:
+      contents: read
+      deployments: write
+    with:
+      project: osw/runner-route
+      site: osw-runner-route
+      sitemap: https://runner-route.open-source.telperion.tr/sitemap.xml
+      package-version: ${{ inputs.package-version }}
+    secrets: inherit

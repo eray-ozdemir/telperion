@@ -1,0 +1,33 @@
+{
+  "name": "osw/switchyard",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/switchyard/docs-app/src",
+  "projectType": "application",
+  "tags": ["scope:osw", "type:docs-app", "framework:react"],
+  "implicitDependencies": ["switchyard", "osw/kit/tokens"],
+  "metadata": { "description": "Docs remote for Switchyard: guides from its README, references from its Go sources. serve, build and generate-model targets are inferred for type:docs-app projects by apps/osw/kit/build/src/nx-plugin" },
+  "targets": {
+    "serve/app": {
+      "options": { "port": 10541 }
+    },
+    "generate-model": {
+      "inputs": [
+        "{projectRoot}/../README.md",
+        "{projectRoot}/../Dockerfile",
+        "{projectRoot}/../examples/**/*",
+        "{projectRoot}/../cmd/**/*.go",
+        "{projectRoot}/../internal/**/*.go",
+        "{projectRoot}/scripts/**/*.ts",
+        "{projectRoot}/src/model/**/*.ts",
+        "{projectRoot}/src/Docs/base-path.ts",
+        "{workspaceRoot}/actions/runner-route/README.md",
+        "{workspaceRoot}/actions/runner-route/docs-app/scripts/**/*.ts",
+        "{workspaceRoot}/actions/runner-route/docs-app/src/model/**/*.ts",
+        "{workspaceRoot}/actions/runner-route/docs-app/src/Docs/base-path.ts",
+        "{workspaceRoot}/apps/osw/kit/build/src/docs-model/**/*.ts",
+        "{workspaceRoot}/apps/osw/kit/docs/src/markdown/heading-id.ts",
+        { "env": "PACKAGE_VERSION" }
+      ]
+    }
+  }
+}

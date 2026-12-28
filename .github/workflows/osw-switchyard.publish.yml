@@ -1,0 +1,30 @@
+name: OSW / Switchyard Docs / Publish
+
+# Deploys the Switchyard docs remote (https://open-source.telperion.tr/switchyard).
+# - Called by switchyard.publish.yml after every image release, with that release's version.
+# - Pushing an `osw-switchyard-vX.Y.Z` tag redeploys UI-only changes; the version shown is
+#   then the latest `switchyard-v*` tag.
+
+on:
+  push:
+    tags:
+      - 'osw-switchyard-v[0-9]+.[0-9]+.[0-9]+'
+  workflow_call:
+    inputs:
+      package-version:
+        description: Switchyard version the docs are generated for
+        required: true
+        type: string
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/osw-deploy.yml
+    permissions:
+      contents: read
+      deployments: write
+    with:
+      project: osw/switchyard
+      site: osw-switchyard
+      sitemap: https://switchyard.open-source.telperion.tr/sitemap.xml
+      package-version: ${{ inputs.package-version }}
+    secrets: inherit

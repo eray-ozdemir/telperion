@@ -7,12 +7,14 @@ on:
   pull_request:
     paths:
       - 'actions/runner-route/**'
+      - '!actions/runner-route/docs-app/**'
       - '.github/workflows/runner-route.*.yml'
   push:
     branches:
       - main
     paths:
       - 'actions/runner-route/**'
+      - '!actions/runner-route/docs-app/**'
       - '.github/workflows/runner-route.*.yml'
   workflow_call:
 
