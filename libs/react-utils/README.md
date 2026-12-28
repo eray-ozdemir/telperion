@@ -45,6 +45,22 @@ function RemoveButton({ teamId, user }: { teamId: string; user: User }) {
 
 See [Actions](https://open-source.telperion.tr/react-utils/guides/actions).
 
+## Session
+
+`useSession` is the state of a session of [`@telperion/session`](https://www.npmjs.com/package/@telperion/session): `unknown` until it is known (and on a server), then `active` or `none`. Its methods are on the session.
+
+```tsx
+import { useSession } from '@telperion/react-utils/hooks/session.hook';
+
+function App() {
+  const account = useSession(session);
+
+  if (account.status === 'unknown') return <Splash error={account.error} onRetry={session.retry} />;
+
+  return account.status === 'active' ? <Home user={account.data.user} /> : <SignIn ended={account.ended} />;
+}
+```
+
 ## Fetching
 
 `useAutoFetch` loads data with the component and again when a dependency changes. A new load aborts the one still in flight, so a slow answer to an old query never overwrites a newer one.

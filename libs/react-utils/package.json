@@ -62,6 +62,7 @@
     "hooks/object-memo.hook",
     "hooks/observable.hook",
     "hooks/previous.hook",
+    "hooks/session.hook",
     "hooks/subscribe.hook",
     "hooks/unique-id.hook",
     "storage/",

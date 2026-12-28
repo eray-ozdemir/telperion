@@ -41,6 +41,7 @@ Keywords: react, react-hooks, hooks, action, mutation, fetch, bearer-token, refr
 - `useObjectMemo` *function* — Hook that memoizes an object.
 - `useObservable` *function* — The latest value of `observable` as React state: `initial` until it emits. Subscribes on mount and resubscribes when `observable` changes, so pass a stable instance.
 - `usePrevious` *function* — The value `value` had on the previous render: `undefined` on the first one.
+- `useSession` *function* — The state of a session of `@telperion/session`, `unknown` until it is known. Its methods are on the session itself.
 - `useSubscribe` *function* — Subscribes to `observable` while the component is mounted, and again whenever `deps` change.
 - `useUniqueId` *function* — A unique ID, created once per component instance: for `id`/`htmlFor` pairs, ARIA attributes and keys.
 

@@ -20,6 +20,7 @@ generateApiModel({
 	categories: {
 		auth: { title: 'Auth', description: 'A global JWT guard with public routes, a fixed bearer token guard, and tokens bound to a claim of the request.' },
 		'sign-in': { title: 'Sign-in', description: 'Signing people in at an OpenID provider with full-page redirects, from the login route to the callback.' },
+		'refresh-tokens': { title: 'Refresh tokens', description: 'The rule of refresh tokens that work once: a lost answer is forgiven, a stolen token ends the session.' },
 		access: { title: 'Access', description: 'Guards for routes about one entity: resolve the caller\'s access from a route parameter, then check the route\'s requirements.' },
 		host: { title: 'Host', description: 'A middleware that resolves each request\'s host to an entity, such as the tenant of a subdomain.' },
 		'signing-keys': { title: 'Signing keys', description: 'RS256 signing keys in the database, encrypted at rest, published as a JWKS and rotated without downtime.' },

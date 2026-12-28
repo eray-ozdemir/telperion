@@ -126,6 +126,13 @@ Work that can be started from several places, with one rule for overlapping star
 
 **Highlights**: Overlap strategies, Per-key rules, Cancellation with AbortSignal, Single flight, RxJS
 
+#### [@telperion/session](libs/session)
+[![npm](https://img.shields.io/npm/v/@telperion/session.svg)](https://www.npmjs.com/package/@telperion/session)
+
+The session of an app, wherever it comes from: whose it is and why it ended, one renewal at a time across tabs, work that is repeated once after a renewal, and facts about it that come and go. Framework-agnostic, with a `fetch` layer and bindings in ng-pack and react-utils.
+
+**Highlights**: Cross-tab renewal and sign-out, Cookie and stored sessions, A lost connection signs nobody out, RxJS
+
 #### [@telperion/rx-utils](libs/rx-utils)
 [![npm](https://img.shields.io/npm/v/@telperion/rx-utils.svg)](https://www.npmjs.com/package/@telperion/rx-utils)
 [![npm](https://img.shields.io/npm/dm/@telperion/rx-utils.svg)](https://www.npmjs.com/package/@telperion/rx-utils)
@@ -325,6 +332,9 @@ npm install @telperion/rx-utils
 
 # Actions: async work with a rule for overlaps
 npm install @telperion/action
+
+# The session of an app
+npm install @telperion/session
 
 # Nx utilities (dev dependency)
 npm install -D @telperion/nx-utils

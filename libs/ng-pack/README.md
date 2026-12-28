@@ -493,6 +493,26 @@ readonly removing = dialogSignal<Member>(this.remove);
 
 ---
 
+### Session
+
+**Import:** `@telperion/ng-pack/session`
+
+A session of [`@telperion/session`](https://www.npmjs.com/package/@telperion/session) in Angular: its state as a signal, guards that wait until it is known and an interceptor that renews it once for every request that was refused.
+
+#### Quick Start
+
+```typescript
+readonly account = sessionSignal(session);
+
+{ path: 'account', component: AccountPage, canActivate: [sessionGuard(session, { otherwise: '/sign-in' })] }
+
+withInterceptors([sessionInterceptor(({ url }) => (url.startsWith('/api/') ? session : null), { token: grant => grant.accessToken })])
+```
+
+[Full documentation →](./session/README.md)
+
+---
+
 ### Media
 
 **Import:** `@telperion/ng-pack/media`

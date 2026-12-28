@@ -139,6 +139,14 @@ Keywords: nestjs, nest, guard, access control, authorization, permissions, decor
 - `Page` *class* — Response of a paged list endpoint: the items of one page, the total count of matching items, and the page and page size of the request. Create it with {@link Page.of}.
 - `PageQuery` *class* — Query DTO of a paged list endpoint: `?page=2&pageSize=50&search=ada`. Query values arrive as strings and are converted to numbers (`@Type(() => Number)`), so use it with `ValidationPipe({ transform: true })`; missing values keep their defaults.
 
+## `@telperion/nest-pack/refresh-tokens`
+
+- `IssuedRefreshToken` *interface* — A refresh token for the client, and the state to save with it
+- `RefreshRotation` *class* — The rule of refresh tokens that work once: each use gives a new one, and an old one that comes back ends the session, unless a lost answer or two requests at once explain it.
+- `RefreshRotationOptions` *interface* — Options of {@link RefreshRotation}
+- `RefreshState` *interface* — What the app keeps of a session's refresh tokens, in the session's row: no token and nothing one can be made of without the key
+- `RefreshVerdict` *type* — What to do with a presented refresh token
+
 ## `@telperion/nest-pack/relay`
 
 - `PgRelayConsumer` *type* — A consumer of the relay in a TypeORM service: `consume(manager, events)` gets the `EntityManager` of the transaction that moves its cursor
