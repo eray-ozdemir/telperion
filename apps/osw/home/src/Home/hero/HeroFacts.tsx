@@ -1,9 +1,9 @@
 import { ecosystems, libraries } from '../data';
 
 const facts = [
-	{ value: libraries.length, label: 'packages', tone: 'text-primary-600' },
+	{ value: libraries.length, label: 'projects', tone: 'text-primary-600' },
 	{ value: ecosystems.length, label: 'ecosystems', tone: 'text-secondary-600' },
-	{ value: 'MIT', label: 'licensed', tone: 'text-tertiary-700' },
+	{ value: 'MIT / Apache-2.0', label: 'licensed', tone: 'text-tertiary-700' },
 ];
 
 export function HeroFacts() {

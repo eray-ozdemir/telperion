@@ -1,18 +1,21 @@
 import type { EcosystemId } from './ecosystems';
 
+export type LibraryType = 'npm' | 'docker' | 'action';
+
 export interface Library {
 	/** Published package name, including its current scope */
 	name: string;
-	/** Folder name in the monorepo: under `libs/` for npm packages, `apps/` for docker images */
+	/** Folder name in the monorepo; the kind says under which parent (`libs/`, `apps/`, `actions/`) */
 	packageName: string;
 	tagline: string;
 	description: string;
 	ecosystem: EcosystemId;
 	/** Material Symbols glyph */
 	icon: string;
-	type: 'npm' | 'docker';
-	/** GHCR image path (`owner/name`), required for docker libraries */
-	image?: string;
+	/** How it is published; `library-kinds.ts` holds what each kind shows and links to */
+	type: LibraryType;
+	/** What users write to get it, e.g. an image or an action reference; the package name by default */
+	reference?: string;
 	/** Path of the library's docs remote in the shell, when it has one */
 	docsPath?: string;
 }
@@ -22,7 +25,7 @@ export const libraries: Library[] = [
 		name: '@telperion/js-utils',
 		packageName: 'js-utils',
 		tagline: 'Tree-shakeable JavaScript utilities',
-		description: 'Zero-dependency, high-performance helpers for everyday web development, with full TypeScript support.',
+		description: 'Helpers for arrays, objects, promises, strings, dates, colours, predicates and more, with precise types and an import path each.',
 		ecosystem: 'core',
 		icon: 'function',
 		type: 'npm',
@@ -31,8 +34,8 @@ export const libraries: Library[] = [
 	{
 		name: '@telperion/ts-utils',
 		packageName: 'ts-utils',
-		tagline: 'Type-safe TypeScript helpers',
-		description: 'Utility functions that simplify complex operations while keeping your types precise.',
+		tagline: 'Decorators for TypeScript classes',
+		description: 'Method decorators such as FifoPromise, which runs the calls of an async method one at a time, with delay, timeout and shared queues.',
 		ecosystem: 'core',
 		icon: 'code',
 		type: 'npm',
@@ -42,7 +45,7 @@ export const libraries: Library[] = [
 		name: '@telperion/extra-ts-types',
 		packageName: 'extra-ts-types',
 		tagline: 'Extra utility types',
-		description: 'Advanced type-level tools for type manipulation and stronger type safety.',
+		description: 'Advanced types for type manipulation and stronger type safety. Types only: nothing ends up in your bundle.',
 		ecosystem: 'core',
 		icon: 'category',
 		type: 'npm',
@@ -52,7 +55,7 @@ export const libraries: Library[] = [
 		name: '@telperion/rx-utils',
 		packageName: 'rx-utils',
 		tagline: 'RxJS operators and adapters',
-		description: 'Convert Observables to AsyncIterables, build custom operators and streamline reactive code.',
+		description: 'Conversions between Observables, async iterables and callbacks, caches and replays by key, paced queues and operators for everyday reactive code.',
 		ecosystem: 'core',
 		icon: 'water',
 		type: 'npm',
@@ -62,27 +65,63 @@ export const libraries: Library[] = [
 		name: '@telperion/reactive-storage',
 		packageName: 'reactive-storage',
 		tagline: 'Observable storage',
-		description: 'localStorage, sessionStorage and cookies as RxJS Observables, with dot-path access to nested values.',
+		description: 'localStorage, sessionStorage, cookies, IndexedDB and chrome.storage as RxJS Observables, with dot-path access to nested values and changes from other tabs.',
 		ecosystem: 'core',
 		icon: 'database',
 		type: 'npm',
 		docsPath: '/reactive-storage',
 	},
 	{
+		name: '@telperion/action',
+		packageName: 'action',
+		tagline: 'Async work with a rule for overlaps',
+		description: 'Ignore, replace, queue, share or run in parallel when work is started twice, with pending, value and error anyone can follow. For browser and server.',
+		ecosystem: 'core',
+		icon: 'bolt',
+		type: 'npm',
+	},
+	{
+		name: '@telperion/session',
+		packageName: 'session',
+		tagline: 'The session of an app',
+		description: 'Whose it is and why it ended, one renewal at a time across tabs, and work repeated once after a renewal. A lost connection signs nobody out.',
+		ecosystem: 'core',
+		icon: 'badge',
+		type: 'npm',
+	},
+	{
 		name: '@telperion/elements',
 		packageName: 'elements',
 		tagline: 'Framework-agnostic web components',
-		description: 'Lit-based router, CSS-anchored popover, form-associated select and button, drag-and-drop and icons.',
+		description: 'Lit-based router, dialog, popover, form-associated select, range and button, drag-and-drop, live dates and durations, highlighted code, Mermaid diagrams, QR codes, copy button, announcer and icons.',
 		ecosystem: 'browser',
 		icon: 'widgets',
 		type: 'npm',
 		docsPath: '/elements',
 	},
 	{
+		name: '@telperion/charts',
+		packageName: 'charts',
+		tagline: 'Accessible chart elements',
+		description: 'Columns, bars, lines, areas, sparklines and meters from HTML children or JS, with a colour-blind-safe palette, keyboard tooltips, dark mode, and SVG or canvas.',
+		ecosystem: 'browser',
+		icon: 'bar_chart',
+		type: 'npm',
+	},
+	{
+		name: '@telperion/palette',
+		packageName: 'palette',
+		tagline: 'Colour palettes for design systems',
+		description: 'Shades mixed in OKLab by a Sass mixin, a readable text colour on each and light/dark pairs, and the same palette in TypeScript for WCAG contrast tests.',
+		ecosystem: 'browser',
+		icon: 'palette',
+		type: 'npm',
+	},
+	{
 		name: '@telperion/dom-utils',
 		packageName: 'dom-utils',
-		tagline: 'DOM query and manipulation helpers',
-		description: 'Intuitive helpers that simplify everyday browser interactions.',
+		tagline: 'DOM and browser API helpers',
+		description: 'Events as async iterators, IndexedDB with migrations, Web Locks, media devices, element sizes, anchor positioning, file downloads and canvas text.',
 		ecosystem: 'browser',
 		icon: 'account_tree',
 		type: 'npm',
@@ -92,7 +131,7 @@ export const libraries: Library[] = [
 		name: '@telperion/messenger',
 		packageName: 'messenger',
 		tagline: 'Cross-context messaging',
-		description: 'Decorator-based requests and listeners across iframes, workers, tabs, WebRTC peers and browser extensions.',
+		description: 'Decorator-based requests and listeners across iframes, workers, tabs, WebRTC peers, browser extensions and Electron windows.',
 		ecosystem: 'browser',
 		icon: 'swap_horiz',
 		type: 'npm',
@@ -102,17 +141,26 @@ export const libraries: Library[] = [
 		name: '@telperion/sse',
 		packageName: 'sse',
 		tagline: 'Server-Sent Events over fetch',
-		description: 'Event streams with headers, interceptors and Last-Event-ID resume, as Observables and async iterables.',
+		description: 'Event streams with headers, interceptors and Last-Event-ID resume, as Observables and async iterables, and a streamed Response for servers.',
 		ecosystem: 'browser',
 		icon: 'stream',
 		type: 'npm',
 		docsPath: '/sse',
 	},
 	{
+		name: '@telperion/analytics',
+		packageName: 'analytics',
+		tagline: 'Consent-gated analytics',
+		description: 'Providers load only after consent, page views carry route patterns instead of URLs, and events are typed. Google Analytics 4 with Consent Mode v2 included.',
+		ecosystem: 'browser',
+		icon: 'monitoring',
+		type: 'npm',
+	},
+	{
 		name: '@telperion/paintlet',
 		packageName: 'paintlet',
 		tagline: 'CSS Paint API worklets',
-		description: 'Build custom CSS Houdini paint worklets for dynamic, performant graphics.',
+		description: 'Ready-made CSS Houdini effects: ripple, rain, mesh and folded gradients, plexus and ribbon, animated and configured in CSS.',
 		ecosystem: 'browser',
 		icon: 'brush',
 		type: 'npm',
@@ -122,7 +170,7 @@ export const libraries: Library[] = [
 		name: '@telperion/react-utils',
 		packageName: 'react-utils',
 		tagline: 'React hooks and components',
-		description: 'Reusable, well-tested hooks and utility components for production React apps.',
+		description: 'Hooks for actions, sessions, fetching, forms, reactive storage and Observables, in React 18 or later and React Native.',
 		ecosystem: 'frameworks',
 		icon: 'animation',
 		type: 'npm',
@@ -132,7 +180,7 @@ export const libraries: Library[] = [
 		name: '@telperion/ng-pack',
 		packageName: 'ng-pack',
 		tagline: 'Angular utilities',
-		description: 'Signal-based storage, an SSE client with interceptors, event modifier plugins and more.',
+		description: 'Signals for actions, fetching, storage, sessions and dialogs, template-driven form directives, an SSE client, SEO, router and analytics helpers, and micro frontends.',
 		ecosystem: 'frameworks',
 		icon: 'package_2',
 		type: 'npm',
@@ -142,7 +190,7 @@ export const libraries: Library[] = [
 		name: '@telperion/ng-ui',
 		packageName: 'ng-ui',
 		tagline: 'Angular UI building blocks',
-		description: 'Form, field and other reusable elements as secondary entry points. Tailwind v4 friendly.',
+		description: 'Form fields with labels and validation messages, check groups and a pager, as secondary entry points. Tailwind v4 friendly.',
 		ecosystem: 'frameworks',
 		icon: 'dashboard',
 		type: 'npm',
@@ -152,11 +200,29 @@ export const libraries: Library[] = [
 		name: '@telperion/nest-pack',
 		packageName: 'nest-pack',
 		tagline: 'NestJS utilities',
-		description: 'JWT, bearer token and access guards, host resolution, rotating signing keys, service CLI commands and DTO helpers.',
+		description: 'Auth and access guards, an OpenID sign-in flow, rotating signing keys, service bootstrap and health checks, private npm and container registries, validation and pagination.',
 		ecosystem: 'frameworks',
 		icon: 'shield',
 		type: 'npm',
 		docsPath: '/nest-pack',
+	},
+	{
+		name: '@telperion/lit-kit',
+		packageName: 'lit-kit',
+		tagline: 'Lit elements with signals',
+		description: 'A LitElement that updates when a signal changes, properties held in signals, and a controller that follows an Observable or async iterable while connected.',
+		ecosystem: 'frameworks',
+		icon: 'local_fire_department',
+		type: 'npm',
+	},
+	{
+		name: '@telperion/mfe',
+		packageName: 'mfe',
+		tagline: 'Framework-agnostic micro frontends',
+		description: 'The contract between a shell and its remotes, and one RxJS stream that loads, mounts and unmounts a remote. Native Federation, Module Federation or a plain import().',
+		ecosystem: 'frameworks',
+		icon: 'extension',
+		type: 'npm',
 	},
 	{
 		name: '@telperion/node-utils',
@@ -172,11 +238,21 @@ export const libraries: Library[] = [
 		name: '@telperion/nx-utils',
 		packageName: 'nx-utils',
 		tagline: 'Nx executors and tools',
-		description: 'A Rollup library builder, a package.json writer with a spec-correct exports map, release checks and command runners.',
+		description: 'A Rollup library builder, a package.json writer with a spec-correct exports map, inferred publish targets, release checks and command runners.',
 		ecosystem: 'node',
 		icon: 'build',
 		type: 'npm',
 		docsPath: '/nx-utils',
+	},
+	{
+		name: 'runner-route',
+		packageName: 'runner-route',
+		tagline: 'GitHub Action that picks a runner',
+		description: 'Sends a job to a self-hosted runner that offers what it needs and has room, else to a GitHub-hosted runner while the quota lasts, else to a queue.',
+		ecosystem: 'node',
+		icon: 'alt_route',
+		type: 'action',
+		reference: 'telperiontech/telperion/actions/runner-route@runner-route-v1.5.0',
 	},
 	{
 		name: '@telperion/auto-proxy',
@@ -186,7 +262,7 @@ export const libraries: Library[] = [
 		ecosystem: 'docker',
 		icon: 'router',
 		type: 'docker',
-		image: 'telperiontech/auto-proxy',
+		reference: 'ghcr.io/telperiontech/auto-proxy',
 	},
 	{
 		name: '@telperion/docker-frp',
@@ -196,7 +272,7 @@ export const libraries: Library[] = [
 		ecosystem: 'docker',
 		icon: 'lan',
 		type: 'docker',
-		image: 'telperiontech/docker-frp',
+		reference: 'ghcr.io/telperiontech/docker-frp',
 	},
 	{
 		name: '@telperion/frp-gate',
@@ -206,7 +282,7 @@ export const libraries: Library[] = [
 		ecosystem: 'docker',
 		icon: 'shield_lock',
 		type: 'docker',
-		image: 'telperiontech/frp-gate',
+		reference: 'ghcr.io/telperiontech/frp-gate',
 		docsPath: '/frp-gate',
 	},
 	{
@@ -217,7 +293,27 @@ export const libraries: Library[] = [
 		ecosystem: 'docker',
 		icon: 'cell_tower',
 		type: 'docker',
-		image: 'telperiontech/beacon',
+		reference: 'ghcr.io/telperiontech/beacon',
 		docsPath: '/beacon',
+	},
+	{
+		name: '@telperion/switchyard',
+		packageName: 'switchyard',
+		tagline: 'Panel for self-hosted runners',
+		description: 'Which GitHub Actions machine is up, how full it is and which jobs run, wait or ran before, live, with finish-time estimates and a status endpoint for runner-route.',
+		ecosystem: 'docker',
+		icon: 'train',
+		type: 'docker',
+		reference: 'ghcr.io/telperiontech/switchyard',
+	},
+	{
+		name: '@telperion/dev-containers',
+		packageName: 'dev-containers',
+		tagline: 'Isolated containers for dev servers',
+		description: 'Runs the dev servers of a pnpm workspace away from your machine, with an egress firewall per app, live reload, breakpoints and worktrees side by side.',
+		ecosystem: 'docker',
+		icon: 'deployed_code',
+		type: 'docker',
+		reference: 'ghcr.io/telperiontech/dev-containers',
 	},
 ];

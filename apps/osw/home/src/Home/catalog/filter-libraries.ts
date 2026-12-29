@@ -9,9 +9,11 @@ export interface LibraryGroup {
 
 const matches = (library: Library, query: string) => {
 	if (!query) return true;
+
 	const haystack = [library.name, library.tagline, library.description, ecosystemById(library.ecosystem).label]
 		.join(' ')
 		.toLowerCase();
+
 	return query
 		.toLowerCase()
 		.split(/\s+/)
@@ -21,6 +23,7 @@ const matches = (library: Library, query: string) => {
 /** Filters by ecosystem + free-text query and groups the result by ecosystem (empty groups dropped). */
 export function groupLibraries(libraries: Library[], filter: EcosystemFilter, query: string): LibraryGroup[] {
 	const trimmed = query.trim();
+
 	return ecosystems
 		.filter((ecosystem) => filter === 'all' || ecosystem.id === filter)
 		.map((ecosystem) => ({
