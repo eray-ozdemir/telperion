@@ -27,9 +27,11 @@ pnpm add @telperion/dom-utils
 - 🌳 **`getParents`** — Lazily walk up the parent chain of any element
 - 🧭 **`documentOrder`**, **`FOCUSABLE_SELECTOR`**, **`TEXT_FIELD_SELECTOR`** — Sort nodes by their place in the document; tell elements that take the focus themselves, and fields the keyboard types into, for components with their own keys
 - 👆 **`pressesOutside`** — The presses outside an element, in a `for await` loop: what closes a menu or a `manual` popover
+- 🔗 **`linkClicks`** — The clicks on plain links inside an element that would load another page of the app, for content that is not the app's own (a micro frontend, HTML from a server)
 - 🙈 **`pageHidden`** — Whether the page is hidden (another tab, a minimized window, a locked phone), as an Observable
 - 📱 **`mediaMatches`** — Whether a media query matches, now and after each change, as an Observable
 - 🖌️ **`cssValues`** — The resolved values of CSS custom properties (e.g. palette colours for a canvas) at once and on every theme change, heard through a 1 ms transition of a probe element, without polling
+- 🌗 **`colorScheme`** and 🌍 **`elementLanguage`** — Whether an element is shown light or dark, and which language it is in, as the page says it there, now and on every change
 - 🎨 **`adoptStyles`** / **`adoptDocumentStyles`** — Adopt constructed stylesheets (or Lit `css` results) once into the root an element is in (the document or a shadow root), or into the document, without `<style>` nodes
 - 🪞 **`DomClone`** — Deep-clone an element and keep the clone in sync with subsequent mutations (attributes, child nodes, text, inline styles)
 - 💾 **`downloadBlob`** — Save a `Blob` the page received (e.g. fetched with a bearer token) as a file download
@@ -55,10 +57,10 @@ Every folder is an entry point that exports its files, and every file is one too
 
 | Entry point | Exports | Files |
 | --- | --- | --- |
-| `@telperion/dom-utils/element` | `getParents`, `DomClone`, `elementSize`, `anchorPosition`, `placeAnchored`, `documentOrder`, `FOCUSABLE_SELECTOR`, `TEXT_FIELD_SELECTOR` | `element/get-parents`, `element/dom-clone`, `element/element-size`, `element/anchor-position` (`/anchor-position`, `/anchor-placement`), `element/document-order`, `element/focusable`, `element/text-field` |
+| `@telperion/dom-utils/element` | `getParents`, `DomClone`, `elementSize`, `elementLanguage`, `anchorPosition`, `placeAnchored`, `documentOrder`, `FOCUSABLE_SELECTOR`, `TEXT_FIELD_SELECTOR` | `element/get-parents`, `element/dom-clone`, `element/element-size`, `element/element-language`, `element/anchor-position` (`/anchor-position`, `/anchor-placement`), `element/document-order`, `element/focusable`, `element/text-field` |
 | `@telperion/dom-utils/canvas` | `fitText`, `canvasTextMeasure`, `renderImage` | `canvas/fit-text`, `canvas/canvas-text-measure`, `canvas/render-image` |
 | `@telperion/dom-utils/cookie` | `expireCookies` | `cookie/expire-cookies` |
-| `@telperion/dom-utils/event` | `events`, `pageHidden`, `pressesOutside`, `defineEvent`, `LogicalAxes` | `event/event-iterator`, `event/page-hidden`, `event/presses-outside`, `event/define-event`, `event/logical-axes`; the events, each imported for its side effect: `event/scroll-events`, `event/size-events`, `event/pointer-drag-events`, `event/close-request-events`, `event/context-menu-events` |
+| `@telperion/dom-utils/event` | `events`, `pageHidden`, `pressesOutside`, `linkClicks`, `defineEvent`, `LogicalAxes` | `event/event-iterator`, `event/page-hidden`, `event/presses-outside`, `event/link-clicks`, `event/define-event`, `event/logical-axes`; the events, each imported for its side effect: `event/scroll-events`, `event/size-events`, `event/pointer-drag-events`, `event/close-request-events`, `event/context-menu-events` |
 | `@telperion/dom-utils/file` | `downloadBlob`, `fileDelivery` | `file/download-blob`, `file/file-delivery` |
 | `@telperion/dom-utils/indexed-db` | `IndexedDb`, `KeyRange`, `IndexedDbStore`, `IndexedDbIndex`, `IndexedDbTransaction`, `IndexedDbMigration`, the errors | `indexed-db/indexed-db`, `indexed-db/store`, `indexed-db/store-index`, `indexed-db/migration`, `indexed-db/key-range`, `indexed-db/errors`, … |
 | `@telperion/dom-utils/lock` | `WebLock`, `WebLocksUnavailableError` | `lock/web-lock`, `lock/errors` |
@@ -67,7 +69,7 @@ Every folder is an entry point that exports its files, and every file is one too
 | `@telperion/dom-utils/network` | `meteredConnection` | `network/metered-connection` |
 | `@telperion/dom-utils/script` | `loadScript`, `ScriptLoadError` | `script/load-script` |
 | `@telperion/dom-utils/storage` | `storageUsage`, `storageUsages`, `persistStorage`, `storagePersisted` | `storage/storage-usage`, `storage/storage-usages`, `storage/storage-persistence` |
-| `@telperion/dom-utils/style` | `adoptStyles`, `adoptDocumentStyles`, `cssValues`, `mediaMatches` | `style/adopt-styles`, `style/adopt-document-styles`, `style/css-values`, `style/media-matches` |
+| `@telperion/dom-utils/style` | `adoptStyles`, `adoptDocumentStyles`, `colorScheme`, `cssValues`, `mediaMatches` | `style/adopt-styles`, `style/adopt-document-styles`, `style/color-scheme`, `style/css-values`, `style/media-matches` |
 | `@telperion/dom-utils/iframe` | `IframeAutoSizeClient`, `IframeAutoSizeHost`, `IFRAME_SIZE_MESSAGE` | `iframe/auto-size` (`/iframe-auto-size-client`, `/iframe-auto-size-host`, `/iframe-size`) |
 
 ### Migrating from 2.x
@@ -150,6 +152,37 @@ Iterates the pointer presses (`pointerdown`) outside an element. A press on the 
 import { pressesOutside } from '@telperion/dom-utils/event/presses-outside';
 
 for await (const _ of pressesOutside(menu, { signal })) menu.hidePopover();
+```
+
+---
+
+### `linkClicks`
+
+The clicks on plain links (`<a href>`) inside an element that would load another page of the same origin, as an RxJS Observable, so that an app can go there without loading itself again. For content that is not a template of the app: a micro frontend, HTML from a server or an editor.
+
+```typescript
+import { linkClicks } from '@telperion/dom-utils/event/link-clicks';
+
+linkClicks(article).subscribe(({ event, url }) => {
+  event.preventDefault();
+  router.navigate(url.pathname + url.search + url.hash);
+});
+```
+
+Left to the browser: links to another origin, with a `target` (`_self` asks for a full page load) or with `download`; clicks that open a tab or a window; clicks somebody has handled already, such as the link component of a router. Links in open shadow roots count too.
+
+---
+
+### `colorScheme` and `elementLanguage`
+
+What an element is surrounded by, as RxJS Observables with the current value at once and then every change: the colour scheme it is shown in (what `light-dark()` picks there, so also a choice in the app's settings), and the `lang` of the closest element that has one. For what CSS cannot reach, such as a map or a widget with texts of its own.
+
+```typescript
+import { elementLanguage } from '@telperion/dom-utils/element/element-language';
+import { colorScheme } from '@telperion/dom-utils/style/color-scheme';
+
+colorScheme(container).subscribe(scheme => map.setStyle(styles[scheme])); // 'light' | 'dark'
+elementLanguage(container).subscribe(language => map.setLanguage(language)); // 'en', '' without one
 ```
 
 ---
