@@ -1,0 +1,29 @@
+{
+  "name": "osw/runner-route",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "actions/runner-route/docs-app/src",
+  "projectType": "application",
+  "tags": ["scope:osw", "type:docs-app", "framework:react"],
+  "implicitDependencies": ["runner-route", "osw/kit/tokens"],
+  "metadata": { "description": "Docs remote for the runner-route GitHub Action: guides from its README, inputs and outputs from its action.yml. serve, build and generate-model targets are inferred for type:docs-app projects by apps/osw/kit/build/src/nx-plugin" },
+  "targets": {
+    "serve/app": {
+      "options": { "port": 10542 }
+    },
+    "generate-model": {
+      "inputs": [
+        "{projectRoot}/../README.md",
+        "{projectRoot}/../action.yml",
+        "{projectRoot}/scripts/**/*.ts",
+        "{projectRoot}/src/model/**/*.ts",
+        "{projectRoot}/src/Docs/base-path.ts",
+        "{workspaceRoot}/apps/switchyard/README.md",
+        "{workspaceRoot}/apps/switchyard/docs-app/src/model/site.ts",
+        "{workspaceRoot}/apps/switchyard/docs-app/src/Docs/base-path.ts",
+        "{workspaceRoot}/apps/osw/kit/build/src/docs-model/**/*.ts",
+        "{workspaceRoot}/apps/osw/kit/docs/src/markdown/heading-id.ts",
+        { "env": "PACKAGE_VERSION" }
+      ]
+    }
+  }
+}
