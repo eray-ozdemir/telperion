@@ -1,6 +1,6 @@
 # @telperion/ng-pack/router
 
-Parameters and the pattern of the current route as Angular signals, a dialog kept in the address, navigation by a stream, view transition types by route, a router history kept in memory instead of the address bar, and a router that stays below a base path.
+Parameters and the pattern of the current route as Angular signals, a dialog kept in the address, navigation by a stream, view transition types by route, a router history kept in memory instead of the address bar, a router that stays below a base path, and plain links that navigate in the app.
 
 ## Motivation
 
@@ -197,6 +197,20 @@ bootstrapApplication(Calendar, {
 - **Whole segments.** `/app/calendar` and `/app/calendar/42` belong to the app, `/app/calendars` does not. `'/'` leaves every URL to it.
 - **Any `PlatformLocation`.** It reads the URL through Angular, so it also works with `provideMemoryLocation` (start it at a `url` below the base path).
 - It provides `APP_BASE_HREF` and Angular's `UrlHandlingStrategy`. [`createNgMfe`](../mfe/README.md) includes it.
+
+## `[tngPlainLinks]`
+
+Plain links (`<a href="/projects/7">`) inside the element navigate with the router instead of loading the app again. For content that is not a template of the app, such as HTML from a server or an editor.
+
+```html
+<article tngPlainLinks [innerHTML]="html()"></article>
+```
+
+- **Left to the browser:** links to another origin or outside the app's base path, with a `target` or `download`, clicks that open a tab or a window, and clicks somebody has handled already, such as `routerLink`. `target="_self"` asks for a full page load.
+- **Files look like pages.** When the content links to files of the app's origin, say which addresses are pages: `[tngPlainLinks]="isPage"` with `isPage = (url: URL) => !url.pathname.startsWith('/files/')`.
+- Links in open shadow roots count too.
+
+`appPath()` is the part that knows the app: in an injection context it returns a function that gives a `URL` as the router takes it, without the base path, or `null` when it is outside the app.
 
 ## Notes
 

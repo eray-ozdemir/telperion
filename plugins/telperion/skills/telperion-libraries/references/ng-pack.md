@@ -119,13 +119,15 @@ README (read it before using this entry): https://github.com/telperiontech/telpe
 - `ApiAuth` *interface* — The session side of the API: the access token, how to renew it and what to do when the session is over. Implement it in the app's session service and give that class to `provideApi({ auth })`.
 - `ApiBaseUrl` *type* — The base URL of an API service: a value, a `Signal`, a `Promise` or an `Observable`. Requests wait for the first value of a `Promise` or `Observable` (e.g. a runtime config that is still loading).
 - `ApiFailure` *type* — The failure of a request as the `HttpErrorResponse` that `ApiAuth.expired` judges, or nothing for a failure that has no response (e.g. a network error), which never counts as an expired token
+- `ApiFetch` *type* — Sends a request like the browser's `fetch`. An app that shows this one gives such a function when it keeps the access token to itself: it adds the token, renews it, and answers with the response.
 - `apiHeadersInterceptor` *function* — An interceptor that adds headers to the requests of one API service (`@@<service>/…` URLs of `provideApi()`), e.g. the tenant or organization a user works in. Other requests, including those to other services and full URLs, pass as they are. The headers are read for each request, so they follow the signal they come from.
 - `ApiHeadersOptions` *interface* — Options of {@link apiHeadersInterceptor}
 - `apiInterceptor` *const* — Sends `@@<service>/<path>` and `@<service>/<path>` requests to the services of `provideApi()`, with the access token on `@@` requests. When a `@@` request fails because the token expired, the token is renewed once (one refresh for every request failing meanwhile) and the request is sent again; when that is not possible, the session ends. Other URLs pass through.
-- `ApiOptions` *interface* — Options of `provideApi()`
+- `ApiOptions` *type* — Options of `provideApi()`
 - `ApiSend` *type* — Sends a request with the access token
 - `ApiServices` *class* — The services of `provideApi()`: where an {@link ApiUrl} goes. A service's factory runs once, when the service is first used, in the injection context; so it may depend on services that send requests while they are created. Provided by `provideApi()`, for transports other than `HttpClient` (e.g. `withApiServices()` of the SSE client).
 - `ApiSession` *class* — The session of `provideApi()`: sends authenticated requests with the access token of the app's `ApiAuth`, and renews the token once when it expired, with one refresh for every request that fails meanwhile, whatever sent it (`HttpClient`, the SSE client, …). Provided by `provideApi()`.
+- `ApiSessionOptions` *type* — Who holds the session of the API: this app ({@link ApiAuth}), or whoever gave it a `fetch`
 - `ApiUrl` *class* — An app-relative API URL: `@@<service>/<path>` (authenticated) or `@<service>/<path>` (anonymous)
 - `provideApi` *function* — Sets up the API services and the session that `apiInterceptor` uses.
 
@@ -163,8 +165,10 @@ README (read it before using this entry): https://github.com/telperiontech/telpe
 - `MfeErrorDirective` *class* — What `<tng-mfe-outlet>` shows when its remote failed to load or start:
 - `MfeLoadingDirective` *class* — What `<tng-mfe-outlet>` shows while its remote loads and starts:
 - `MfeOutletComponent` *class* — Mounts a remote inside an Angular template, for a shell written in Angular or a remote that holds other remotes. Needs `provideMfeOutlet()`.
+- `MfeOutletMount` *interface* — One mount of an outlet, for whoever makes its context
 - `MfeOutletOptions` *interface* — How `<tng-mfe-outlet>` gets its remotes, and what it hands to them
 - `NgMfeProps` *interface* — What the shell hands to an Angular remote, and the element it runs in
+- `provideMfe` *function* — Binds an Angular app to the shell around it: its router to the shell's address bar, below the remote's base path, and its `Title` to the shell's. `createNgMfe()` does it for a remote; provide it yourself in a test of the remote's pages:
 - `provideMfeOutlet` *function* — Tells every `<tng-mfe-outlet>` of the app how to load a remote and what to hand to it:
 
 ## `@telperion/ng-pack/notices`
@@ -202,12 +206,14 @@ README (read it before using this entry): https://github.com/telperiontech/telpe
 
 README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/router/README.md
 
+- `appPath` *function* — Tells an address of this app from others, for links the router did not make. Call it in an injection context.
 - `MemoryLocationOptions` *interface* — Options of {@link provideMemoryLocation}.
 - `MemoryPlatformLocation` *class* — A `PlatformLocation` that keeps the router's history in memory: navigation never reads or changes the address bar, and `back()` / `forward()` move through the app's own history.
 - `navigateOn` *function* — Navigates to each target of a stream, e.g. to the new project once it is created.
 - `NavigationTarget` *type* — Where {@link navigateOn} goes: an address (`/members?tab=new`, or `../members` from the current route), the commands of a `routerLink` (`['..', id]`), a `UrlTree`, or one of them with options
 - `NavigationTargetOptions` *type* — A link with what the router takes along with it, e.g. `{ to: ['..', id], replaceUrl: true }`
 - `ParamSignalOptions` *interface* — Options of {@link routeParam } and {@link queryParam }
+- `PlainLinksDirective` *class* — Plain links (`<a href="/projects/7">`) inside the element navigate with the router instead of loading the app again. For content that is not a template of the app, such as HTML from a server or an editor:
 - `provideBasePathRouting` *function* — Runs the app's router below `basePath` and keeps it away from every other URL, for a page that holds more than one router: an Angular app nested in another app, or in a site that changes pages without a reload.
 - `provideMemoryLocation` *function* — Keeps the router's history in memory instead of the address bar: a {@link MemoryPlatformLocation} as the app's `PlatformLocation`. Navigation, `routerLink`, guards and `Location.back()` work as usual; the URL the user sees never changes, and a reload starts again at `url`.
 - `queryDialog` *function* — A `dialogSignal` whose target is a query parameter of the page (`?item=42`), so the open dialog has an address: it can be linked to, survives a reload, and Back closes it. Bind it with `[tngDialog]` like any other.
