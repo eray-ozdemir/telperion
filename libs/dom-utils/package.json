@@ -133,6 +133,7 @@
     "element/anchor-position/anchor-position",
     "element/document-order",
     "element/dom-clone",
+    "element/element-language",
     "element/element-size",
     "element/focusable",
     "element/get-parents",
@@ -194,6 +195,7 @@
     "style/",
     "style/adopt-document-styles",
     "style/adopt-styles",
+    "style/color-scheme",
     "style/css-values"
   ]
 }
