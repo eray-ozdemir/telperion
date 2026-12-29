@@ -439,13 +439,15 @@ inject(AnalyticsService).track('plan_chosen', { plan: 'pro' });
 
 **Import:** `@telperion/ng-pack/router`
 
-Path and query parameters of the current route as signals: `''` while missing, and they follow the route when the router reuses the component for another URL. The active route's pattern (`/meetings/:id`), for reporting a page without its ids. View transition types for the router's `withViewTransitions`, by the routes a navigation goes between. `provideMemoryLocation()` keeps the router's history in memory instead of the address bar, e.g. for a browser extension's pages. `provideBasePathRouting()` keeps the router below a base path when the page holds more than one.
+Path and query parameters of the current route as signals: `''` while missing, and they follow the route when the router reuses the component for another URL. The active route's pattern (`/meetings/:id`), for reporting a page without its ids. `queryDialog()` keeps a dialog's target in the address, and `navigateOn()` follows a stream of links. View transition types for the router's `withViewTransitions`, by the routes a navigation goes between. `provideMemoryLocation()` keeps the router's history in memory instead of the address bar, e.g. for a browser extension's pages. `provideBasePathRouting()` keeps the router below a base path when the page holds more than one.
 
 #### Quick Start
 
 ```typescript
 readonly id = routeParam('id');      // :id of meetings/:id
-readonly tab = queryParam('tab');    // ?tab=members
+readonly tab = queryParam('tab');    // ?tab=members, tab.set('roles')
+readonly item = queryDialog('item'); // ?item=42, item.open('42'), for [tngDialog]
+readonly leaving = navigateOn(this.create.succeeded.pipe(map(({ value }) => ['..', value.id])));
 readonly page = routePattern();      // '/meetings/:id'
 
 provideMemoryLocation()              // next to provideRouter(routes)
