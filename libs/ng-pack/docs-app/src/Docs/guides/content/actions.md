@@ -37,7 +37,7 @@ A run that arrives while another is in flight is ignored by default, like a butt
 
 `trailing` saves a draft while someone types: one request at a time, and the last text always arrives.
 
-The rules and the state come from `@telperion/action`, which does the same without Angular.
+The rules and the state come from `@telperion/app-kit/action`, which does the same without Angular.
 
 ## With a template-driven form
 

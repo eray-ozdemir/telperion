@@ -40,7 +40,7 @@ generateApiModel({
 		router: { title: 'Router', description: 'Path and query parameters of the current route as signals that follow it, view transition types by route, and a router history kept in memory.' },
 		'view-transition': { title: 'View transition', description: 'Signal writes that run as view transitions once Angular has rendered the new value.' },
 		seo: { title: 'SEO', description: 'Title, meta, Open Graph, Twitter card and canonical tags that follow the active route, on the server too.' },
-		session: { title: 'Session', description: 'A session of @telperion/session as a signal, route guards that wait until it is known, and an interceptor that renews it.' },
+		session: { title: 'Session', description: 'A session of @telperion/app-kit/session as a signal, route guards that wait until it is known, and an interceptor that renews it.' },
 		analytics: { title: 'Analytics', description: 'Analytics that loads after consent, sends every navigation as its route pattern and checks events at compile time.' },
 		mfe: { title: 'Micro frontends', description: 'An Angular app as a remote, and an outlet that mounts remotes of any framework in an Angular template.' },
 		dialog: { title: 'Dialog', description: 'What a dialog is about as a signal: it closes after a success, stays open after a failure and works with any dialog element.' },
