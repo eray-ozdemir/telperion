@@ -68,4 +68,3 @@ else
     log_info "Starting nginx..."
     exec nginx -g "daemon off;"
 fi
-

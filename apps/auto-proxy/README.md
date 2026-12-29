@@ -58,8 +58,7 @@ docker run --detach --network app-network \
 
 - **The socket** belongs at `/tmp/docker.sock` in the container.
 - **The network:** the proxy connects to the containers' own addresses, so it has to share a network with them. A service needs
-  no published ports. In a container with several networks, the first one counts.
-- **The restart policy** is needed, see [Known limits](#known-limits).
+  no published ports. A container with several networks is reached in the one that it shares with the proxy.
 
 ## Mapping containers
 
@@ -84,6 +83,8 @@ There are three protocols; mappings with any other name are ignored.
 | `DATABASE` | The mapping's own `PORT` | TCP passthrough, for PostgreSQL, MySQL, Redis, MongoDB and the like |
 
 Containers with exactly the same mapping share its requests (nginx round robin).
+
+Containers can come and go while the proxy runs. It follows them within seconds, and open connections survive that.
 
 ### HTTP
 
@@ -193,7 +194,6 @@ The container's log shows what the proxy discovered, and the generated nginx con
 
 ```bash
 docker logs telperion-auto-proxy          # what was discovered, and every request
-docker restart telperion-auto-proxy       # read all mappings again
 docker exec telperion-auto-proxy cat /etc/nginx/conf.d/default.conf    # the generated HTTP and gRPC configuration
 docker exec telperion-auto-proxy cat /etc/nginx/stream.d/default.conf  # and that of the databases
 ```
@@ -208,21 +208,21 @@ docker run ... --volume ./custom.conf:/etc/nginx/conf.d/custom.conf:ro ghcr.io/t
 
 **Unknown hostnames** get a 503 over HTTPS. Over HTTP they get the first configured service, or a 503 when there is none.
 
+**The health check** asks the proxy's nginx itself. The container is `healthy` as long as nginx answers, whatever state your services
+are in.
+
 ### Known limits
 
-- **The first start fails.** The container exits after it made the certificates, and works once they exist. With a restart policy
-  it gets there by itself, after two restarts.
-- **A new hostname needs a restart of the proxy** when its container starts after the proxy: `docker restart telperion-auto-proxy`.
-- **So does a container that comes back with another address**, after `docker compose up` made it again for example. Until then the
-  proxy answers 502.
-- **The health check** requests `/health` from the first configured service. It says `unhealthy` when that answers with an error, or when
-  there is no `HTTP` mapping. The proxy itself works.
-- **On arm64** the image contains an amd64 docker-gen, so the machine has to be able to run amd64 programs, as Docker Desktop does.
+- **A mapping that nginx rejects** holds up the changes of all others, for example one hostname with two different ports in `HTTP` mappings.
+  The log says what is wrong and the previous configuration stays in use. When the proxy starts with such a mapping, nginx does not run
+  and the container is `unhealthy`.
+- **The first start takes longer:** it generates the Diffie-Hellman parameters. `DHPARAM_BITS` makes them smaller.
 
 ## Development
 
 ```bash
 nx build @telperion/auto-proxy     # docker build -t telperiontech/auto-proxy:latest .
+apps/auto-proxy/test.sh            # builds the image for amd64 and arm64 and tests it with containers of its own
 ```
 
 A tag `auto-proxy-v<x.y.z>` publishes `ghcr.io/telperiontech/auto-proxy`. See the [contributing guide](../../CONTRIBUTING.md).

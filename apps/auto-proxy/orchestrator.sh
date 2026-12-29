@@ -1,14 +1,11 @@
 #!/bin/bash
 
-# Telperion Auto Proxy - Event-Driven SSL Certificate Orchestrator
-# This script implements the robust approach:
-# 1. Listen for Docker container changes
-# 2. Stop nginx gracefully
-# 3. Scan containers for HOST_MAPPING
-# 4. Generate missing SSL certificates
-# 5. Update nginx config
-# 6. Start nginx
-# 7. Repeat cycle
+# Telperion Auto Proxy - keeps nginx in step with the running containers
+#
+# One reconciliation does all the work, at the start and after every Docker event:
+# 1. docker-gen renders the hostnames and the nginx configuration from the running containers
+# 2. Missing SSL certificates are generated
+# 3. If the configuration changed and nginx accepts it, nginx reloads it without dropping connections
 
 set -e
 
@@ -16,8 +13,9 @@ set -e
 CERT_DIR="${CERT_DIR:-/etc/nginx/certs}"
 NGINX_CONF="/etc/nginx/conf.d/default.conf"
 NGINX_STREAM_CONF="/etc/nginx/stream.d/default.conf"
-NGINX_TEMPLATE="/app/nginx.tmpl"
-NGINX_STREAM_TEMPLATE="/app/nginx-stream.tmpl"
+# Where docker-gen.toml puts the rendered files
+STAGE_DIR="/tmp/auto-proxy"
+BACKUP_DIR="/tmp/auto-proxy-backup"
 
 # Colors for output
 RED='\033[0;31m'
@@ -44,58 +42,35 @@ log_error() {
     echo -e "${RED}[ORCHESTRATOR]${NC} $1"
 }
 
-log_cycle() {
-    echo -e "${PURPLE}[CYCLE]${NC} $1"
+log_event() {
+    echo -e "${PURPLE}[EVENT]${NC} $1"
 }
 
 # PID tracking
 NGINX_PID=""
-DOCKER_GEN_PID=""
+MONITOR_PID=""
 
 # Cleanup function
 cleanup() {
     log_warning "Shutting down orchestrator..."
+    if [[ -n "$MONITOR_PID" ]]; then
+        kill -TERM "$MONITOR_PID" 2>/dev/null || true
+    fi
     if [[ -n "$NGINX_PID" ]]; then
         log_info "Stopping nginx (PID: $NGINX_PID)"
         kill -TERM "$NGINX_PID" 2>/dev/null || true
         wait "$NGINX_PID" 2>/dev/null || true
     fi
-    if [[ -n "$DOCKER_GEN_PID" ]]; then
-        log_info "Stopping docker-gen (PID: $DOCKER_GEN_PID)"
-        kill -TERM "$DOCKER_GEN_PID" 2>/dev/null || true
-        wait "$DOCKER_GEN_PID" 2>/dev/null || true
-    fi
     exit 0
 }
 
-# Set up signal handlers
-trap cleanup SIGTERM SIGINT
-
-# Stop nginx gracefully
-stop_nginx() {
-    if [[ -n "$NGINX_PID" ]] && kill -0 "$NGINX_PID" 2>/dev/null; then
-        log_info "Stopping nginx gracefully..."
-        kill -TERM "$NGINX_PID" 2>/dev/null || true
-        wait "$NGINX_PID" 2>/dev/null || true
-        NGINX_PID=""
-        log_success "Nginx stopped"
-        return 0
-    fi
-    return 1
-}
+# Set up signal handlers. The nginx base image makes `docker stop` send SIGQUIT.
+trap cleanup SIGTERM SIGINT SIGQUIT
 
 # Start nginx
 start_nginx() {
-    if [[ -n "$NGINX_PID" ]] && kill -0 "$NGINX_PID" 2>/dev/null; then
-        log_warning "Nginx already running (PID: $NGINX_PID)"
-        return 0
-    fi
-
-    # Clean up stale PID file before starting
-    if [[ -f /var/run/nginx.pid ]]; then
-        log_info "Removing stale nginx PID file"
-        rm -f /var/run/nginx.pid
-    fi
+    # A killed nginx leaves these behind, and would not start again with the socket in place
+    rm -f /var/run/nginx.pid /var/run/nginx-health.sock
 
     log_info "Starting nginx..."
     nginx -g "daemon off;" &
@@ -103,336 +78,136 @@ start_nginx() {
     log_success "Nginx started (PID: $NGINX_PID)"
 }
 
-# Discover static proxies from STATIC_PROXIES env var
-discover_static_hostnames() {
-    local hostnames=()
-    local static_proxies="${STATIC_PROXIES:-}"
+# Render the hostnames and the nginx configuration into STAGE_DIR
+render() {
+    mkdir -p "$STAGE_DIR"
+    docker-gen -config /app/docker-gen.toml || return 1
+    # docker-gen also succeeds when it could not list the containers
+    [[ -f "$STAGE_DIR/hostnames" && -f "$STAGE_DIR/http.conf" && -f "$STAGE_DIR/stream.conf" ]]
+}
 
-    if [[ -z "$static_proxies" ]]; then
-        echo ""
-        return
-    fi
+# Generate the certificates that do not exist yet, "default" is that of unknown hostnames
+ensure_certificates() {
+    local hostname missing=()
 
-    log_info "Discovering static proxies from STATIC_PROXIES..." >&2
-
-    # Parse STATIC_PROXIES: PROTOCOL:::HOSTNAME:::PROXY_PORT=>TARGET_HOST:::TARGET_PORT,PROTOCOL:::...
-    IFS=',' read -ra mappings <<< "$static_proxies"
-    for mapping in "${mappings[@]}"; do
-        # Split by => to get left (proxy config) and right (target config)
-        local proxy_part="${mapping%%=>*}"
-        local target_part="${mapping#*=>}"
-
-        # Split proxy part by ::: delimiter
-        local protocol="${proxy_part%%:::*}"
-        local remainder="${proxy_part#*:::}"
-        local hostname="${remainder%%:::*}"
-        local proxy_port="${remainder#*:::}"
-
-        # Include HTTP, GRPC, and database protocols with valid hostnames
-        if [[ -n "$protocol" && -n "$hostname" && -n "$proxy_port" ]] && [[ "$protocol" == "HTTP" || "$protocol" == "GRPC" || "$protocol" == "DATABASE" ]] && [[ "$hostname" =~ ^[a-zA-Z0-9.-]+$ ]]; then
-            # Avoid duplicates
-            if [[ ! " ${hostnames[*]} " =~ " ${hostname} " ]]; then
-                hostnames+=("$hostname")
-                log_success "Discovered static hostname: $hostname" >&2
-            fi
+    mkdir -p "$CERT_DIR"
+    for hostname in default $(sort -u "$STAGE_DIR/hostnames"); do
+        if [[ ! -f "$CERT_DIR/$hostname.crt" || ! -f "$CERT_DIR/$hostname.key" ]]; then
+            missing+=("$hostname")
         fi
     done
 
-    # Return hostnames as space-separated string
-    echo "${hostnames[*]}"
-}
-
-# Discover containers with HOST_MAPPING
-discover_hostnames() {
-    local hostnames=()
-
-    log_info "Discovering containers with HOST_MAPPING..." >&2
-
-    # Get all running containers
-    local containers
-    containers=$(docker ps --format "{{.Names}}" 2>/dev/null || echo "")
-
-    if [[ -z "$containers" ]]; then
-        log_warning "No containers found" >&2
-    else
-        while IFS= read -r container_name; do
-            if [[ -z "$container_name" ]] || [[ "$container_name" == "telperion-auto-proxy" ]]; then
-                continue
-            fi
-
-            # Get HOST_MAPPING environment variable
-            local host_mapping
-            host_mapping=$(docker inspect "$container_name" --format '{{range .Config.Env}}{{if (index (split . "=") 0 | eq "HOST_MAPPING")}}{{index (split . "=") 1}}{{end}}{{end}}' 2>/dev/null || echo "")
-
-            if [[ -n "$host_mapping" ]]; then
-                log_info "Found HOST_MAPPING in $container_name: $host_mapping" >&2
-
-                # Parse HOST_MAPPING: PROTOCOL:::HOSTNAME:::PORT,PROTOCOL:::HOSTNAME:::PORT,...
-                IFS=',' read -ra mappings <<< "$host_mapping"
-                for mapping in "${mappings[@]}"; do
-                    # Split by ::: delimiter using string replacement
-                    local protocol="${mapping%%:::*}"
-                    local remainder="${mapping#*:::}"
-                    local hostname="${remainder%%:::*}"
-                    local port="${remainder#*:::}"
-
-                    # Include HTTP, GRPC, and database protocols with valid hostnames
-                    if [[ -n "$protocol" && -n "$hostname" && -n "$port" ]] && [[ "$protocol" == "HTTP" || "$protocol" == "GRPC" || "$protocol" == "DATABASE" ]] && [[ "$hostname" =~ ^[a-zA-Z0-9.-]+$ ]]; then
-                        # Avoid duplicates
-                        if [[ ! " ${hostnames[*]} " =~ " ${hostname} " ]]; then
-                            hostnames+=("$hostname")
-                            log_success "Discovered hostname: $hostname" >&2
-                        fi
-                    fi
-                done
-            fi
-        done <<< "$containers"
-    fi
-
-    # Add static hostnames
-    local static_hostnames
-    static_hostnames=$(discover_static_hostnames)
-    if [[ -n "$static_hostnames" ]]; then
-        for hostname in $static_hostnames; do
-            # Avoid duplicates
-            if [[ ! " ${hostnames[*]} " =~ " ${hostname} " ]]; then
-                hostnames+=("$hostname")
-            fi
-        done
-    fi
-
-    # Return hostnames as space-separated string
-    echo "${hostnames[*]}"
-}
-
-# Check if SSL configuration changes are needed (without stopping nginx)
-check_ssl_changes_needed() {
-    local hostnames="$1"
-    local changes_needed=false
-
-    log_info "Checking if SSL configuration changes are needed..."
-
-    # Create certificate directory if it doesn't exist
-    mkdir -p "$CERT_DIR"
-
-    # Check if default certificate exists
-    if [[ ! -f "$CERT_DIR/default.crt" ]] || [[ ! -f "$CERT_DIR/default.key" ]]; then
-        log_info "Default SSL certificate missing"
-        changes_needed=true
-    fi
-
-    # Check each hostname for missing certificates
-    if [[ -n "$hostnames" ]]; then
-        for hostname in $hostnames; do
-            local cert_file="$CERT_DIR/${hostname}.crt"
-            local key_file="$CERT_DIR/${hostname}.key"
-
-            if [[ ! -f "$cert_file" ]] || [[ ! -f "$key_file" ]]; then
-                log_info "SSL certificate missing for: $hostname"
-                changes_needed=true
-            fi
-        done
-    fi
-
-    # Check if nginx configs exist and are readable
-    if [[ ! -f "$NGINX_CONF" ]] || [[ ! -r "$NGINX_CONF" ]]; then
-        log_info "Nginx HTTP configuration missing or unreadable"
-        changes_needed=true
-    fi
-
-    if [[ ! -f "$NGINX_STREAM_CONF" ]] || [[ ! -r "$NGINX_STREAM_CONF" ]]; then
-        log_info "Nginx Stream configuration missing or unreadable"
-        changes_needed=true
-    fi
-
-    if [[ "$changes_needed" == "true" ]]; then
-        return 0  # Changes needed
-    else
-        log_info "No SSL configuration changes needed"
-        return 1  # No changes needed
+    if [[ ${#missing[@]} -gt 0 ]]; then
+        log_info "Generating SSL certificates for: ${missing[*]}"
+        /app/generate-certs.sh "${missing[@]}" || return 1
     fi
 }
 
-# Generate missing SSL certificates (called only when changes are needed)
-ensure_certificates() {
-    local hostnames="$1"
-    local missing_certs=()
-
-    log_info "Ensuring SSL certificates are available..."
-
-    # Generate default certificate if it doesn't exist
-    if [[ ! -f "$CERT_DIR/default.crt" ]] || [[ ! -f "$CERT_DIR/default.key" ]]; then
-        log_info "Generating default SSL certificate..."
-        /app/generate-certs.sh "default" >/dev/null 2>&1 || {
-            log_error "Failed to generate default certificate"
-            return 1
-        }
-    fi
-
-    # Check each hostname and collect missing ones
-    if [[ -n "$hostnames" ]]; then
-        for hostname in $hostnames; do
-            local cert_file="$CERT_DIR/${hostname}.crt"
-            local key_file="$CERT_DIR/${hostname}.key"
-
-            if [[ ! -f "$cert_file" ]] || [[ ! -f "$key_file" ]]; then
-                missing_certs+=("$hostname")
-            fi
-        done
-    fi
-
-    # Generate missing certificates
-    if [[ ${#missing_certs[@]} -gt 0 ]]; then
-        log_info "Generating SSL certificates for: ${missing_certs[*]}"
-        /app/generate-certs.sh "${missing_certs[@]}" >/dev/null 2>&1 || {
-            log_error "Failed to generate certificates for: ${missing_certs[*]}"
-            return 1
-        }
-        log_success "Generated ${#missing_certs[@]} SSL certificate(s)"
-    fi
-
-    return 0
+# Whether the rendered configuration differs from the installed one
+config_changed() {
+    ! cmp -s "$STAGE_DIR/http.conf" "$NGINX_CONF" || ! cmp -s "$STAGE_DIR/stream.conf" "$NGINX_STREAM_CONF"
 }
 
-# Update nginx configuration
-update_nginx_config() {
-    log_info "Updating nginx configuration..."
+# install_config DIR: put the http.conf and stream.conf of DIR where nginx reads them
+install_config() {
+    cp "$1/http.conf" "$NGINX_CONF" && cp "$1/stream.conf" "$NGINX_STREAM_CONF"
+}
 
-    # Generate new HTTP configuration using docker-gen
-    docker-gen "$NGINX_TEMPLATE" "$NGINX_CONF" || {
-        log_error "Failed to generate nginx HTTP configuration"
+# Bring certificates, configuration and the running nginx in line with the containers
+reconcile() {
+    render || {
+        log_error "Failed to generate the nginx configuration"
+        return 1
+    }
+    ensure_certificates || {
+        log_error "Failed to generate SSL certificates"
         return 1
     }
 
-    # Generate new Stream configuration using docker-gen
-    docker-gen "$NGINX_STREAM_TEMPLATE" "$NGINX_STREAM_CONF" || {
-        log_error "Failed to generate nginx Stream configuration"
-        return 1
-    }
-
-    log_success "Nginx configuration updated (HTTP and Stream)"
-}
-
-# Main orchestration cycle
-orchestration_cycle() {
-    log_cycle "Starting orchestration cycle..."
-
-    # Discover hostnames from containers
-    local hostnames
-    hostnames=$(discover_hostnames)
-
-    # Check if SSL configuration changes are needed (without stopping nginx)
-    if check_ssl_changes_needed "$hostnames"; then
-        log_info "SSL configuration changes detected - updating certificates and config"
-
-        # Now stop nginx since we need to make changes
-        stop_nginx
-
-        # Generate missing certificates
-        ensure_certificates "$hostnames" || {
-            log_error "Failed to ensure certificates"
-            return 1
-        }
-
-        # Update nginx configuration
-        update_nginx_config || {
-            log_error "Failed to update nginx configuration"
-            return 1
-        }
-
-        # Start nginx
-        start_nginx
-
-        log_success "SSL certificates and configuration updated"
-        log_cycle "Orchestration cycle completed with changes"
+    if ! config_changed; then
+        log_info "Nginx configuration is up to date"
         return 0
-    else
-        log_info "No SSL configuration changes needed - nginx continues running"
-        log_cycle "Orchestration cycle completed without changes"
+    fi
+
+    mkdir -p "$BACKUP_DIR"
+    cp "$NGINX_CONF" "$BACKUP_DIR/http.conf"
+    cp "$NGINX_STREAM_CONF" "$BACKUP_DIR/stream.conf"
+    install_config "$STAGE_DIR"
+
+    if ! nginx -t -q; then
+        install_config "$BACKUP_DIR"
+        log_error "Nginx rejects the new configuration, the previous one stays in use"
         return 1
     fi
+
+    # Without a running nginx, the main loop starts it with the new configuration
+    nginx -s reload || return 1
+    log_success "Nginx configuration reloaded"
 }
 
-# Initial startup
-initial_startup() {
-    log_info "🚀 Starting Telperion Auto Proxy Orchestrator..."
-    log_info "Smart SSL certificate management enabled - nginx stops only when needed"
-
-    # Discover hostnames from containers
-    local hostnames
-    hostnames=$(discover_hostnames)
-
-    # Generate certificates for all discovered hostnames
-    log_info "Ensuring SSL certificates for all hostnames..."
-    ensure_certificates "$hostnames" || {
-        log_error "Failed to ensure certificates during startup"
-        exit 1
-    }
-
-    # Generate initial nginx configuration
-    log_info "Generating initial nginx configuration..."
-    update_nginx_config || {
-        log_error "Failed to generate initial nginx configuration"
-        exit 1
-    }
-
-    # Start nginx
-    start_nginx
-
-    log_success "✅ Initial startup completed - nginx is running"
+# Print a line for every change of the running containers or their networks. The first line, and
+# the one after a lost connection, stands for what changed while nobody was listening.
+docker_events() {
+    local since
+    while true; do
+        since=$(date +%s)
+        echo "synchronize"
+        docker events --since "$since" \
+            --filter event=start --filter event=stop --filter event=die \
+            --filter event=connect --filter event=disconnect \
+            --format '{{.Type}} {{.Action}} {{or .Actor.Attributes.name .Actor.ID}}' || true
+        log_warning "Docker event stream ended, connecting again..." >&2
+        sleep 5
+    done
 }
 
-# Monitor docker events and trigger orchestration
+# Reconcile after Docker events
 monitor_docker_events() {
-    log_info "📡 Starting Docker event monitoring..."
-
-    # Monitor docker events for container start/stop/die events
-    docker events --filter event=start --filter event=stop --filter event=die --format "{{.Status}} {{.Actor.Attributes.name}}" | while read -r event; do
-        local status=$(echo "$event" | cut -d' ' -f1)
-        local container=$(echo "$event" | cut -d' ' -f2)
-
-        # Skip events for our own container
-        if [[ "$container" == "telperion-auto-proxy" ]]; then
-            continue
-        fi
-
-        log_cycle "Docker event: $status $container"
-
-        # Trigger orchestration cycle on container changes
-        if orchestration_cycle; then
-            log_success "SSL configuration updated due to container changes"
-        else
-            log_info "No SSL changes needed for container event"
-        fi
-
-    done &
-
-    DOCKER_GEN_PID=$!
-    log_success "Docker event monitoring started (PID: $DOCKER_GEN_PID)"
+    local event
+    docker_events | while read -r event; do
+        log_event "$event"
+        # Events come in bursts: take the rest of this one along, within reason
+        for _ in {1..20}; do
+            read -r -t 0.5 event || break
+            log_event "$event"
+        done
+        reconcile || true
+    done
 }
 
 # Main function
 main() {
-    # Run initial startup
-    initial_startup
+    log_info "🚀 Starting Telperion Auto Proxy Orchestrator..."
 
-    # Start monitoring docker events
-    monitor_docker_events
+    # The first configuration is installed as it is: nginx then says itself what is wrong with it,
+    # and the container is unhealthy until that is solved.
+    render || {
+        log_error "Failed to generate the initial nginx configuration"
+        exit 1
+    }
+    ensure_certificates || {
+        log_error "Failed to generate SSL certificates during startup"
+        exit 1
+    }
+    install_config "$STAGE_DIR"
+    start_nginx
+
+    log_info "📡 Watching Docker events..."
+    monitor_docker_events &
+    MONITOR_PID=$!
 
     # Keep the script running and monitor nginx
     while true; do
-        # Check if nginx is still running
-        if [[ -n "$NGINX_PID" ]] && ! kill -0 "$NGINX_PID" 2>/dev/null; then
+        # In the background, so that a signal does not have to wait for it
+        sleep 10 &
+        wait $! || true
+
+        if ! kill -0 "$NGINX_PID" 2>/dev/null; then
             log_warning "Nginx process died, restarting..."
-            NGINX_PID=""
             start_nginx
         fi
-
-        # Wait before next check
-        sleep 10
     done
 }
 
 # Run main function
 main "$@"
-
