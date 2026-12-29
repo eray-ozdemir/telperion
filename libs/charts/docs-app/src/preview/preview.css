@@ -1,0 +1,32 @@
+/*
+ * Stylesheet of the preview iframe. System colours only: the page follows the `color-scheme`
+ * `draw.ts` sets, as a product with a theme switch would.
+ */
+body {
+  display: grid;
+  min-height: 100vh;
+  /* A chart smaller than its frame sits in the middle */
+  align-items: center;
+  margin: 0;
+  /* An axis label that still reaches past the edge brings no scrollbar */
+  overflow-x: hidden;
+  background: Canvas;
+  color: CanvasText;
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+#content {
+  min-width: 0;
+  box-sizing: border-box;
+  /* Wide enough at the sides for half of the last axis label of a bar chart, or of a tooltip */
+  padding: 1.25rem clamp(1.75rem, 5vw, 2.5rem);
+}
+
+/* The tooltip opens above the plot and cannot leave the iframe: room for a heading and two series */
+body:not(:target) #content:has(tpc-columns, tpc-bars, tpc-line, tpc-area) {
+  padding-block-start: 5rem;
+}
+
+#content > p {
+  margin: 0;
+}

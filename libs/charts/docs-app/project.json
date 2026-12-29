@@ -1,0 +1,79 @@
+{
+  "name": "osw/charts",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/charts/docs-app/src",
+  "projectType": "application",
+  "tags": ["scope:osw", "type:docs-app", "framework:react"],
+  "implicitDependencies": ["charts", "elements", "osw/kit/tokens"],
+  "metadata": {
+    "description": "Docs remote; serve, build and generate-model targets are inferred for type:docs-app projects by apps/osw/kit/build/src/nx-plugin. Below: the live-preview iframe app and the model from the Custom Elements Manifest and content/."
+  },
+  "targets": {
+    "analyze": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/../src/**/*.ts",
+        "{projectRoot}/custom-elements-manifest.config.mjs",
+        "{workspaceRoot}/libs/elements/cem/**/*"
+      ],
+      "outputs": ["{projectRoot}/src/generated/custom-elements.json"],
+      "options": {
+        "command": "cem analyze --config docs-app/custom-elements-manifest.config.mjs",
+        "cwd": "libs/charts"
+      }
+    },
+    "generate-model": {
+      "dependsOn": ["analyze"],
+      "inputs": [
+        "{projectRoot}/../src/**/*.ts",
+        "{projectRoot}/content/**/*.md",
+        "{projectRoot}/scripts/**/*.ts",
+        "{projectRoot}/custom-elements-manifest.config.mjs",
+        { "env": "PACKAGE_VERSION" }
+      ],
+      "outputs": ["{projectRoot}/src/generated/charts-model.json"]
+    },
+    "serve": {
+      "dependsOn": ["generate-model", "build/preview"],
+      "options": {
+        "commands": [
+          { "command": "nx run osw/charts:build/tailwind-config -- --watch", "readyWhen": "Sass is watching for changes" },
+          "nx run osw/charts:build/preview:development --watch",
+          "nx run osw/charts:serve/app"
+        ]
+      }
+    },
+    "serve/app": {
+      "options": { "port": 10540 }
+    },
+    "build": {
+      "dependsOn": ["osw/charts:generate-model", "osw/charts:build/tailwind-config", "osw/charts:build/preview", "osw/charts:build/app"]
+    },
+    "build/app": {
+      "dependsOn": ["generate-model", "build/tailwind-config", "build/preview"],
+      "options": {
+        "compiler": "swc",
+        "assets": ["libs/charts/docs-app/src/assets", { "input": "dist/osw/charts-preview", "glob": "**/*", "output": "preview" }]
+      }
+    },
+    "build/preview": {
+      "executor": "@nx/webpack:webpack",
+      "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "options": {
+        "compiler": "swc",
+        "outputPath": "dist/osw/charts-preview",
+        "index": "libs/charts/docs-app/src/preview/index.html",
+        "baseHref": "./",
+        "main": "libs/charts/docs-app/src/preview/main.ts",
+        "tsConfig": "libs/charts/docs-app/tsconfig.preview.json",
+        "webpackConfig": "libs/charts/docs-app/webpack.preview.config.ts"
+      },
+      "configurations": {
+        "development": { "extractLicenses": false, "optimization": false, "sourceMap": true, "vendorChunk": true },
+        "production": { "optimization": true, "outputHashing": "all", "sourceMap": false, "namedChunks": false, "extractLicenses": true, "vendorChunk": false }
+      }
+    }
+  }
+}
