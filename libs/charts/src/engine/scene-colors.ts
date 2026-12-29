@@ -6,6 +6,6 @@ export interface SceneColors {
   readonly grid: string;
   /** The zero line */
   readonly zero: string;
-  /** The chart's background: the gap between bars and the ring around dots */
+  /** The colour behind the chart: the ring around dots (the gaps between bars are left unpainted) */
   readonly surface: string;
 }

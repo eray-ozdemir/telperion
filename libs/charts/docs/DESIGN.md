@@ -276,7 +276,7 @@ One layer each (no assignment to separate from the value), in the same `@layer t
 | `--tpc-baseline` | `color-mix(in oklab, currentColor 40%, transparent)` | The zero line |
 | `--tpc-text` | `currentColor` | Tooltip values, axis title |
 | `--tpc-text-secondary` | `color-mix(in oklab, currentColor 65%, transparent)` | Tick and category labels |
-| `--tpc-surface` | `Canvas` | 2px gaps between bars, 2px ring around dots |
+| `--tpc-surface` | `Canvas` | 2px ring around dots (the 2px gaps between bars are left unpainted) |
 | `--tpc-tooltip-surface` | `Canvas` | Tooltip background |
 | `--tpc-tooltip-border` | `var(--tpc-grid)` | Tooltip border |
 | `--tpc-tooltip-text` | `var(--tpc-text)` | Tooltip text |
@@ -304,7 +304,9 @@ Built:
   and keyboard take the same path, in both engines.
 - The tooltip is a `<tp-popover mode="manual" trigger="manual">` anchored to the active focus target (its
   `target` is resolved in the chart's shadow root): it opens in the top layer, so an `overflow: hidden` card
-  never clips it, and flips at the edges. `manual` so it never closes the page's other popovers. It is
+  never clips it. `TooltipPosition` (`src/chart/tooltip-position.ts`) places it in every engine: above the category,
+  else below it, moved in from the sides, and over the plot where neither has room. The popover's CSS anchor
+  positioning only flips, and Safari 26 does not move an `anchor-center` box in from an edge. `manual` so it never closes the page's other popovers. It is
   `aria-hidden`, as the focus label already says everything.
 - Its content is fixed in v1: the category's long label, then one row per series with a colour swatch, the name
   and the full value, in text colours.

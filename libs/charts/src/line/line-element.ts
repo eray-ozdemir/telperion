@@ -23,7 +23,7 @@ declare global {
      * @cssprop --tpc-baseline - The zero line
      * @cssprop --tpc-text - Tooltip values and the legend
      * @cssprop --tpc-text-secondary - Axis labels
-     * @cssprop --tpc-surface - The gap between bars and the ring around dots
+     * @cssprop --tpc-surface - The ring around dots; set it to the colour behind the chart
      * @cssprop --tpc-tooltip-surface - The tooltip's background
      * @cssprop --tpc-tooltip-border - The tooltip's border
      * @cssprop --tpc-tooltip-text - The tooltip's text
