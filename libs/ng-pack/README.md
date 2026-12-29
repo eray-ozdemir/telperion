@@ -803,6 +803,17 @@ HTTP is one of them. The compiler finds every place:
 - **With a `fallback` and no `offline`**, a request without an answer says the `fallback`, no longer `Cannot reach the server`.
 - `describeErrorCode` and `ErrorCodeMessages` stay, for a refusal in a successful answer.
 
+### Micro frontends share the shell's address bar
+
+Only for apps that use `@telperion/ng-pack/mfe`, which now needs `@telperion/mfe` 2:
+
+- **Move the shell first.** A remote built with version 7 needs a shell of version 7. One built with version 6 still runs in it, but the shell's router does not hear where it goes.
+- `provideMfeOutlet(() => ({ load, context }))` becomes `provideMfeOutlet(() => ({ load, contexts: { 1: () => context } }))`.
+- A remote's router and `Title` work through the shell by themselves: remove a `PlatformLocation`, `UrlHandlingStrategy` or `Title` of your own from its providers.
+- A remote that fails is reported to the `ErrorHandler`: remove code that reports `let-error`. One that is not up within 20 seconds (`timeLimit`) is a failure too.
+
+All of it: [From ng-pack 6 to 7](./mfe/README.md#from-ng-pack-6-to-7), and for shells and remotes without Angular [From 1.x to 2.0](../mfe/README.md#from-1x-to-20).
+
 ## License
 
 [MIT](https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/LICENSE) © Telperion Technology
