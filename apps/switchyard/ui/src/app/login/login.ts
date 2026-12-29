@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, CUSTOM_ELEMENTS_SCHEMA, inject } fr
 import { Router } from '@angular/router';
 import '@telperion/elements/button';
 import { actionSignal } from '@telperion/ng-pack/action-signal';
+import { httpErrors } from '@telperion/ng-pack/utils';
 import { FieldModule } from '@telperion/ng-ui/form/field';
 import { switchMap } from 'rxjs';
 
@@ -18,7 +19,6 @@ export class Login {
 
   protected readonly login = actionSignal({
     request: (body: { password: string }, { http }) => http.post('/api/login', body).pipe(switchMap(() => this.#router.navigateByUrl('/'))),
-    messages: { 401: 'Wrong password.' },
-    offline: 'The server did not answer. Try again.',
+    errors: httpErrors({ 401: 'Wrong password.', offline: 'The server did not answer. Try again.' }),
   });
 }

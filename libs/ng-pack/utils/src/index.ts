@@ -8,9 +8,9 @@ export {
   type ErrorCodeMessages,
   type MaybeErrorCodeBody,
 } from './describe-error-code';
-export { describeHttpError, type DescribeHttpErrorOptions } from './describe-http-error';
-export { DescribeHttpErrorPipe } from './describe-http-error.pipe';
-export { HTTP_ERROR_MESSAGES, mergeHttpErrorMessages, provideHttpErrorMessages } from './http-error-messages';
+export { DescribeErrorPipe } from './describe-error.pipe';
+export { errorDescriber, type ErrorMessageOptions, provideErrorMessages } from './error-messages';
+export { type HttpErrorDetails, type HttpErrorEntries, httpErrors, type HttpErrorWords } from './http-errors';
 export type { Fetcher, FetcherError, FetcherMethods, FetcherRetryOptions } from './fetcher';
 export * from './observable-signal-to-signal';
 export * from './signalize';

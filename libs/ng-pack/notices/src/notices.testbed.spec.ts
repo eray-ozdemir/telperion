@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, Injectable, Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { actionSignal } from '@telperion/ng-pack/action-signal';
+import { httpErrors } from '@telperion/ng-pack/utils';
 import { Subject } from 'rxjs';
 
 import { messages, NoticesDirective, noticesOf, noticesSignal, TimeLeftPipe } from '.';
@@ -18,7 +19,7 @@ class Members {
   readonly answer = new Subject<string>();
   readonly remove = actionSignal({
     request: (_name: string) => this.answer,
-    messages: { 409: 'Keep one owner' },
+    errors: httpErrors({ 409: 'Keep one owner' }),
     strategy: 'concat',
   });
 }

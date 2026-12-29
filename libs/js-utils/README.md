@@ -611,6 +611,20 @@ describeError('plain'); // 'plain'
 describeError({ code: 'E_FAIL' }); // '{"code":"E_FAIL"}'
 ```
 
+#### [Error Rule](https://open-source.telperion.tr/js-utils/error/error-rule)
+What an app says to its user about an error, as rules. A rule words the errors it knows and answers `null` for the others; `errorRules` asks several in order and is a rule itself. `errorOf` knows a class, `errorNamed` the `name` of an error, for those of the browser. Any function `(error: unknown) => string | null` is a rule too. For a log, use `describeError`.
+
+```typescript
+import { errorNamed, errorOf, errorRules } from "@telperion/js-utils/error";
+
+const word = errorRules([
+  errorOf(TransferError, ({ reason }) => TRANSFER_TEXTS[reason]), // no text for a reason: the next rule is asked
+  errorNamed({ NotAllowedError: 'Allow access to the camera first.' }),
+]);
+
+show(word(error) ?? 'Something went wrong.');
+```
+
 ### Fetch
 
 #### [JSON Of](https://open-source.telperion.tr/js-utils/fetch/json-of)

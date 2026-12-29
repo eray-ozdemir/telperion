@@ -112,6 +112,11 @@ Keywords: predicate, rules, filter, condition, query, standard schema, lattice, 
 
 - `catchInstance` *function* — Makes a handler for `Promise#catch` that turns the errors of one class into a value and lets every other error pass: an instance of `errorClass` (or of a subclass) goes to `handle`, whose answer the promise resolves with; anything else is thrown again as it is, so the promise still rejects with it.
 - `describeError` *function* — Turns any thrown value into a message for logs and wrapped errors. Never throws, always returns a string.
+- `errorNamed` *function* — A rule by the `name` of an error, for errors without a class of their own: those of the browser (`NotAllowedError` for a refused camera, `QuotaExceededError`, `AbortError`), and those that lost their class on the way from a worker, another window or another copy of a library.
+- `errorOf` *function* — A rule for the errors of one class and its subclasses.
+- `ErrorRule` *type* — Words the errors it knows for the user, and answers `null` (or `undefined`) for every other one, so the next rule is asked. Any function with this shape is a rule: `error => (error instanceof RangeError ? 'Pick a smaller number.' : null)`.
+- `errorRules` *function* — Makes one rule of several: they are asked in order, and the first answer counts. It is a rule itself, so rules can be grouped, shared and put into other lists.
+- `ErrorWords` *type* — What a rule says about an error it knows: a text, or a function of the error. A function may still answer `null`, and the next rule is asked.
 
 ## `@telperion/js-utils/fetch`
 

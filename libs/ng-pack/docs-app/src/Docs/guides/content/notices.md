@@ -77,7 +77,7 @@ toasts.follow([
 ]);
 ```
 
-`message` is the error in the words of the action: its `codes`, its `messages` and the defaults of `provideHttpErrorMessages`.
+`message` is the error in the words of the action: its `errors`, and those of the app (`provideErrorMessages`).
 
 It ends with the component. A run of an action that lives longer, in a service, is still waited for: "Saved" is said on the page somebody went to.
 
