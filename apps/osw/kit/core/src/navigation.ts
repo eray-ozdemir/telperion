@@ -8,9 +8,11 @@
  */
 export function navigate(to: string, { replace = false } = {}): void {
 	const url = new URL(to, window.location.href);
+
 	if (url.href === window.location.href) return;
 
 	const state = { ...(window.history.state ?? {}) };
+
 	if (replace) window.history.replaceState(state, '', url);
 	else window.history.pushState(state, '', url);
 
@@ -20,5 +22,6 @@ export function navigate(to: string, { replace = false } = {}): void {
 /** Calls `listener` after every navigation (ours or the browser's); returns the unsubscribe */
 export function onNavigate(listener: () => void): () => void {
 	window.addEventListener('popstate', listener);
+
 	return () => window.removeEventListener('popstate', listener);
 }

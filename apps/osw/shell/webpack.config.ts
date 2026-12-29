@@ -19,7 +19,7 @@ const config = composePlugins(
     // versions gains nothing: reuse what is loaded and fetch only the remote the page needs.
     shareStrategy: 'loaded-first'
   }),
-  (config, ctx) => {
+  (config) => {
     // Ignore source map warnings from 3rd party libraries
     configureWarnings(config);
 
@@ -38,7 +38,7 @@ const config = composePlugins(
         // Every documented key exists (empty when unset), so `import.meta.env.X` is never left untransformed
         defaults: 'apps/osw/shell/.env.template'
       })
-    )
+    );
 
     return config;
   });
