@@ -85,15 +85,54 @@ test_builds() {
     log_test "Testing Docker builds..."
 
     log_info "Building combined image..."
-    docker build -t "${TEST_TAG}:latest" --target both .
+    run_project_build latest
 
     log_info "Building server image..."
-    docker build -t "${TEST_TAG}:server" --target server .
+    run_project_build server
 
     log_info "Building client image..."
-    docker build -t "${TEST_TAG}:client" --target client .
+    run_project_build client
 
     log_success "All Docker builds completed successfully"
+}
+
+# run_project_build TAG: run the build command that project.json has for
+# telperiontech/docker-frp:TAG, tagged for the tests instead. This way the Nx
+# targets themselves are tested, not a copy of their commands.
+run_project_build() {
+    local command
+    command=$(jq -r --arg image "telperiontech/docker-frp:$1" --arg test_image "${TEST_TAG}:$1" '
+        .targets.build | (.options, .configurations[]) | .command
+        | select(contains(" -t \($image) ")) | sub($image; $test_image)' project.json | tr -d '\r')
+    if [ -z "$command" ]; then
+        log_error "project.json has no build command for the $1 image"
+        return 1
+    fi
+    eval "$command"
+}
+
+# Test that every image is its own variant: its binaries, its templates and
+# its default mode
+test_image_variants() {
+    log_test "Testing the contents of the image variants..."
+
+    local tag expected got failed=0
+    while read -r tag expected; do
+        # shellcheck disable=SC2016
+        got=$(docker run --rm --entrypoint sh "${TEST_TAG}:$tag" -c \
+            'cd /usr/local/bin && echo $(ls frp*) $(cd /app && ls *.template) "MODE=$MODE"' </dev/null)
+        if [ "$got" = "$expected" ]; then
+            log_success "The $tag image has: $got"
+        else
+            log_error "The $tag image has: $got (expected: $expected)"
+            failed=1
+        fi
+    done <<'EOF'
+latest frpc frps frpc.toml.template frps.toml.template MODE=server
+server frps frps.toml.template MODE=server
+client frpc frpc.toml.template MODE=client
+EOF
+    return $failed
 }
 
 # Test server container functionality
@@ -557,6 +596,31 @@ test_help_functionality() {
     fi
 }
 
+# Test that --help lists exactly the variables a generated config is made of:
+# the placeholders of the mode's template, where AUTH_SECTION is AUTH_TOKEN
+test_help_variables() {
+    log_test "Testing the environment variables in the help text..."
+
+    local help mode template listed used failed=0
+    help=$(docker run --rm "${TEST_TAG}:latest" --help)
+    while read -r mode template; do
+        listed=$(echo "$help" | sed -n "/^$mode MODE Environment Variables:/,/^\$/p" \
+            | sed -nE 's/^  ([A-Z][A-Z_]*) +- .*/\1/p' | sort)
+        used=$(grep -oE '\$\{[A-Z_]+\}' "$template" | tr -d '${}' | sed 's/^AUTH_SECTION$/AUTH_TOKEN/' | sort -u)
+        if [ -n "$listed" ] && [ "$listed" = "$used" ]; then
+            log_success "Help lists the variables of ${mode,,} mode"
+        else
+            log_error "Help (<) and $template (>) differ:"
+            diff <(echo "$listed") <(echo "$used") || true
+            failed=1
+        fi
+    done <<'EOF'
+SERVER frps.toml.template
+CLIENT frpc.toml.template
+EOF
+    return $failed
+}
+
 # Main test execution
 main() {
     echo "🚀 Docker FRP Test Suite"
@@ -568,6 +632,7 @@ main() {
 
     # Run all tests
     test_builds
+    test_image_variants
     test_server_container
     test_client_container
     test_volume_persistence
@@ -578,6 +643,7 @@ main() {
     test_healthcheck
     test_build_info
     test_help_functionality
+    test_help_variables
 
     log_success "All tests passed! 🎉"
 }
@@ -585,6 +651,12 @@ main() {
 # Check if Docker is available
 if ! command -v docker &> /dev/null; then
     log_error "Docker is not installed or not in PATH"
+    exit 1
+fi
+
+# Check if jq is available
+if ! command -v jq &> /dev/null; then
+    log_error "jq is not installed or not in PATH"
     exit 1
 fi
 
