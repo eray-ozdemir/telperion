@@ -1,0 +1,14 @@
+/* The lab frame holds the live element inside a docs page, which draws the frame's border */
+:root {
+	color-scheme: light;
+	font: 14px/1.5 Inter, ui-sans-serif, system-ui, sans-serif;
+	color: #404040;
+	background: #fafafa;
+	/* The page sizes the frame to its content; the border the frame draws inside that height is not a reason to scroll */
+	overflow: hidden;
+}
+
+body {
+	margin: 0;
+	padding: 16px;
+}

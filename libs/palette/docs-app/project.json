@@ -1,0 +1,26 @@
+{
+  "name": "osw/palette",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/palette/docs-app/src",
+  "projectType": "application",
+  "tags": ["scope:osw", "type:docs-app", "framework:react"],
+  "implicitDependencies": ["palette", "osw/kit/tokens", "osw/kit/api"],
+  "metadata": {
+    "description": "Docs remote; serve, build and generate-model targets are inferred for type:docs-app projects by apps/osw/kit/build/src/nx-plugin. Its generate-model also writes the Sass API page from the doc comments of src/_index.scss, so its inputs hold the stylesheet too"
+  },
+  "targets": {
+    "serve/app": {
+      "options": { "port": 10551 }
+    },
+    "generate-model": {
+      "inputs": [
+        "{projectRoot}/../src/**/*.{ts,tsx,scss}",
+        "{projectRoot}/scripts/**/*.ts",
+        "{projectRoot}/src/Docs/base-path.ts",
+        "{workspaceRoot}/apps/osw/kit/api/generator/**/*.ts",
+        "{workspaceRoot}/apps/osw/kit/api/src/model/**/*.ts",
+        { "env": "PACKAGE_VERSION" }
+      ]
+    }
+  }
+}
