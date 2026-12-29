@@ -64,6 +64,33 @@ drafts.leave().subscribe(leaves => leaves && goBack());`,
 		],
 	},
 	{
+		id: 'notices',
+		title: 'Notices: short messages that go by themselves',
+		text: 'Saved, Card declined, Ada removed with an Undo. The list, the time and the order, for whatever your messages are: the model is yours, or one that is ready. On the web, on a phone, in a desktop app and in a game.',
+		usage: `import { createNotices, messages, noticesOf } from '@telperion/app-kit/notices';
+
+const notices = createNotices(messages);
+
+notices.show('Saved');
+notices.follow(noticesOf(remove, { // remove is an action
+  success: ({ input }) => ({ text: \`\${input.name} removed\`, action: { label: 'Undo', run: () => add.run(input) } }),
+  failure: ({ error }) => ({ kind: 'error', text: describe(error) }),
+}));
+
+notices.list$.subscribe(list => render(list));`,
+		parts: [
+			{ need: 'Four messages at once, and one is an error', here: 'The one with the least time left goes' },
+			{ need: 'The same message again', here: 'key: it is renewed in its place' },
+			{ need: 'It goes while somebody reads it', here: 'holdWhile(): the pointer, the focus, a hidden page' },
+			{ need: 'The page changes right after the save', here: 'The notice stays, or goes with until' },
+			{ need: 'A bar or a counter for the time', here: 'time, and timeLeft()' },
+			{ need: 'Keyboard and screen readers', here: 'noticeList(), for any list element' },
+		],
+		layers: [
+			{ framework: 'Angular', name: 'noticesSignal', path: '/ng-pack/guides/notices' },
+		],
+	},
+	{
 		id: 'session',
 		title: 'Session: one place that knows who is signed in',
 		text: 'Whether there is a session, whose it is, why it ended, and one renewal for everybody who needs it. It can come from a cookie, a store, the main process of a desktop app or a plain function. HTTP is a layer of its own.',

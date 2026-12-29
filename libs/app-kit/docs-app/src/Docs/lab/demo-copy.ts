@@ -19,6 +19,22 @@ export const DEMO_COPY: Record<DemoName, DemoCopy> = {
 // One press calls all six
 button.addEventListener('click', () => calls.forEach(({ call }) => call(nextId()).then(show, showDropped)));`,
 	},
+	notices: {
+		title: 'What actions have to say',
+		height: 260,
+		code: `const notices = createNotices(messages);
+
+notices.follow([
+  noticesOf(save, { success: 'Saved', failure: null }),
+  noticesOf(remove, {
+    success: ({ input }) => ({ text: \`\${input} removed\`, action: { label: 'Undo', run: () => restore.run(input) } }),
+    failure: null,
+  }),
+  noticesOf(pay, { success: null, failure: ({ error }) => ({ kind: 'error', text: error.message }) }),
+]);
+
+noticeList(notices, listElement, { focusKey: 'F8' }).subscribe();`,
+	},
 	renewal: {
 		title: 'Four refused requests, one renewal',
 		height: 345,

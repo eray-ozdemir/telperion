@@ -54,6 +54,7 @@ Keywords: dom, utilities, utils, parents, web, html, elements, manipulation, sel
 - `LogicalAxes` *class* — Maps physical distances (x to the right, y down) onto the logical axes of an element, by its `writing-mode` and `direction`: in `vertical-rl` the block axis runs right to left, in `rtl` the inline axis runs right to left, and so on.
 - `LogicalAxis` *type* — One of the two logical axes: `block` runs across lines (down in horizontal text), `inline` along them
 - `LogicalEdge` *type* — One end of a logical axis
+- `pageHidden` *function* — Whether the page is hidden: another tab is in front, the window is minimized, the phone is locked. The current answer on subscribe, then every change. A window that is only behind another one may still count as visible.
 - `pressesOutside` *function* — Iterates the pointer presses (`pointerdown`) outside an element with `for await`: what closes a menu or panel that the browser does not light-dismiss (a `manual` popover).
 
 ## `@telperion/dom-utils/file`

@@ -510,6 +510,25 @@ Typed text that does not get lost. `[tngDraft]` knows what the person typed into
 
 ---
 
+### Notices
+
+**Import:** `@telperion/ng-pack/notices`
+
+Short messages that go by themselves (toasts) as a signal: notices that come from an `actionSignal`, with the words of its error, and a directive that holds the time while somebody reads them and serves the keyboard and screen readers. What a notice is and how it looks is yours.
+
+#### Quick Start
+
+```typescript
+readonly notices = noticesSignal(messages); // in a service
+
+toasts.notices.follow(noticesOf(this.save, { success: 'Saved', failure: ({ message }) => ({ kind: 'error', text: message }) }));
+// <ol [tngNotices]="notices">@for (notice of notices(); track notice.id) { … }</ol>
+```
+
+[Full documentation →](./notices/README.md)
+
+---
+
 ### Session
 
 **Import:** `@telperion/ng-pack/session`

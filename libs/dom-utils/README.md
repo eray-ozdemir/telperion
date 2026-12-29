@@ -27,6 +27,7 @@ pnpm add @telperion/dom-utils
 - 🌳 **`getParents`** — Lazily walk up the parent chain of any element
 - 🧭 **`documentOrder`**, **`FOCUSABLE_SELECTOR`**, **`TEXT_FIELD_SELECTOR`** — Sort nodes by their place in the document; tell elements that take the focus themselves, and fields the keyboard types into, for components with their own keys
 - 👆 **`pressesOutside`** — The presses outside an element, in a `for await` loop: what closes a menu or a `manual` popover
+- 🙈 **`pageHidden`** — Whether the page is hidden (another tab, a minimized window, a locked phone), as an Observable
 - 🖌️ **`cssValues`** — The resolved values of CSS custom properties (e.g. palette colours for a canvas) at once and on every theme change, heard through a 1 ms transition of a probe element, without polling
 - 🎨 **`adoptStyles`** / **`adoptDocumentStyles`** — Adopt constructed stylesheets (or Lit `css` results) once into the root an element is in (the document or a shadow root), or into the document, without `<style>` nodes
 - 🪞 **`DomClone`** — Deep-clone an element and keep the clone in sync with subsequent mutations (attributes, child nodes, text, inline styles)
@@ -56,7 +57,7 @@ Every folder is an entry point that exports its files, and every file is one too
 | `@telperion/dom-utils/element` | `getParents`, `DomClone`, `elementSize`, `anchorPosition`, `placeAnchored`, `documentOrder`, `FOCUSABLE_SELECTOR`, `TEXT_FIELD_SELECTOR` | `element/get-parents`, `element/dom-clone`, `element/element-size`, `element/anchor-position` (`/anchor-position`, `/anchor-placement`), `element/document-order`, `element/focusable`, `element/text-field` |
 | `@telperion/dom-utils/canvas` | `fitText`, `canvasTextMeasure`, `renderImage` | `canvas/fit-text`, `canvas/canvas-text-measure`, `canvas/render-image` |
 | `@telperion/dom-utils/cookie` | `expireCookies` | `cookie/expire-cookies` |
-| `@telperion/dom-utils/event` | `events`, `pressesOutside`, `defineEvent`, `LogicalAxes` | `event/event-iterator`, `event/presses-outside`, `event/define-event`, `event/logical-axes`; the events, each imported for its side effect: `event/scroll-events`, `event/size-events`, `event/pointer-drag-events`, `event/close-request-events` |
+| `@telperion/dom-utils/event` | `events`, `pageHidden`, `pressesOutside`, `defineEvent`, `LogicalAxes` | `event/event-iterator`, `event/page-hidden`, `event/presses-outside`, `event/define-event`, `event/logical-axes`; the events, each imported for its side effect: `event/scroll-events`, `event/size-events`, `event/pointer-drag-events`, `event/close-request-events` |
 | `@telperion/dom-utils/file` | `downloadBlob`, `fileDelivery` | `file/download-blob`, `file/file-delivery` |
 | `@telperion/dom-utils/indexed-db` | `IndexedDb`, `KeyRange`, `IndexedDbStore`, `IndexedDbIndex`, `IndexedDbTransaction`, `IndexedDbMigration`, the errors | `indexed-db/indexed-db`, `indexed-db/store`, `indexed-db/store-index`, `indexed-db/migration`, `indexed-db/key-range`, `indexed-db/errors`, … |
 | `@telperion/dom-utils/lock` | `WebLock`, `WebLocksUnavailableError` | `lock/web-lock`, `lock/errors` |
@@ -148,6 +149,20 @@ Iterates the pointer presses (`pointerdown`) outside an element. A press on the 
 import { pressesOutside } from '@telperion/dom-utils/event/presses-outside';
 
 for await (const _ of pressesOutside(menu, { signal })) menu.hidePopover();
+```
+
+---
+
+### `pageHidden`
+
+Whether the page is hidden, now and on every change, as an RxJS Observable: another tab is in front, the window is minimized, the phone is locked. Where there is no document (a server, a worker) it says `false` and ends.
+
+```typescript
+import { pageHidden } from '@telperion/dom-utils/event/page-hidden';
+import { EMPTY, switchMap, timer } from 'rxjs';
+
+// A clock that only runs while somebody can see it
+pageHidden().pipe(switchMap(hidden => (hidden ? EMPTY : timer(0, 1000)))).subscribe(drawClock);
 ```
 
 ---

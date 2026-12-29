@@ -142,6 +142,7 @@ export type RejectTryCatchResult<Result> = IsTryCatchResult<Result> extends true
  * - `error` — the error of the last run, `null` once a new run starts or after a success
  * - `message` — `error` as a message for the user (the `codes` option's text for its body's code,
  *   else the `messages` option's text for its status, else `describeHttpError`), or `null`
+ * - `describe(error)` — an error of this action in the words `message` has for it, e.g. for a `failed` or `settled` one
  * - `result` — how the last run ended, or `null`; a new object for every run, so it can be the `source`
  *   of a `linkedSignal` that resets after each run, also a failed one (for a dialog that closes after a
  *   success, see `dialogSignal` of `@telperion/ng-pack/dialog`)
@@ -157,6 +158,7 @@ export type ActionSignal<Input, Result> = Signal<Result | undefined> & {
   readonly inputs: Signal<readonly Input[]>;
   readonly error: Signal<unknown>;
   readonly message: Signal<string | null>;
+  describe(error: unknown): string;
   readonly result: Signal<ActionResult<Input, Result> | null>;
   readonly started: Observable<Input>;
   readonly succeeded: Observable<Result>;

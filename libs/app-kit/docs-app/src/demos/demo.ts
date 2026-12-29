@@ -1,5 +1,5 @@
 /** The live demos: each runs in a lab frame, `lab/index.html?demo=<name>` */
-export type DemoName = 'strategies' | 'renewal';
+export type DemoName = 'strategies' | 'notices' | 'renewal';
 
 /** Which demo a lab frame runs: the docs page names it in the frame's URL */
 export class Demo {
