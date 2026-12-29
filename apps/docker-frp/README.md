@@ -140,7 +140,7 @@ only when the configuration is [generated](#configuration).
 | `ADMIN_PASSWORD` | (required) | Password for the admin UI; not `admin` |
 
 The log level and TLS have no variable. `LOG_LEVEL`, `TLS_ENABLE`, `TLS_CERT_FILE` and `TLS_KEY_FILE`, which earlier versions of this
-page named, have no effect: set `log.level` and `transport.tls` in your own file, as in [`frps-tls.toml`](examples/frps-tls.toml).
+page and of `--help` named, have no effect: set `log.level` and `transport.tls` in your own file, as in [`frps-tls.toml`](examples/frps-tls.toml).
 
 ## Operation
 
@@ -191,6 +191,7 @@ apps/docker-frp/test.sh                                                         
 MSYS_NO_PATHCONV=1 ./test.sh                                                      # in Git Bash on Windows
 ```
 
+The test needs `jq`: it builds the images with the commands of the Nx targets in `project.json`.
 `VERBOSE=true` shows more, `CLEANUP_ON_SUCCESS=false` keeps what the test made, and `TEST_TAG` names its images. The samples for the masking of
 secrets are in `test/mask/`.
 

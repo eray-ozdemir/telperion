@@ -17,16 +17,16 @@
     "build": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "docker build -t telperiontech/docker-frp:latest .",
+        "command": "docker build --target both -t telperiontech/docker-frp:latest .",
         "cwd": "apps/docker-frp"
       },
       "configurations": {
         "server": {
-          "command": "docker build --build-arg BUILD_MODE=server -t telperiontech/docker-frp:server .",
+          "command": "docker build --target server -t telperiontech/docker-frp:server .",
           "cwd": "apps/docker-frp"
         },
         "client": {
-          "command": "docker build --build-arg BUILD_MODE=client -t telperiontech/docker-frp:client .",
+          "command": "docker build --target client -t telperiontech/docker-frp:client .",
           "cwd": "apps/docker-frp"
         }
       }
