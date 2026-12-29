@@ -611,6 +611,23 @@ describeError('plain'); // 'plain'
 describeError({ code: 'E_FAIL' }); // '{"code":"E_FAIL"}'
 ```
 
+### Fetch
+
+#### [JSON Of](https://open-source.telperion.tr/js-utils/fetch/json-of)
+The JSON of a `fetch` answer, or a `ResponseError` when the answer is not the expected one. `fetch` itself rejects only when no answer came: a 404 or a 500 looks like a success until someone checks it.
+
+```typescript
+import { catchInstance } from "@telperion/js-utils/error";
+import { jsonOf, ResponseError } from "@telperion/js-utils/fetch";
+
+const project = await jsonOf<Project>(fetch('https://api.example.com/projects/1')); // any 2xx
+const problem = await jsonOf<Problem>(fetch(url, { method: 'POST', body }), { status: 409 }); // only this status
+
+await jsonOf(fetch(url)).catch(catchInstance(ResponseError, ({ status, body }) => console.warn(status, body)));
+```
+
+An empty body (e.g. 204) is `null`. A `ResponseError` has the `status`, the `url` and the `body` (parsed when it is JSON); its message holds only the status and the address without the query. A 2xx answer whose body is not JSON throws one too. When the request itself fails, the error of `fetch` passes as it is. The value is not checked against the type you give.
+
 ### Function
 
 #### [Debounce](https://open-source.telperion.tr/js-utils/modules/_function_debounce_.html)
