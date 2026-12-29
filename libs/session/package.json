@@ -26,7 +26,7 @@
   "typings": "./index.d.ts",
   "dependencies": {
     "@telperion/dom-utils": "^3.5.0",
-    "@telperion/js-utils": "^4.30.0",
+    "@telperion/js-utils": "^4.32.0",
     "@telperion/reactive-storage": "^2.3.0",
     "@telperion/rx-utils": "^1.22.0",
     "rxjs": "*",
@@ -39,6 +39,7 @@
     "http/",
     "http/session-answer",
     "http/session-fetch",
+    "pending-sign-ins",
     "session-missing",
     "session-source",
     "session.types",
