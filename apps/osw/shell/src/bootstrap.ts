@@ -5,6 +5,7 @@ import { startTracking } from './analytics/tracking';
 import { trackPageHead } from './page-head';
 import { defineRemoteElement } from './remote-element';
 import { REMOTES } from './remotes';
+import { trackSectionScroll } from './section-scroll';
 
 // Shared custom elements and client-side navigation for plain `<a href>` links in every remote
 defineOswElements();
@@ -12,6 +13,9 @@ interceptLinks();
 
 // Canonical URL, default title and description per page, before remotes mount and override them
 trackPageHead();
+
+// Opens `page#section` at the section, once the remote has rendered it
+trackSectionScroll();
 
 // Page views and 404s; remotes report their own events through `trackEvent` from `@osw/core`
 startTracking();
