@@ -6,7 +6,7 @@ Collection of Angular utilities and libraries organized as secondary entry point
 
 Source and README: https://github.com/telperiontech/telperion/tree/main/libs/ng-pack
 
-Keywords: angular, angular-signals, analytics, consent, google-analytics, route-pattern, rxjs, sse, server-sent-events, eventsource, localstorage, sessionstorage, cookie, storage, signals, interceptors, event-modifiers, utilities, typescript, reactive, real-time, httpclient, secondary-entrypoint, angular-utilities, event-manager, promise, toSignal, forms, template-driven-forms, ngform, form-validation, form-reset, unsaved-changes, can-deactivate, mutation, action, exhaustmap, http-interceptor, base-url, bearer-token, refresh-token, microservices, error-message, error-code, pagination, view-transition, view-transitions, paging, pager, nestjs, runtime-config, environment-json, resource, media-devices, getusermedia, getdisplaymedia, screen-sharing, camera, microphone, iframe, iframe-resize, auto-size, seo, meta-tags, open-graph, twitter-card, canonical-url, prerender, ssr, json-ld, structured-data, schema-org, chrome-storage, chrome-extension, router, memory-router, platform-location, micro-frontends, module-federation, native-federation
+Keywords: angular, angular-signals, analytics, consent, google-analytics, route-pattern, rxjs, sse, server-sent-events, eventsource, localstorage, sessionstorage, cookie, storage, signals, interceptors, event-modifiers, utilities, typescript, reactive, real-time, httpclient, secondary-entrypoint, angular-utilities, event-manager, promise, toSignal, forms, template-driven-forms, ngform, form-validation, form-reset, unsaved-changes, can-deactivate, toast, snackbar, mutation, action, exhaustmap, http-interceptor, base-url, bearer-token, refresh-token, microservices, error-message, error-code, pagination, view-transition, view-transitions, paging, pager, nestjs, runtime-config, environment-json, resource, media-devices, getusermedia, getdisplaymedia, screen-sharing, camera, microphone, iframe, iframe-resize, auto-size, seo, meta-tags, open-graph, twitter-card, canonical-url, prerender, ssr, json-ld, structured-data, schema-org, chrome-storage, chrome-extension, router, memory-router, platform-location, micro-frontends, module-federation, native-federation
 
 ## `@telperion/ng-pack`
 
@@ -166,6 +166,27 @@ README (read it before using this entry): https://github.com/telperiontech/telpe
 - `MfeOutletOptions` *interface* — How `<tng-mfe-outlet>` gets its remotes, and what it hands to them
 - `NgMfeProps` *interface* — What the shell hands to an Angular remote, and the element it runs in
 - `provideMfeOutlet` *function* — Tells every `<tng-mfe-outlet>` of the app how to load a remote and what to hand to it:
+
+## `@telperion/ng-pack/notices`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/notices/README.md
+
+- `ActionSignalNotices` *type* — What {@link noticesOf} says about an `actionSignal`: a failure also has its `message`, as the action words it
+- `FollowNoticesSignalOptions` *interface* — Options of `follow` of a {@link NoticesSignal}
+- `Message` *interface* — A notice of the {@link messages} model
+- `MessageInput` *type* — What can be written for a {@link Message}: its text, or the message; without a `kind` it is a success
+- `messages` *const* — A model that is ready for `createNotices`: a text, one of three kinds, and an action such as "Undo".
+- `Notice` *interface* — A notice in the list
+- `NoticeModel` *interface* — What the notices of an app are. Only the app knows: the list never looks into them.
+- `NoticesDirective` *class* — What the element that draws notices does, besides drawing:
+- `noticesOf` *function* — The notices of an `actionSignal`, for `follow()` of a `noticesSignal`: what is said each time a run ends. Both outcomes are asked for; `null` says nothing, e.g. because the form shows the error itself.
+- `NoticesOptions` *interface* — Options of `createNotices`
+- `noticesSignal` *function* — Creates the notices of an app as a signal: short messages that go by themselves, such as "Saved". Keep them in a service, and draw them once in a component with `[tngNotices]`, which holds the time while somebody reads them.
+- `NoticesSignal` *type* — The notices of an app as a signal, oldest first, with the methods of `Notices` of `@telperion/app-kit/notices`
+- `NoticeTime` *interface* — How long a notice stays, as it was at the last change: it holds no ticking value, so a list is not drawn again for the time
+- `NoticeWords` *type* — What is said about a result: always the same, what a function makes of it, or nothing (`null`)
+- `SpokenNotice` *interface* — What a screen reader reads
+- `TimeLeftPipe` *class* — `{{ notice | tngTimeLeft | async }}`: the milliseconds a notice has left, in full steps, for a counter such as "Undo (5)". It stands still while the notices are held.
 
 ## `@telperion/ng-pack/pagination`
 

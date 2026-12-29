@@ -86,6 +86,7 @@ export function actionSignal<Input = void, Result = unknown, E = FetcherError>(
   // The core completes its state once it is disposed and its last run settled, so the signals follow
   // a run that outlives the injector to its end
   const state = toSignal(core.state, { requireSync: true, manualCleanup: true });
+  const describe = (error: unknown): string => describeHttpError(error, messageOptions);
 
   return Object.assign(computed(() => state().value), {
     run: core.run,
@@ -93,7 +94,8 @@ export function actionSignal<Input = void, Result = unknown, E = FetcherError>(
     pending: computed(() => state().pending),
     inputs: computed(() => state().inputs),
     error: computed(() => state().error ?? null),
-    message: computed(() => (hasFailed(state()) ? describeHttpError(state().error, messageOptions) : null)),
+    message: computed(() => (hasFailed(state()) ? describe(state().error) : null)),
+    describe,
     result: computed(() => state().result),
     started: core.started,
     succeeded: core.succeeded,

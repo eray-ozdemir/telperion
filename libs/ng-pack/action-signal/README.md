@@ -271,7 +271,7 @@ deleted row).
 
 ### Messages by code and status
 
-`message` reads the error with `describeHttpError`. Give `messages` to word the statuses you know:
+`message` reads the error with `describeHttpError`, and `describe(error)` words any error the same way, such as one from `settled`. Give `messages` to word the statuses you know:
 
 ```ts
 readonly remove = actionSignal({

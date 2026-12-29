@@ -2,11 +2,11 @@
 
 # @telperion/app-kit
 
-Behaviours that apps on any platform share (web, mobile, desktop, games), without a framework and without a look: actions, which are work with one rule for overlapping starts and a state anyone can follow, drafts, which are what somebody typed and has not saved, and the session of an app, with one renewal at a time across tabs. Built on RxJS, one import path per behaviour
+Behaviours that apps on any platform share (web, mobile, desktop, games), without a framework and without a look: actions, which are work with one rule for overlapping starts and a state anyone can follow, drafts, which are what somebody typed and has not saved, notices, which are short messages that go by themselves, and the session of an app, with one renewal at a time across tabs. Built on RxJS, one import path per behaviour
 
 Source and README: https://github.com/telperiontech/telperion/tree/main/libs/app-kit
 
-Keywords: app, behaviour, headless, framework-agnostic, rxjs, state, action, async, mutation, concurrency, single flight, queue, cancel, abort signal, draft, unsaved changes, autosave, beforeunload, session, authentication, access token, refresh token, token renewal, sign-in, cross-tab, fetch
+Keywords: app, behaviour, headless, framework-agnostic, rxjs, state, action, async, mutation, concurrency, single flight, queue, cancel, abort signal, draft, unsaved changes, autosave, beforeunload, notices, toast, snackbar, undo, session, authentication, access token, refresh token, token renewal, sign-in, cross-tab, fetch
 
 ## `@telperion/app-kit/action`
 
@@ -56,6 +56,26 @@ README (read it before using this entry): https://github.com/telperiontech/telpe
 - `StoredDraftOptions` *interface* — Options of `storedDraft`
 - `TypedField` *interface* — A field that holds what the person typed
 - `TypedFields` *type* — The typed fields by name: what a store keeps of a draft
+
+## `@telperion/app-kit/notices`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/app-kit/src/notices/README.md
+
+- `ActionNotices` *interface* — What {@link noticesOf} says when a run succeeds and when it fails. Both are asked for: saying nothing is a decision too.
+- `createNotices` *function* — Creates the notices of an app: short messages that go by themselves, such as "Saved". It keeps the list, the time and the order, and draws nothing. What a notice is, is up to the app: `from` makes one of what is written, and the list never looks into it. `messages` is a model that is ready.
+- `FollowNoticesOptions` *interface* — Options of {@link Notices.follow}
+- `Message` *interface* — A notice of the {@link messages} model
+- `MessageInput` *type* — What can be written for a {@link Message}: its text, or the message; without a `kind` it is a success
+- `messages` *const* — A model that is ready for `createNotices`: a text, one of three kinds, and an action such as "Undo".
+- `Notice` *interface* — A notice in the list
+- `NoticeModel` *interface* — What the notices of an app are. Only the app knows: the list never looks into them.
+- `Notices` *interface* — The notices of an app: short messages that go by themselves. Its methods work when passed around detached.
+- `noticesOf` *function* — The notices of an action, for `follow()`: what is said each time a run ends. A cancelled run says nothing.
+- `NoticesOptions` *interface* — Options of `createNotices`
+- `NoticeTime` *interface* — How long a notice stays, as it was at the last change: it holds no ticking value, so a list is not drawn again for the time
+- `NoticeWords` *type* — What is said about a result: always the same, what a function makes of it, or nothing (`null`)
+- `SpokenNotice` *interface* — What a screen reader reads
+- `timeLeft` *function* — What is left of a notice, for a counter such as "Undo (5)": now, and then with every step down to 0. It says one value and ends for a notice that is held or stays. Ask again when the notice changes: it is another object then.
 
 ## `@telperion/app-kit/session`
 

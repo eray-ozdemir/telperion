@@ -56,6 +56,10 @@
             "output": "dist/libs/app-kit/draft"
           },
           {
+            "path": "libs/app-kit/src/notices/README.md",
+            "output": "dist/libs/app-kit/notices"
+          },
+          {
             "path": "libs/app-kit/src/session/README.md",
             "output": "dist/libs/app-kit/session"
           },

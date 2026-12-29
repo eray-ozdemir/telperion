@@ -37,6 +37,8 @@
     "form-reset",
     "unsaved-changes",
     "can-deactivate",
+    "toast",
+    "snackbar",
     "mutation",
     "action",
     "exhaustmap",
@@ -101,7 +103,7 @@
     }
   },
   "dependencies": {
-    "@telperion/app-kit": "^1.0.0",
+    "@telperion/app-kit": "^1.1.0",
     "@telperion/analytics": "^1.0.0",
     "@telperion/dom-utils": "^3.0.0",
     "@telperion/extra-ts-types": "^1.5.0",
