@@ -211,6 +211,7 @@
     "error/",
     "error/catch-instance",
     "error/describe-error",
+    "error/error-rule",
     "fetch/",
     "fetch/json-of",
     "fetch/response-error",
