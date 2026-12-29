@@ -49,7 +49,8 @@ export function OverviewPage() {
 				<p className="mt-3 max-w-2xl text-sm text-neutral-550">
 					Peer dependencies: <span className="font-mono">@angular/core</span>, <span className="font-mono">@angular/common</span>,{' '}
 					<span className="font-mono">@angular/forms</span>, <span className="font-mono">@angular/platform-browser</span> and{' '}
-					<span className="font-mono">rxjs</span>; <span className="font-mono">@angular/router</span> only for the SEO entry point.
+					<span className="font-mono">rxjs</span>; <span className="font-mono">@angular/router</span> only for the entry points that work with routes (router, session, SEO,
+					analytics and mfe).
 				</p>
 			</header>
 

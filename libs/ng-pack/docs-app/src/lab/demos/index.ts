@@ -1,5 +1,6 @@
 import type { Type } from '@angular/core';
 import type { LabPage } from '../../demos';
+import { DialogDemo } from './dialog-demo';
 import { FetchDemo } from './fetch-demo';
 import { FormsDemo } from './forms-demo';
 import { HttpDemo } from './http-demo';
@@ -8,6 +9,7 @@ import { MediaDemo } from './media-demo';
 import { SseDemo } from './sse-demo';
 import { StorageDemo } from './storage-demo';
 import { TemplatesDemo } from './templates-demo';
+import { ViewTransitionDemo } from './view-transition-demo';
 
 /** The component of each lab page */
 export const DEMOS: Record<LabPage, Type<unknown>> = {
@@ -20,4 +22,6 @@ export const DEMOS: Record<LabPage, Type<unknown>> = {
 	media: MediaDemo,
 	iframe: IframeDemo,
 	framed: FramedPage,
+	dialog: DialogDemo,
+	'view-transition': ViewTransitionDemo,
 };

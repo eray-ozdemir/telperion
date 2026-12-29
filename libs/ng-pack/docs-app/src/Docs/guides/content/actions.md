@@ -57,28 +57,7 @@ The form hands its value over on a valid submit, and resets itself after a succe
 
 ## In a dialog
 
-`dialogSignal()` from `@telperion/ng-pack/dialog` holds the item a dialog asks about, `null` while it is closed. Given the action, it closes after a success and stays open after a failure, with the message on screen. Opening it again forgets the old error.
-
-```ts
-readonly removing = dialogSignal<Member>(this.service.remove);
-```
-
-```html
-<button (click)="removing.open(member)">Remove</button>
-
-<dialog [tngDialog]="removing">
-  @if (removing.shown(); as member) {
-    <p>Remove {{ member.name }}?</p>
-    @if (service.remove.message(); as message) {
-      <p role="alert">{{ message }}</p>
-    }
-    <button (click)="removing.close()">Keep</button>
-    <button [disabled]="service.remove.pending()" (click)="service.remove.run(member.id)">Remove</button>
-  }
-</dialog>
-```
-
-`[tngDialog]` works on the native `<dialog>` and on any element with its interface (`showModal()`, `close()`, `open` and a `close` event), such as `<tp-dialog>`. `shown()` keeps the item until the closing animation is over, so the text does not vanish from a dialog that is fading out.
+`dialogSignal()` holds the item a dialog asks about. Given the action, it closes the dialog after a success and keeps it open, with the message, after a failure: see [Dialogs](./dialogs).
 
 ## State from several actions
 

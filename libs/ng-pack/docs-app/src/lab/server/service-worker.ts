@@ -1,6 +1,7 @@
 import { LabApiServer } from '@osw/lab/server';
 import { BoardRoutes } from './board-routes';
 import { BookRoutes } from './book-routes';
+import { MemberRoutes } from './member-routes';
 import { SessionRoutes } from './session-routes';
 import { TickRoutes } from './tick-routes';
 
@@ -13,4 +14,5 @@ new LabApiServer({
 	...SessionRoutes.routes,
 	...TickRoutes.routes,
 	...BoardRoutes.routes,
+	...MemberRoutes.routes,
 }).serve();
