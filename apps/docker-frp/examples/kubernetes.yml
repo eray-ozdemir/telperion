@@ -1,0 +1,53 @@
+# kubectl create secret generic frp --from-literal=dashboard-password=... --from-literal=auth-token=...
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frps
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frps
+  template:
+    metadata:
+      labels:
+        app: frps
+    spec:
+      containers:
+        - name: frps
+          image: ghcr.io/telperiontech/docker-frp:server
+          ports:
+            - containerPort: 7000
+            - containerPort: 7500
+            - containerPort: 8080
+            - containerPort: 8443
+          env:
+            - name: DASHBOARD_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: frp
+                  key: dashboard-password
+            - name: AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: frp
+                  key: auth-token
+---
+# The dashboard is left out: kubectl port-forward deployment/frps 7500
+apiVersion: v1
+kind: Service
+metadata:
+  name: frps
+spec:
+  type: LoadBalancer
+  selector:
+    app: frps
+  ports:
+    - name: clients
+      port: 7000
+    - name: http
+      port: 80
+      targetPort: 8080
+    - name: https
+      port: 443
+      targetPort: 8443

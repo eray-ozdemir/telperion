@@ -1,0 +1,30 @@
+services:
+  auto-proxy:
+    image: ghcr.io/telperiontech/auto-proxy
+    container_name: telperion-auto-proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/tmp/docker.sock:ro
+      - auto_proxy_certs:/etc/nginx/certs
+
+  # Tells pgAdmin that it is served below /pgadmin
+  pgadmin:
+    image: dpage/pgadmin4
+    environment:
+      HOST_MAPPING: HTTP:::tools.myapp.local:::80
+      CUSTOM_HEADERS: X-Script-Name=/pgadmin
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+
+  # Several headers, separated by commas
+  grafana:
+    image: grafana/grafana
+    environment:
+      HOST_MAPPING: HTTP:::grafana.myapp.local:::3000
+      CUSTOM_HEADERS: X-Environment=development,X-Team=web
+
+volumes:
+  auto_proxy_certs:

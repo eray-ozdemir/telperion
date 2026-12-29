@@ -1,0 +1,30 @@
+name: OSW / Dev Containers Docs / Publish
+
+# Deploys the dev-containers docs remote (https://open-source.telperion.tr/dev-containers).
+# - `workflow_call`: for dev-containers.publish.yml, to deploy after every image release with that release's version.
+# - Pushing an `osw-dev-containers-vX.Y.Z` tag redeploys UI-only changes; the version shown is
+#   then the latest `dev-containers-v*` tag.
+
+on:
+  push:
+    tags:
+      - 'osw-dev-containers-v[0-9]+.[0-9]+.[0-9]+'
+  workflow_call:
+    inputs:
+      package-version:
+        description: dev-containers version the docs are generated for
+        required: true
+        type: string
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/osw-deploy.yml
+    permissions:
+      contents: read
+      deployments: write
+    with:
+      project: osw/dev-containers
+      site: osw-dev-containers
+      sitemap: https://dev-containers.open-source.telperion.tr/sitemap.xml
+      package-version: ${{ inputs.package-version }}
+    secrets: inherit

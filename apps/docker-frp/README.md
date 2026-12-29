@@ -1,637 +1,204 @@
-# Docker FRP - Fast Reverse Proxy Container
+# Docker FRP
 
 [![GitHub Container Registry](https://img.shields.io/badge/ghcr.io-docker--frp-blue)](https://github.com/telperiontech/telperion/pkgs/container/docker-frp)
 [![License](https://img.shields.io/badge/license-Apache%202.0-green.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/docker--frp-1.3.0-blue.svg)](https://github.com/telperiontech/telperion/releases?q=docker-frp)
 [![FRP Version](https://img.shields.io/badge/frp-v0.72.0-brightgreen.svg)](https://github.com/fatedier/frp)
 
-A comprehensive Docker container for [FRP (Fast Reverse Proxy)](https://github.com/fatedier/frp) with both server and client modes, featuring a modern web GUI for client configuration.
+[frp](https://github.com/fatedier/frp) in a container, as the server (`frps`) or the client (`frpc`). It starts from a few
+environment variables or from your own configuration file, masks secrets in the configuration it logs, refuses well-known
+passwords, and has a health check.
 
-## ✨ Features
+The images are built on Alpine Linux, for `linux/amd64` and `linux/arm64`.
 
-### 🖥️ Server Mode
-- **Easy Setup**: One-command FRP server deployment
-- **Web Dashboard**: Built-in management interface
-- **Configurable**: Environment variable based configuration
-- **Security**: Token-based authentication support
-- **TLS Support**: Optional encrypted connections
-- **Health Monitoring**: Docker `HEALTHCHECK` (frps running, bind port answers)
-- **Safe Logs**: Secrets are masked in the configuration printed to `docker logs`
+| Image | Contents |
+| --- | --- |
+| `ghcr.io/telperiontech/docker-frp:latest` | Server and client; `MODE` chooses, `server` by default |
+| `ghcr.io/telperiontech/docker-frp:server` | Only the server |
+| `ghcr.io/telperiontech/docker-frp:client` | Only the client |
 
-### 💻 Client Mode
-- **Admin UI**: Built-in FRP admin interface for configuration
-- **Real-time Management**: Monitor and manage client connections
-- **Configuration**: Environment variable and file-based configuration
-- **Live Monitoring**: Real-time status and connection monitoring
-- **Multiple Proxy Types**: Support for TCP, UDP, HTTP, HTTPS, STCP, XTCP
+A release has its version as a tag too: `<version>`, `<version>-server` and `<version>-client`.
 
-### 🏗️ Architecture
-- **Multi-stage Build**: Optimized image sizes for different modes
-- **Alpine Linux**: Minimal base image (Alpine 3.24)
-- **Latest FRP**: Ships the latest stable FRP release (v0.72.0)
-- **Multi-Platform**: Supports AMD64, ARM64, ARM v7, ARM v6, and 386 architectures
-- **Cloud Native**: Kubernetes and Docker Compose ready
+## Quick start
 
-## 🚀 Quick Start
+The server receives the requests from the internet and passes them to the clients, which run next to your services.
 
-### Server Mode (Default)
+A server, on a machine with a public address:
+
 ```bash
-# Basic server setup with authentication
-docker run -p 7000:7000 -p 7500:7500 -p 8080:8080 -p 8443:8443 \
-  -e DASHBOARD_USER=admin \
-  -e DASHBOARD_PASSWORD="$(openssl rand -hex 16)" \
-  -e AUTH_TOKEN="$(openssl rand -hex 32)" \
-  telperiontech/docker-frp:latest
-
-# Server with custom vhost ports
-docker run -p 7000:7000 -p 7500:7500 -p 80:8080 -p 443:8443 \
-  -e DASHBOARD_USER=admin \
+docker run -d --name frps --restart unless-stopped \
+  -p 7000:7000 -p 7500:7500 -p 80:8080 -p 443:8443 \
   -e DASHBOARD_PASSWORD=your_strong_password \
   -e AUTH_TOKEN=your_random_token \
-  -e VHOST_HTTP_PORT=8080 \
-  -e VHOST_HTTPS_PORT=8443 \
-  telperiontech/docker-frp:latest
+  ghcr.io/telperiontech/docker-frp:server
 ```
 
-> **`DASHBOARD_PASSWORD` is required** when the configuration is generated from the template:
-> the container refuses to start when it is empty or `admin`. The same holds for
-> `ADMIN_PASSWORD` in client mode. A configuration you mount yourself is used as is.
+| Port | |
+| --- | --- |
+| `7000` | Clients connect here |
+| `7500` | The dashboard, `http://localhost:7500` |
+| `8080`, `8443` | Requests for `http` and `https` proxies |
 
-> **Without `AUTH_TOKEN`** frps accepts every client. Leave it unset only when frps uses
-> [frp-gate](../frp-gate) as its auth plugin: frp-gate then checks a token per client.
+A `tcp` or `udp` proxy also needs its `remotePort` published.
 
-**Access points:**
-- **Server Dashboard:** http://localhost:7500 (the user and password you set)
-- **Client Admin UI:** http://localhost:7400 (the user and password you set)
-- **HTTP Proxies:** http://localhost:8080 (via vhostHTTPPort)
-- **HTTPS Proxies:** https://localhost:8443 (via vhostHTTPSPort)
+A client, next to the service it makes public. Its proxies are in a `frpc.toml` that you mount; start from
+[`frpc-example.toml`](examples/frpc-example.toml):
 
-### Client Mode with Admin UI
 ```bash
-# Start client with authentication
-docker run -p 7400:7400 \
-  -e MODE=client \
-  -e SERVER_ADDR=your.server.com \
-  -e AUTH_TOKEN=your_random_token \
-  -e ADMIN_USER=admin \
-  -e ADMIN_PASSWORD=your_strong_password \
-  telperiontech/docker-frp:latest
-
-# Access admin UI at: http://localhost:7400
+docker run -d --name frpc --restart unless-stopped \
+  -v ./frpc.toml:/app/configs/frpc.toml:ro \
+  -e FRP_TOKEN=your_random_token -e ADMIN_PASSWORD=your_strong_password \
+  ghcr.io/telperiontech/docker-frp:client
 ```
 
-For a client of an [frp-gate](../frp-gate) server, mount your own `frpc.toml` (with `user` and
-`metadatas.token = "{{ .Envs.FRP_GATE_TOKEN }}"`) instead; see the frp-gate README.
+In that container `127.0.0.1` is the container itself. For a service on the machine use `localIP = "host.docker.internal"` (Docker
+Desktop) or `--network host` (Linux).
 
-## 📦 Installation
+The examples:
 
-### Pre-built Images
+| File | |
+| --- | --- |
+| [`compose.yml`](examples/compose.yml) | server and client with Docker Compose |
+| [`frpc-example.toml`](examples/frpc-example.toml) | a client configuration with one proxy of each kind |
+| [`frps-tls.toml`](examples/frps-tls.toml) | a server configuration that only accepts TLS, with metrics |
+| [`kubernetes.yml`](examples/kubernetes.yml) | the server as a Deployment with a Service |
+
+## Configuration
+
+frp reads one file: `/app/configs/frps.toml` on the server, `/app/configs/frpc.toml` on the client. There are two ways to it.
+
+**Your own file:** mount it there. It is used as it is, and the [environment variables](#environment-variables) do not change it. All
+of [frp's options](https://github.com/fatedier/frp#readme) are available this way, among them proxies, TLS, the log level and metrics.
+
+**Generated:** when there is no file, the container writes one from the environment variables at its first start. A generated client
+configuration has no proxies: it connects and opens the admin UI, where you can edit the configuration.
+
+**A file that exists is never generated again.** `/app/configs` is a volume, so after the first start a changed `AUTH_TOKEN` or
+password does nothing until you delete the file, or edit it, and restart the container. The log then says `Using existing configuration`.
+
+To keep the generated file where you can edit it, mount the folder:
+
 ```bash
-# Latest version (both server and client)
-docker pull telperiontech/docker-frp:latest
-
-# Server-only image (smaller)
-docker pull telperiontech/docker-frp:server
-
-# Client-only image (with admin UI)
-docker pull telperiontech/docker-frp:client
+docker run -d -v ./frp-configs:/app/configs \
+  -e DASHBOARD_PASSWORD=your_strong_password -e AUTH_TOKEN=your_random_token \
+  -p 7000:7000 -p 7500:7500 ghcr.io/telperiontech/docker-frp:server
 ```
 
-### Build from Source
-```bash
-# Clone this repository
-git clone https://github.com/telperiontech/telperion.git
-cd telperion/apps/docker-frp
+### Passwords and tokens
 
-# Build all variants
-nx run docker-frp:build-all
+- **Passwords are required** for a generated configuration: the container does not start when `DASHBOARD_PASSWORD` (server) or
+  `ADMIN_PASSWORD` (client) is empty or `admin`. A file of your own is not checked.
+- **Without a token** the server accepts every client. Leave `AUTH_TOKEN` out only when frps uses [frp-gate](../frp-gate) as its auth
+  plugin, which checks a token for each client.
 
-# Or build specific variants
-nx run docker-frp:build:server
-nx run docker-frp:build:client
-```
+### Secrets in your own file
 
-## 🛠️ Configuration
+Write secrets as `{{ .Envs.NAME }}`, frp's own placeholder for an environment variable, and they stay out of the file:
 
-### 📁 Persistent Configuration
-
-Docker FRP supports persistent configuration storage through volume mounting. This allows you to:
-- **Backup configurations**: Keep your settings safe across container updates
-- **Easy editing**: Modify configuration files directly on the host
-- **Configuration management**: Version control your FRP configurations
-
-#### How it works:
-1. **Simple priority**: Uses existing config from volume → generates from template if none exists
-2. **Direct execution**: FRP runs directly from `/app/configs/` directory (no temporary files)
-3. **Volume-first**: Mount your own `frps.toml` or `frpc.toml` files for custom configurations
-4. **Persistent storage**: All configurations automatically saved to mounted volume for reuse
-
-> ⚠️ **An existing `/app/configs/frps.toml` or `frpc.toml` is never regenerated.** The
-> environment variables in the tables below are only used the first time, to generate the
-> file. After that, changing `DASHBOARD_PASSWORD`, `AUTH_TOKEN`, ports and so on **does nothing**
-> until you delete the file (or edit it) and restart the container. The startup log says
-> `Using existing configuration` when this is the case.
-
-#### Secrets in your own config
-
-At startup the container prints the configuration with secrets masked: the value of every key
-whose last part contains `token`, `password`, `passwd`, `secret` or `key` (also inside tables,
-inline tables and multi-line arrays, e.g. `metadatas.token`, `[auth]` `token`,
-`webServer.password`) becomes `"***"`, and so does the key in an frp-gate plugin path
-(`/frps/***`). Values that are only `{{ .Envs.NAME }}` placeholders are printed as they are,
-so you can see which variable is used. The file itself is never changed.
-
-Prefer `{{ .Envs.NAME }}` placeholders (frp's own templating) over literal secrets in mounted
-files: then the secret lives only in the container's environment.
-
-#### Usage:
-```bash
-# Create a configs directory on your host
-mkdir -p ./frp-configs
-
-# Server with persistent config
-docker run -p 7000:7000 -p 7500:7500 -p 8080:8080 -p 8443:8443 \
-  -v ./frp-configs:/app/configs \
-  -e DASHBOARD_PASSWORD=secure123 \
-  telperiontech/docker-frp:server
-
-# Client with persistent config  
-docker run -p 7400:7400 \
-  -v ./frp-configs:/app/configs \
-  -e MODE=client \
-  -e SERVER_ADDR=your.server.com \
-  -e ADMIN_PASSWORD=secure123 \
-  telperiontech/docker-frp:client
-```
-
-#### Configuration Files:
-- **Server**: `/app/configs/frps.toml`
-- **Client**: `/app/configs/frpc.toml`
-
-To use a config from elsewhere (e.g. rendered by Ansible), mount it at that path.
-
-### Server Mode Environment Variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `MODE` | `server` | Container mode (server/client) |
-| `BIND_PORT` | `7000` | FRP server bind port |
-| `DASHBOARD_PORT` | `7500` | Web dashboard port |
-| `DASHBOARD_USER` | `admin` | Dashboard username |
-| `DASHBOARD_PASSWORD` | *(required)* | Dashboard password. Empty or `admin` is refused when the config is generated |
-| `AUTH_TOKEN` | *(optional)* | Client authentication token. If not set, frps accepts every client: only do this when frp-gate is the auth plugin |
-| `LOG_LEVEL` | `info` | Log level (trace/debug/info/warn/error) |
-| `TLS_ENABLE` | `false` | Enable TLS encryption |
-| `TLS_CERT_FILE` | `` | TLS certificate file path |
-| `TLS_KEY_FILE` | `` | TLS private key file path |
-| `VHOST_HTTP_PORT` | `8080` | HTTP virtual host port |
-| `VHOST_HTTPS_PORT` | `8443` | HTTPS virtual host port |
-
-### Client Mode Environment Variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `MODE` | `server` | Set to `client` for client mode |
-| `SERVER_ADDR` | `x.x.x.x` | FRP server address |
-| `SERVER_PORT` | `7000` | FRP server port |
-| `AUTH_TOKEN` | *(optional)* | Authentication token (must match server if server has auth) |
-| `ADMIN_PORT` | `7400` | FRP client admin UI port |
-| `ADMIN_USER` | `admin` | Admin UI username |
-| `ADMIN_PASSWORD` | *(required)* | Admin UI password. Empty or `admin` is refused when the config is generated |
-| `LOG_LEVEL` | `info` | Log level |
-
-## 📋 Usage Examples
-
-### Docker Compose
-
-#### Complete Setup (Server + Client) with Persistent Configs
-```yaml
-version: '3.8'
-
-services:
-  frp-server:
-    image: telperiontech/docker-frp:server
-    ports:
-      - "7000:7000"  # FRP server port
-      - "7500:7500"  # Dashboard
-      - "8080:8080"  # HTTP vhost
-      - "8443:8443"  # HTTPS vhost
-      - "6000-6010:6000-6010"  # Proxy ports
-    environment:
-      - MODE=server
-      - DASHBOARD_USER=admin
-      - DASHBOARD_PASSWORD=your_secure_password
-      - AUTH_TOKEN=your_secret_token
-    volumes:
-      - ./frp-server-configs:/app/configs  # Persistent server configuration
-    restart: unless-stopped
-
-  frp-client:
-    image: telperiontech/docker-frp:client
-    ports:
-      - "7400:7400"  # Admin UI
-    environment:
-      - MODE=client
-      - SERVER_ADDR=frp-server
-      - SERVER_PORT=7000
-      - AUTH_TOKEN=your_secret_token
-      - ADMIN_USER=admin
-      - ADMIN_PASSWORD=your_secure_password
-    volumes:
-      - ./frp-client-configs:/app/configs  # Persistent client configuration
-    depends_on:
-      - frp-server
-    restart: unless-stopped
-
-volumes:
-  frp-server-configs:
-  frp-client-configs:
-```
-
-**First run creates**: 
-- `./frp-server-configs/frps.toml` - Server configuration
-- `./frp-client-configs/frpc.toml` - Client configuration
-
-#### Server Only
-```yaml
-version: '3.8'
-
-services:
-  frp-server:
-    image: telperiontech/docker-frp:server
-    ports:
-      - "7000:7000"
-      - "7500:7500"
-      - "8080:8080"  # HTTP vhost
-      - "8443:8443"  # HTTPS vhost
-      - "6000-6100:6000-6100"  # Proxy port range
-    environment:
-      - MODE=server
-      - BIND_PORT=7000
-      - DASHBOARD_PORT=7500
-      - DASHBOARD_USER=admin
-      - DASHBOARD_PASSWORD=secure_password_123
-      - AUTH_TOKEN=my_secure_token_456
-      - LOG_LEVEL=info
-      - VHOST_HTTP_PORT=8080
-      - VHOST_HTTPS_PORT=8443
-    volumes:
-      - frp_logs:/app/logs
-    restart: unless-stopped
-
-volumes:
-  frp_logs:
-```
-
-### Kubernetes Deployment
-
-#### Server Deployment
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: frp-server
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: frp-server
-  template:
-    metadata:
-      labels:
-        app: frp-server
-    spec:
-      containers:
-      - name: frp-server
-        image: telperiontech/docker-frp:server
-        ports:
-        - containerPort: 7000
-        - containerPort: 7500
-        env:
-        - name: MODE
-          value: "server"
-        - name: DASHBOARD_USER
-          value: "admin"
-        - name: DASHBOARD_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              name: frp-secret
-              key: dashboard-password
-        - name: AUTH_TOKEN
-          valueFrom:
-            secretKeyRef:
-              name: frp-secret
-              key: auth-token
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: frp-server-service
-spec:
-  selector:
-    app: frp-server
-  ports:
-  - name: frp
-    port: 7000
-    targetPort: 7000
-  - name: dashboard
-    port: 7500
-    targetPort: 7500
-  type: LoadBalancer
-```
-
-### Advanced Examples
-
-#### Server with TLS
-```bash
-docker run -d \
-  --name frp-server \
-  -p 7000:7000 \
-  -p 7500:7500 \
-  -v /path/to/certs:/certs:ro \
-  -e MODE=server \
-  -e TLS_ENABLE=true \
-  -e TLS_CERT_FILE=/certs/server.crt \
-  -e TLS_KEY_FILE=/certs/server.key \
-  -e DASHBOARD_PASSWORD=your_strong_password \
-  -e AUTH_TOKEN=super_secure_token \
-  telperiontech/docker-frp:server
-```
-
-#### Client with Custom Config
-```bash
-# Create custom config
-cat > frpc.toml << EOF
-serverAddr = "your-server.example.com"
-serverPort = 7000
-
+```toml
 [auth]
-token = "your_token_here"
-
-[[proxies]]
-name = "ssh"
-type = "tcp"
-localIP = "127.0.0.1"
-localPort = 22
-remotePort = 6000
-
-[[proxies]]
-name = "web"
-type = "http"
-localPort = 8080
-customDomains = ["web.example.com"]
-EOF
-
-# Run with custom config: a file at /app/configs/frpc.toml is used as is
-docker run -d \
-  --name frp-client \
-  -v $(pwd)/frpc.toml:/app/configs/frpc.toml:ro \
-  telperiontech/docker-frp:client
+method = "token"
+token = "{{ .Envs.FRP_TOKEN }}"
 ```
 
-## 🌐 Admin UI Usage
+At its start the container logs the configuration with secrets masked. The value of every key whose last part contains `token`,
+`password`, `passwd`, `secret` or `key` becomes `"***"`, and so does the key in an frp-gate plugin path (`/frps/***`). Placeholders are
+logged as they are. The file itself is not changed.
 
-### Client Admin Interface
+### With frp-gate
 
-1. **Access the Admin UI**
-   ```
-   http://localhost:7400
-   ```
+A client of an [frp-gate](../frp-gate) server needs a file of its own, with `user` and `metadatas.token = "{{ .Envs.FRP_GATE_TOKEN }}"`.
+The frp-gate documentation has the whole setup.
 
-2. **Login**
-   - Use the configured `ADMIN_USER` and `ADMIN_PASSWORD`
+## Environment variables
 
-3. **Monitor Client**
-   - View real-time connection status
-   - Monitor active proxies and tunnels
-   - Check client statistics and logs
+`MODE` chooses between server and client in the `latest` image; the `server` and `client` images have it set. The others are read
+only when the configuration is [generated](#configuration).
 
-4. **Manage Proxies**
-   - View configured proxy rules
-   - Monitor proxy status and traffic
-   - Access detailed connection information
+### Server
 
-### Proxy Types Supported
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `MODE` | `server` | `server` starts the server |
+| `BIND_PORT` | `7000` | Port the clients connect to |
+| `AUTH_TOKEN` | (none) | Token the clients must have. Without it every client is accepted. |
+| `DASHBOARD_PORT` | `7500` | Port of the dashboard |
+| `DASHBOARD_USER` | `admin` | User name for the dashboard |
+| `DASHBOARD_PASSWORD` | (required) | Password for the dashboard; not `admin` |
+| `VHOST_HTTP_PORT` | `8080` | Port for requests to `http` proxies |
+| `VHOST_HTTPS_PORT` | `8443` | Port for requests to `https` proxies |
 
-| Type | Description | Use Case |
-|------|-------------|----------|
-| **TCP** | TCP port forwarding | SSH, databases, general TCP services |
-| **UDP** | UDP port forwarding | DNS, gaming, video streaming |
-| **HTTP** | HTTP reverse proxy | Web applications with custom domains |
-| **HTTPS** | HTTPS reverse proxy | Secure web applications |
-| **STCP** | Secret TCP | Private services with shared key |
-| **XTCP** | P2P TCP | Direct peer-to-peer connections |
+### Client
 
-## 🔧 Development
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `MODE` | `server` | `client` starts the client; needed only in the `latest` image |
+| `SERVER_ADDR` | `x.x.x.x` | Address of the server; set it |
+| `SERVER_PORT` | `7000` | The server's `BIND_PORT` |
+| `AUTH_TOKEN` | (none) | The server's token |
+| `ADMIN_PORT` | `7400` | Port of the admin UI |
+| `ADMIN_USER` | `admin` | User name for the admin UI |
+| `ADMIN_PASSWORD` | (required) | Password for the admin UI; not `admin` |
 
-### Project Structure
-```
-apps/docker-frp/
-├── Dockerfile              # Multi-stage Docker build with simplified architecture
-├── entrypoint.sh           # Unified container entrypoint with integrated configuration
-├── mask-config.sh          # Prints a config with secrets masked
-├── healthcheck.sh          # Docker HEALTHCHECK (process + port)
-├── project.json            # Nx project configuration
-├── frps.toml.template      # Server configuration template
-├── frpc.toml.template      # Client configuration template
-├── test.sh                 # Test suite
-├── test/mask/              # Masking samples (*.toml) and expected output (*.expected)
-└── README.md               # This file
-```
+The log level and TLS have no variable. `LOG_LEVEL`, `TLS_ENABLE`, `TLS_CERT_FILE` and `TLS_KEY_FILE`, which earlier versions of this
+page named, have no effect: set `log.level` and `transport.tls` in your own file, as in [`frps-tls.toml`](examples/frps-tls.toml).
 
-Build args: `FRP_VERSION` (default `0.72.0`), `VERSION` and `BUILD_DATE`. The last two are
-set by the release workflow; they become OCI labels and the `Version:` line printed at
-startup.
+## Operation
 
-### Building the Project
+### Health check
+
+Every image has a Docker `HEALTHCHECK`, which runs every 30 seconds. It reads the configuration in `/app/configs`:
+
+| Mode | Healthy when |
+| --- | --- |
+| server | `frps` runs and its `bindPort` accepts a connection |
+| client | `frpc` runs and, if the admin UI is enabled, its port accepts a connection |
+
+A port written as `{{ .Envs.NAME }}` is not checked. The check does not say whether the client is logged in to its server: the admin UI
+and the server's dashboard do.
 
 ```bash
-# Build all variants
-nx run docker-frp:build-all
-
-# Build specific variants
-nx run docker-frp:build:server
-nx run docker-frp:build:client
-
-# Run in development
-nx run docker-frp:run-server
-nx run docker-frp:run-client
-```
-
-### Testing the Project
-
-Comprehensive test suites are available:
-
-```bash
-# Linux/Mac - Run test suite
-./test.sh
-
-# With verbose output
-VERBOSE=true ./test.sh        # Linux/Mac
-
-# Custom test configuration
-TEST_TAG=my-test CLEANUP_ON_SUCCESS=false ./test.sh
-
-# Windows (Git Bash): stop MSYS from rewriting the -v paths
-MSYS_NO_PATHCONV=1 ./test.sh
-```
-
-**Test Coverage:**
-- ✅ Docker multi-stage builds (server, client, combined)
-- ✅ Container startup and FRP functionality
-- ✅ Server dashboard and VHost ports
-- ✅ Client admin UI and server connection
-- ✅ Volume persistence and configuration priority
-- ✅ Secret masking: sample configs in `test/mask/` and mounted configs in `docker logs`
-- ✅ Refusal of empty / `admin` passwords for generated configs; mounted configs unaffected
-- ✅ HEALTHCHECK (healthy server and clients, failing probe)
-- ✅ Help functionality, build info and environment variables
-
-### Contributing
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/amazing-feature`
-3. Make your changes
-4. Test thoroughly
-5. Commit: `git commit -m 'Add amazing feature'`
-6. Push: `git push origin feature/amazing-feature`
-7. Open a Pull Request
-
-## 🐛 Troubleshooting
-
-### Common Issues
-
-#### Architecture Compatibility
-If you see the error `cannot execute binary file: Exec format error`, this means you're running the container on a different CPU architecture than expected.
-
-**Solution:**
-- **For Docker Hub/GHCR users**: Use the latest multi-platform image tags (v1.0.0+) which automatically select the correct architecture
-- **For manual builds**: Ensure Docker BuildKit is enabled and use `--platform` flag:
-```bash
-# Build for your current platform
-docker build --target client -t frp-client .
-
-# Build for specific platform
-docker build --platform linux/arm64 --target client -t frp-client .
-```
-
-**Supported Architectures:**
-- `linux/amd64` (Intel/AMD 64-bit)
-- `linux/arm64` (ARM 64-bit, Apple Silicon, Raspberry Pi 4+)
-- `linux/arm/v7` (ARM 32-bit v7, Raspberry Pi 3+)
-- `linux/arm/v6` (ARM 32-bit v6, Raspberry Pi Zero/1/2)
-- `linux/386` (Intel/AMD 32-bit)
-
-#### Server Mode
-```bash
-# Check server logs
-docker logs container_name
-
-# Test server connectivity
-telnet your-server-ip 7000
-
-# Access dashboard
-curl http://your-server-ip:7500
-```
-
-#### Client Mode
-```bash
-# Check web GUI logs
-docker logs container_name
-
-# Access web interface
-curl http://localhost:7400
-
-# Check FRP client logs in admin UI
-# Go to http://localhost:7400 and log in with admin credentials
-```
-
-#### Connection Issues
-- Verify firewall settings on both server and client
-- Ensure auth tokens match between server and client
-- Check network connectivity between client and server
-- Verify port mappings in Docker run commands
-
-### Debug Mode
-```bash
-# Run with debug logging
-docker run -e LOG_LEVEL=debug telperiontech/docker-frp
-
-# Access container shell
-docker exec -it container_name /bin/bash
-
-# Check configuration files (these are the files frp runs with)
-docker exec container_name cat /app/configs/frps.toml  # Server config
-docker exec container_name cat /app/configs/frpc.toml  # Client config
-```
-
-## 📊 Monitoring
-
-### Health Checks
-
-Every image has a Docker `HEALTHCHECK` (`/app/healthcheck.sh`, every 30 s). It reads the
-config in `/app/configs` and reports healthy when:
-
-| Mode | Checks |
-|------|--------|
-| server | `frps` is running and `bindPort` (default 7000) accepts a TCP connection on `bindAddr` (127.0.0.1 when unset or `0.0.0.0`) |
-| client | `frpc` is running and, if the admin UI is enabled, `webServer.port` accepts a connection. Without `webServer` only the process is checked |
-
-The images run [tini](https://github.com/krallin/tini) as the init (`tini -s`), so processes the
-health check leaves behind are reaped. Images up to 1.3.0 ran frps/frpc as PID 1: each passing
-port probe left a zombie (BusyBox `timeout`'s watchdog), and after about a day the container hit
-its pids limit and every health check failed with `procReady not received`. With those images,
-run the container with `init: true` (Compose) or `--init`.
-
-A port written as `{{ .Envs.X }}` is not probed. The client check does not tell whether frpc
-is logged in to its server; use the admin UI or the server dashboard for that.
-
-```bash
-docker inspect -f '{{.State.Health.Status}}' container_name
+docker inspect -f '{{.State.Health.Status}}' frps
 
 # frp's own APIs
-curl -u admin:password http://localhost:7500/api/serverinfo   # server dashboard
-curl -u admin:password http://localhost:7400/api/status       # client admin UI
+curl -u admin:your_strong_password http://localhost:7500/api/serverinfo   # server
+curl -u admin:your_strong_password http://localhost:7400/api/status       # client: its proxies
 ```
 
-### Metrics
+Versions up to 1.3.0 need `--init`, or `init: true` in Compose: without it their health check leaves processes behind, until
+the container has too many after about a day and every check fails with `procReady not received`.
 
-frps exposes Prometheus metrics on the dashboard port when `enablePrometheus = true` is set in
-`frps.toml` (mount your own config for this).
+### Troubleshooting
 
-## 🔒 Security
+- **The container exits at once:** `docker logs` names the reason, usually a missing `DASHBOARD_PASSWORD` or `ADMIN_PASSWORD`.
+- **A changed variable has no effect:** the configuration exists already, see [Configuration](#configuration).
+- **The client does not log in:** compare the tokens, and check that the server's port 7000 is reachable (`nc -vz your-server 7000`).
+- **A tcp proxy is not reachable:** its `remotePort` has to be published on the server's container and open in the firewall.
 
-### Best Practices
-- **Change Default Passwords**: Always set custom dashboard credentials
-- **Use Strong Tokens**: Generate cryptographically secure auth tokens (optional but recommended)
-- **Enable TLS**: Use encrypted connections in production
-- **Network Isolation**: Run in isolated Docker networks
-- **Regular Updates**: Keep container images updated
-- **Monitor Access**: Review dashboard and proxy access logs
+The configuration that frp runs with, secrets included:
 
-### Security Features
-- Token-based authentication (`AUTH_TOKEN`), or per-client tokens with [frp-gate](../frp-gate)
-- TLS encryption support
-- Dashboard and admin UI access control; default/empty passwords are refused for generated configs
-- Secrets masked in the configuration printed to `docker logs`
-- No-auth mode only for setups where frp-gate is the auth plugin
+```bash
+docker exec frps cat /app/configs/frps.toml
+docker exec frpc cat /app/configs/frpc.toml
+```
 
-## 📄 License
+`docker run --rm ghcr.io/telperiontech/docker-frp --help` prints a short overview.
 
-This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENSE) file for details.
+## Development
 
-## 🙏 Acknowledgments
+```bash
+docker build --target server -t telperiontech/docker-frp:server apps/docker-frp   # or client, or both
+apps/docker-frp/test.sh                                                           # builds all three and tests them
+MSYS_NO_PATHCONV=1 ./test.sh                                                      # in Git Bash on Windows
+```
 
-- [FRP Project](https://github.com/fatedier/frp) - The excellent reverse proxy tool
-- [Alpine Linux](https://alpinelinux.org/) - Secure, lightweight base image
+`VERBOSE=true` shows more, `CLEANUP_ON_SUCCESS=false` keeps what the test made, and `TEST_TAG` names its images. The samples for the masking of
+secrets are in `test/mask/`.
 
+The Dockerfile also builds for `linux/arm/v7`, `linux/arm/v6` and `linux/386` (`--platform`); these are not published. Build
+args: `FRP_VERSION`, `VERSION` and `BUILD_DATE`; the release sets the last two, which end up in the labels and the first lines of the log.
 
-## 📞 Support
+A tag `docker-frp-v<x.y.z>` publishes the images. See the [contributing guide](../../CONTRIBUTING.md).
 
-- **Issues**: [GitHub Issues](https://github.com/telperiontech/telperion/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/telperiontech/telperion/discussions)
-- **Documentation**: [Project Wiki](https://github.com/telperiontech/telperion/wiki)
+## License
 
----
-
-**Made with ❤️ by the Telperion Team**
+[Apache-2.0](LICENSE), like [frp](https://github.com/fatedier/frp) itself.

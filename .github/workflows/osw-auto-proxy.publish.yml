@@ -1,0 +1,30 @@
+name: OSW / Auto Proxy Docs / Publish
+
+# Deploys the auto-proxy docs remote (https://open-source.telperion.tr/auto-proxy).
+# - `workflow_call`: for auto-proxy.publish.yml, to deploy after every image release with that release's version.
+# - Pushing an `osw-auto-proxy-vX.Y.Z` tag redeploys UI-only changes; the version shown is
+#   then the latest `auto-proxy-v*` tag.
+
+on:
+  push:
+    tags:
+      - 'osw-auto-proxy-v[0-9]+.[0-9]+.[0-9]+'
+  workflow_call:
+    inputs:
+      package-version:
+        description: auto-proxy version the docs are generated for
+        required: true
+        type: string
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/osw-deploy.yml
+    permissions:
+      contents: read
+      deployments: write
+    with:
+      project: osw/auto-proxy
+      site: osw-auto-proxy
+      sitemap: https://auto-proxy.open-source.telperion.tr/sitemap.xml
+      package-version: ${{ inputs.package-version }}
+    secrets: inherit

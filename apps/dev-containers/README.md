@@ -32,51 +32,63 @@ node .workspace/dev.mjs prune [checkout...]  # show what deleted worktrees left 
 node .workspace/dev.mjs clean                # delete dependency volumes and dev-containers images that no container uses any more
 ```
 
-Projects put these behind package scripts, see below.
+Projects put these behind package scripts, see [Setting up a project](#setting-up-a-project).
+
+More about [`env`](#the-env-files), [`infra`](#infrastructure), [`tunnel`](#tunnel), [`status` and `logs`](#is-everything-up),
+[`info` and `exec`](#for-scripts), and [`list` and `prune`](#what-a-deleted-worktree-leaves).
 
 ## Setting up a project
 
-1. Copy [bootstrap/dev.mjs](bootstrap/dev.mjs) into the project (`.workspace/dev.mjs`, say; any folder below the root
-   works) and fill in `IMAGE` with the line from the release's summary. **Updating is changing this line.**
-2. Write `dev-containers.json` in the root of the repository:
+### 1. Copy the bootstrap file
 
-   ```json
-   {
-   	"$schema": "https://raw.githubusercontent.com/telperiontech/telperion/main/apps/dev-containers/schema/dev-containers.schema.json",
-   	"name": "shop",
-   	"registry": { "host": "npm.example.com", "scope": "@example" },
-   	"infrastructure": ".workspace/mediator/docker-compose.yml",
-   	"services": { "postgres": { "ports": ["4030:5432"], "egress": "none" } },
-   	"envTemplates": ["apps/api/.env.example"],
-   	"apps": {
-   		"web": { "ports": [4000] },
-   		"api": {
-   			"ports": [4010],
-   			"debugPorts": [4090],
-   			"envFile": "apps/api/.env",
-   			"check": "/health",
-   			"uses": ["postgres"],
-   			"egress": "public"
-   		}
-   	}
-   }
-   ```
+Copy [bootstrap/dev.mjs](bootstrap/dev.mjs) into the project (`.workspace/dev.mjs`, say; any folder below the root works) and fill
+in `IMAGE` with the line from the release's summary. **Updating is changing this line.**
 
-3. Give each app a script that starts the dev server, `serve` unless the config says otherwise, and make `dev` start the
-   container:
+### 2. Write dev-containers.json
 
-   ```json
-   "dev": "node ../../.workspace/dev.mjs run web",
-   "serve": "dev-container-only && ng serve --host 0.0.0.0"
-   ```
+It belongs in the root of the repository. [Configuration](#configuration) has every key.
 
-   `dev-container-only` exists only in the image, so nobody starts the dev server on the host by accident. The server
-   must listen on `0.0.0.0`; so must a debugger (`--inspect=0.0.0.0:4090`).
-4. Check that the root `package.json` has a `packageManager` (`pnpm@<x.y.z>`) and lists the packages whose install scripts
-   may run in `pnpm.onlyBuiltDependencies` (or in pnpm-workspace.yaml).
-5. Check that everything the dev server writes is git-ignored or new: a file that came from the host is overwritten by
-   the host's version within seconds.
-6. Name what the apps use of the infrastructure ([below](#infrastructure)), and the [tunnel](#tunnel) if there is one.
+```json
+{
+	"$schema": "https://raw.githubusercontent.com/telperiontech/telperion/main/apps/dev-containers/schema/dev-containers.schema.json",
+	"name": "shop",
+	"registry": { "host": "npm.example.com", "scope": "@example" },
+	"infrastructure": ".workspace/mediator/docker-compose.yml",
+	"services": { "postgres": { "ports": ["4030:5432"], "egress": "none" } },
+	"envTemplates": ["apps/api/.env.example"],
+	"apps": {
+		"web": { "ports": [4000] },
+		"api": {
+			"ports": [4010],
+			"debugPorts": [4090],
+			"envFile": "apps/api/.env",
+			"check": "/health",
+			"uses": ["postgres"],
+			"egress": "public"
+		}
+	}
+}
+```
+
+### 3. Add the scripts
+
+Give each app a script that starts the dev server, `serve` unless the config says otherwise, and make `dev` start the container:
+
+```json
+"dev": "node ../../.workspace/dev.mjs run web",
+"serve": "dev-container-only && ng serve --host 0.0.0.0"
+```
+
+`dev-container-only` exists only in the image, so nobody starts the dev server on the host by accident. The server
+must listen on `0.0.0.0`; so must a debugger (`--inspect=0.0.0.0:4090`).
+
+### 4. Check the workspace
+
+- The root `package.json` has a `packageManager` (`pnpm@<x.y.z>`) and lists the packages whose install scripts may run in
+  `pnpm.onlyBuiltDependencies` (or in pnpm-workspace.yaml).
+- Everything the dev server writes is git-ignored or new: a file that came from the host is overwritten by the host's version
+  within seconds.
+- The config names what the apps use of the [infrastructure](#infrastructure), and the [tunnel](#tunnel) if there is one.
 
 `prepare` and `postinstall` scripts of the workspace's own packages do not run in the containers. If a dev server needs
 what they generate, its `serve` script has to run them (`pnpm --filter @example/theme build && ng serve ...`).

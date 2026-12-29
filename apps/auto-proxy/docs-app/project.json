@@ -1,0 +1,29 @@
+{
+  "name": "osw/auto-proxy",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/auto-proxy/docs-app/src",
+  "projectType": "application",
+  "tags": ["scope:osw", "type:docs-app", "framework:react"],
+  "implicitDependencies": ["@telperion/auto-proxy", "osw/kit/tokens"],
+  "metadata": { "description": "Docs remote for the auto-proxy image: guides from its README, checked against its scripts and nginx templates. serve, build and generate-model targets are inferred for type:docs-app projects by apps/osw/kit/build/src/nx-plugin" },
+  "targets": {
+    "serve/app": {
+      "options": { "port": 10544 }
+    },
+    "generate-model": {
+      "inputs": [
+        "{projectRoot}/../README.md",
+        "{projectRoot}/../examples/**/*",
+        "{projectRoot}/../*.sh",
+        "{projectRoot}/../*.tmpl",
+        "{projectRoot}/../Dockerfile",
+        "{projectRoot}/scripts/**/*.ts",
+        "{projectRoot}/src/Docs/base-path.ts",
+        "{projectRoot}/src/model/**/*.ts",
+        "{workspaceRoot}/apps/osw/kit/build/src/docs-model/**/*.ts",
+        "{workspaceRoot}/apps/osw/kit/docs/src/markdown/heading-id.ts",
+        { "env": "PACKAGE_VERSION" }
+      ]
+    }
+  }
+}

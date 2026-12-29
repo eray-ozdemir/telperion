@@ -1,0 +1,38 @@
+services:
+  auto-proxy:
+    image: ghcr.io/telperiontech/auto-proxy
+    container_name: telperion-auto-proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "50051:50051"  # gRPC
+      - "5432:5432"    # postgres
+    volumes:
+      - /var/run/docker.sock:/tmp/docker.sock:ro
+      - auto_proxy_certs:/etc/nginx/certs
+
+  web:
+    image: your-web-app
+    environment:
+      HOST_MAPPING: HTTP:::web.myapp.local:::8080
+
+  # HTTP and gRPC from one container
+  api:
+    image: your-api
+    environment:
+      HOST_MAPPING: HTTP:::api.myapp.local:::3000,GRPC:::api.myapp.local:::50051
+
+  postgres:
+    image: postgres:17
+    environment:
+      HOST_MAPPING: DATABASE:::db.myapp.local:::5432
+      POSTGRES_DB: myapp
+      POSTGRES_USER: myapp
+      POSTGRES_PASSWORD: myapp
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  auto_proxy_certs:
+  postgres_data:

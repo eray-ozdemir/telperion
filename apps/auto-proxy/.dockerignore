@@ -26,3 +26,7 @@ project.json
 
 # Docker compose files
 docker-compose*.yml
+
+# Documentation site and examples
+docs-app/
+examples/
