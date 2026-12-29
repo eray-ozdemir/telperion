@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injector } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { action, type ActionState, isActionFailure } from '@telperion/action';
+import { action, type ActionState, isActionFailure } from '@telperion/app-kit/action';
 import type { FetcherSignal } from '@telperion/ng-pack/fetcher-signal';
 import { constructFetcher, describeHttpError, type FetcherError, HTTP_ERROR_MESSAGES, mergeHttpErrorMessages } from '@telperion/ng-pack/utils';
 import { catchError, defer, forkJoin, from, type Observable, of } from 'rxjs';
@@ -10,7 +10,7 @@ import type { ActionContext, ActionSignal, ActionSignalOptions, RejectTryCatchRe
 
 /**
  * Creates a mutation (POST, PATCH, DELETE, …) exposed as signals: the counterpart of `fetcherSignal`
- * for requests (and other work) a user triggers. It is an `action` of `@telperion/action`, bound to Angular.
+ * for requests (and other work) a user triggers. It is an `action` of `@telperion/app-kit/action`, bound to Angular.
  *
  * Runs come from `run(input)` (and the `runs` option), go through the `strategy` (`exhaust` by default,
  * so a double click sends one request) and end in `result`, `error` and the signal's value. After a

@@ -1,0 +1,13 @@
+/** The guides, in sidebar order. React-free: the sitemap reads it */
+export const GUIDE_CATALOG = [
+	{ id: 'action-overlapping-starts', title: 'Action: overlapping starts', summary: 'Ignore, replace, queue, run in parallel, share or run once more: the six strategies side by side, with a live demo.' },
+	{ id: 'action-following-state', title: 'Action: following the state', summary: 'Pending, inputs, value and error for everybody, the answer of one call, and what happens after a success.' },
+	{ id: 'action-browser-and-server', title: 'Action: in a browser and on a server', summary: 'Owners that come and go, shared reports, periodic jobs, clean shutdowns, and the Angular and React layers.' },
+	{ id: 'session-creating', title: 'Session: creating one', summary: 'Where the session comes from, its three states, whose it is, and several sessions side by side.' },
+	{ id: 'session-renewal', title: 'Session: renewal', summary: 'One renewal at a time, also across tabs, and the work that waits for it, with a live demo.' },
+	{ id: 'session-sign-out', title: 'Session: sign-out and other ends', summary: 'Ending a session, hearing of it in every tab, and telling a sign-out from a refusal.' },
+	{ id: 'session-facets', title: 'Session: extra facts', summary: 'Facets: a recent sign-in, a plan or acting for a customer, which come and go while the session stays.' },
+	{ id: 'session-fetch', title: 'Session: with fetch', summary: 'sessionFetch adds the token, renews and sends again; and the same in Angular and React.' },
+] as const;
+
+export type GuideId = (typeof GUIDE_CATALOG)[number]['id'];

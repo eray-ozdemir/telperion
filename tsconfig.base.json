@@ -32,6 +32,8 @@
       "@telperion/ng-pack/forms": ["libs/ng-pack/forms/src/index.ts"],
       "@telperion/ng-pack/tsf": ["libs/ng-pack/tsf/src/index.ts"],
       "@telperion/ng-pack/utils": ["libs/ng-pack/utils/src/index.ts"],
+      "@telperion/app-kit": ["libs/app-kit/src/index.ts"],
+      "@telperion/app-kit/*": ["libs/app-kit/src/*"],
       "@telperion/session": ["libs/session/src/index.ts"],
       "@telperion/session/*": ["libs/session/src/*"],
       "@telperion/action": ["libs/action/src/index.ts"],

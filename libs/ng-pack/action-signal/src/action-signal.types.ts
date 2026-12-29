@@ -1,6 +1,6 @@
 import type { HttpClient } from '@angular/common/http';
 import type { Signal } from '@angular/core';
-import type { ActionContext as WorkContext, ActionResult, ActionStrategy } from '@telperion/action';
+import type { ActionContext as WorkContext, ActionResult, ActionStrategy } from '@telperion/app-kit/action';
 import type { FetcherSignal } from '@telperion/ng-pack/fetcher-signal';
 import type { ErrorCodeMessages, Fetcher, FetcherError } from '@telperion/ng-pack/utils';
 import type { Observable, ObservableInput } from 'rxjs';
@@ -12,7 +12,7 @@ export type {
   ActionStrategy,
   ActionSuccess,
   ActionValue,
-} from '@telperion/action';
+} from '@telperion/app-kit/action';
 
 /**
  * What a request may use. `http` and `fetcher` are resolved when the request reads them: a request that reads neither

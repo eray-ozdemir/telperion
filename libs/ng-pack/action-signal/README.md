@@ -2,7 +2,7 @@
 
 Mutations (POST, PATCH, DELETE, …) as signals: the counterpart of [`fetcherSignal`](../fetcher-signal/README.md) for requests a user triggers. Work that is not an HTTP request (a message to another window, `getUserMedia`, IndexedDB, …) fits too.
 
-It is an [`action`](../../action/README.md) of `@telperion/action` bound to Angular: that package owns the runs, the strategies and the state, this one adds signals, `HttpClient`, reloads and messages.
+It is an [`action`](../../app-kit/src/action/README.md) of `@telperion/app-kit/action` bound to Angular: that package owns the runs, the strategies and the state, this one adds signals, `HttpClient`, reloads and messages.
 
 ## Features
 
@@ -215,7 +215,7 @@ all, use `exhaust` (the default) or `concat`: its result would be dropped, but t
 
 `trailing` suits saving while someone types: at most one request at a time, and the last text always
 arrives. `join` differs from `exhaust` only for a caller that awaits the answer of its run, which an
-`actionSignal` has no method for: with `run()` they look the same. Use an `action` of `@telperion/action`
+`actionSignal` has no method for: with `run()` they look the same. Use an `action` of `@telperion/app-kit/action`
 and its `call()` for that.
 
 ```ts

@@ -497,7 +497,7 @@ readonly removing = dialogSignal<Member>(this.remove);
 
 **Import:** `@telperion/ng-pack/session`
 
-A session of [`@telperion/session`](https://www.npmjs.com/package/@telperion/session) in Angular: its state as a signal, guards that wait until it is known and an interceptor that renews it once for every request that was refused.
+A session of [`@telperion/app-kit/session`](https://www.npmjs.com/package/@telperion/app-kit) in Angular: its state as a signal, guards that wait until it is known and an interceptor that renews it once for every request that was refused.
 
 #### Quick Start
 

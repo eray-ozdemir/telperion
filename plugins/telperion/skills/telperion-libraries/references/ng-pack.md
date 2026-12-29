@@ -21,7 +21,7 @@ README (read it before using this entry): https://github.com/telperiontech/telpe
 - `ActionInput` *type* — The input type of an {@link Action} (or anything with its `started`); of a union, the union of their inputs
 - `ActionReducer` *type* — A stream of state updates for {@link foldActions}: each emission is a function from the held state to the next one. Made with {@link on} or the action helpers built on it (`onSuccess`, `onFailure`, `onRun`, `onSettled`, `onChange`).
 - `ActionResult` *type* — How a run ended. Every run gives a new object.
-- `actionSignal` *function* — Creates a mutation (POST, PATCH, DELETE, …) exposed as signals: the counterpart of `fetcherSignal` for requests (and other work) a user triggers. It is an `action` of `@telperion/action`, bound to Angular.
+- `actionSignal` *function* — Creates a mutation (POST, PATCH, DELETE, …) exposed as signals: the counterpart of `fetcherSignal` for requests (and other work) a user triggers. It is an `action` of `@telperion/app-kit/action`, bound to Angular.
 - `ActionSignal` *type* — A mutation (POST, PATCH, DELETE, …) or other work a user triggers, as signals: call the signal for the last successful result.
 - `ActionSignalOptions` *interface* — Options of {@link actionSignal }
 - `ActionStrategy` *type* — What happens to a call that arrives while a run is going on (of the same key, with `by`)
@@ -222,7 +222,7 @@ README (read it before using this entry): https://github.com/telperiontech/telpe
 - `sessionInterceptor` *function* — Sends the requests of `HttpClient` with a session: adds the access token, renews the session and sends the request once more when the server does not accept it, and tells the session which facet is missing. Without a session the request goes out as it is.
 - `SessionInterceptorOptions` *interface* — Options of {@link sessionInterceptor}
 - `SessionRef` *type* — A session, or a function that gets it, called in an injection context: `() => inject(AccountSession)`
-- `sessionSignal` *function* — The state of a session of `@telperion/session` as a signal, `unknown` until it is known. Call it in an injection context.
+- `sessionSignal` *function* — The state of a session of `@telperion/app-kit/session` as a signal, `unknown` until it is known. Call it in an injection context.
 
 ## `@telperion/ng-pack/sse-client`
 
