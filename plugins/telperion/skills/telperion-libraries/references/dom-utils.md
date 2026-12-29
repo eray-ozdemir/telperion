@@ -52,6 +52,8 @@ Keywords: dom, utilities, utils, parents, web, html, elements, manipulation, sel
 - `events` *function* — Iterates the events of a target with `for await`.
 - `EventsOptions` *interface* — Options of {@link events}
 - `EventSource` *type* — What a defined event's values become: the `detail` of the event dispatched on the target
+- `LinkClick` *interface* — A click on a link to a page of this origin, which nobody has handled yet
+- `linkClicks` *function* — The clicks on plain links (`<a href>`) inside an element that would load another page of this origin, so that an app can go there without loading itself again. For content that is not a template of the app: a micro frontend, HTML from a server or an editor.
 - `Logical` *interface* — A distance along each logical axis of an element: positive from start toward end
 - `LogicalAxes` *class* — Maps physical distances (x to the right, y down) onto the logical axes of an element, by its `writing-mode` and `direction`: in `vertical-rl` the block axis runs right to left, in `rtl` the inline axis runs right to left, and so on.
 - `LogicalAxis` *type* — One of the two logical axes: `block` runs across lines (down in horizontal text), `inline` along them

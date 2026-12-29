@@ -68,6 +68,16 @@ Write the routes as if the app lived at `/`. `APP_BASE_HREF` alone does not do t
 
 An Angular [micro frontend](./micro-frontends) made with `createNgMfe()` has this already.
 
+## Links in content from elsewhere
+
+A plain `<a href>` in HTML from a server loads the whole app again. `[tngPlainLinks]` sends such links through the router:
+
+```html
+<article tngPlainLinks [innerHTML]="html()"></article>
+```
+
+Links to other origins, with a `target` or `download`, and clicks that open a new tab are left to the browser. When the content links to files of the same origin, say which addresses are pages: `[tngPlainLinks]="isPage"`.
+
 ## Animated navigations
 
 `routeTransitionTypes()` names each navigation for the styles, by the routes it goes between: see [View transitions](./view-transitions#navigations).

@@ -321,6 +321,7 @@ An interceptor for apps that talk to one or more APIs with an access token: `@@s
 - 💤 The session is resolved on the first authenticated request, so it may itself send requests while it is constructed
 - ⏳ Base URLs may be `Observable`s or `Promise`s (a runtime config still loading)
 - 🪟 The token may come asynchronously too (a microfrontend host, an iframe, a worker); requests wait for it
+- 🏠 `fetch` instead of `auth`: a micro frontend sends `@@` requests through its shell, and the token stays there
 - 🏷️ `apiHeadersInterceptor` adds headers from a signal (a tenant, an organization) to the requests of one service
 
 #### Quick Start
@@ -439,7 +440,7 @@ inject(AnalyticsService).track('plan_chosen', { plan: 'pro' });
 
 **Import:** `@telperion/ng-pack/router`
 
-Path and query parameters of the current route as signals: `''` while missing, and they follow the route when the router reuses the component for another URL. The active route's pattern (`/meetings/:id`), for reporting a page without its ids. View transition types for the router's `withViewTransitions`, by the routes a navigation goes between. `provideMemoryLocation()` keeps the router's history in memory instead of the address bar, e.g. for a browser extension's pages. `provideBasePathRouting()` keeps the router below a base path when the page holds more than one.
+Path and query parameters of the current route as signals: `''` while missing, and they follow the route when the router reuses the component for another URL. The active route's pattern (`/meetings/:id`), for reporting a page without its ids. View transition types for the router's `withViewTransitions`, by the routes a navigation goes between. `provideMemoryLocation()` keeps the router's history in memory instead of the address bar, e.g. for a browser extension's pages. `provideBasePathRouting()` keeps the router below a base path when the page holds more than one. `[tngPlainLinks]` lets plain links in foreign content (`[innerHTML]`) navigate in the app.
 
 #### Quick Start
 

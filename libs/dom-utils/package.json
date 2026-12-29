@@ -144,6 +144,7 @@
     "event/context-menu-events",
     "event/define-event",
     "event/event-iterator",
+    "event/link-clicks",
     "event/logical-axes",
     "event/page-hidden",
     "event/pointer-drag-events",
