@@ -28,6 +28,7 @@ pnpm add @telperion/dom-utils
 - 🧭 **`documentOrder`**, **`FOCUSABLE_SELECTOR`**, **`TEXT_FIELD_SELECTOR`** — Sort nodes by their place in the document; tell elements that take the focus themselves, and fields the keyboard types into, for components with their own keys
 - 👆 **`pressesOutside`** — The presses outside an element, in a `for await` loop: what closes a menu or a `manual` popover
 - 🙈 **`pageHidden`** — Whether the page is hidden (another tab, a minimized window, a locked phone), as an Observable
+- 📱 **`mediaMatches`** — Whether a media query matches, now and after each change, as an Observable
 - 🖌️ **`cssValues`** — The resolved values of CSS custom properties (e.g. palette colours for a canvas) at once and on every theme change, heard through a 1 ms transition of a probe element, without polling
 - 🎨 **`adoptStyles`** / **`adoptDocumentStyles`** — Adopt constructed stylesheets (or Lit `css` results) once into the root an element is in (the document or a shadow root), or into the document, without `<style>` nodes
 - 🪞 **`DomClone`** — Deep-clone an element and keep the clone in sync with subsequent mutations (attributes, child nodes, text, inline styles)
@@ -66,7 +67,7 @@ Every folder is an entry point that exports its files, and every file is one too
 | `@telperion/dom-utils/network` | `meteredConnection` | `network/metered-connection` |
 | `@telperion/dom-utils/script` | `loadScript`, `ScriptLoadError` | `script/load-script` |
 | `@telperion/dom-utils/storage` | `storageUsage`, `storageUsages`, `persistStorage`, `storagePersisted` | `storage/storage-usage`, `storage/storage-usages`, `storage/storage-persistence` |
-| `@telperion/dom-utils/style` | `adoptStyles`, `adoptDocumentStyles`, `cssValues` | `style/adopt-styles`, `style/adopt-document-styles`, `style/css-values` |
+| `@telperion/dom-utils/style` | `adoptStyles`, `adoptDocumentStyles`, `cssValues`, `mediaMatches` | `style/adopt-styles`, `style/adopt-document-styles`, `style/css-values`, `style/media-matches` |
 | `@telperion/dom-utils/iframe` | `IframeAutoSizeClient`, `IframeAutoSizeHost`, `IFRAME_SIZE_MESSAGE` | `iframe/auto-size` (`/iframe-auto-size-client`, `/iframe-auto-size-host`, `/iframe-size`) |
 
 ### Migrating from 2.x
@@ -256,6 +257,18 @@ type AdoptableStyle = CSSStyleSheet | { readonly styleSheet?: CSSStyleSheet };
 - Each sheet is adopted once, after the sheets already adopted, however often it is passed.
 - Constructed stylesheets add no node to the page and need no Content-Security-Policy `style-src 'unsafe-inline'`.
 - Does nothing where constructable stylesheets are unavailable (SSR, jsdom, or a `css` result that gives no sheet).
+
+### `mediaMatches`
+
+Whether a media query matches: the answer now, then each change of it.
+
+```typescript
+import { mediaMatches } from '@telperion/dom-utils/style/media-matches';
+
+mediaMatches('(min-width: 64rem)').subscribe(wide => (panel.hidden = !wide));
+```
+
+`mediaMatches(query: string, fallback?: boolean): Observable<boolean>` says `fallback` (`false`) and ends where there is no `matchMedia`, such as on a server. Where only the look changes, use `@media` in the CSS.
 
 ### `cssValues`
 

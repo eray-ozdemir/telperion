@@ -193,6 +193,7 @@
     "style/",
     "style/adopt-document-styles",
     "style/adopt-styles",
-    "style/css-values"
+    "style/css-values",
+    "style/media-matches"
   ]
 }
