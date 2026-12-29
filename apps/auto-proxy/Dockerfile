@@ -17,16 +17,19 @@ RUN apk add --no-cache \
     wget \
     docker-cli
 
-# Download and install docker-gen
+# Download and install docker-gen; BuildKit sets TARGETARCH to the architecture of the image, amd64 or arm64
+ARG TARGETARCH
 ENV DOCKER_GEN_VERSION=0.10.7
-RUN wget --quiet https://github.com/nginx-proxy/docker-gen/releases/download/$DOCKER_GEN_VERSION/docker-gen-alpine-linux-amd64-$DOCKER_GEN_VERSION.tar.gz \
-    && tar -C /usr/local/bin -xvzf docker-gen-alpine-linux-amd64-$DOCKER_GEN_VERSION.tar.gz \
-    && rm /docker-gen-alpine-linux-amd64-$DOCKER_GEN_VERSION.tar.gz
+RUN wget --quiet -O /tmp/docker-gen.tar.gz https://github.com/nginx-proxy/docker-gen/releases/download/$DOCKER_GEN_VERSION/docker-gen-alpine-linux-$TARGETARCH-$DOCKER_GEN_VERSION.tar.gz \
+    && tar -C /usr/local/bin -xvzf /tmp/docker-gen.tar.gz \
+    && rm /tmp/docker-gen.tar.gz
 
 # Copy application files
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY nginx.tmpl /app/nginx.tmpl
 COPY nginx-stream.tmpl /app/nginx-stream.tmpl
+COPY hostnames.tmpl /app/hostnames.tmpl
+COPY docker-gen.toml /app/docker-gen.toml
 COPY docker-entrypoint.sh /app/docker-entrypoint.sh
 COPY start.sh /app/start.sh
 COPY orchestrator.sh /app/orchestrator.sh
@@ -81,9 +84,9 @@ ENV CERT_VALIDITY_DAYS="365"
 ENV AUTO_SSL="true"
 ENV SSL_KEY_SIZE="2048"
 
-# Health check
+# Health check: asks nginx itself, not a proxied service
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-    CMD curl -f http://localhost/health || exit 1
+    CMD curl -fsS --unix-socket /var/run/nginx-health.sock http://localhost/ || exit 1
 
 # Set entrypoint and default command
 ENTRYPOINT ["/app/docker-entrypoint.sh"]

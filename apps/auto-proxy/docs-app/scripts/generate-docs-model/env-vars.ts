@@ -20,9 +20,11 @@ const INTERNAL = new Set(['SOCKET_FILE']);
 /** Variables of the scripts: `CERT_DIR="${CERT_DIR:-/etc/nginx/certs}"`. An `export` only sets a default for others. */
 const scriptVars = (script: string) =>
 	[...script.matchAll(/^\s*(?:local )?(\w+)="\$\{\1:-([^}]*)\}"/gm)].map(([, name, value]): [string, string] => [name, value]).filter(([name]) => !INTERNAL.has(name));
+/** Not part of the image */
+const TEST_SCRIPT = 'test.sh';
 const read = (root: string, extension: string) =>
 	readdirSync(root)
-		.filter((file) => file.endsWith(extension))
+		.filter((file) => file.endsWith(extension) && file !== TEST_SCRIPT)
 		.map((file) => readFileSync(join(root, file), 'utf8'));
 
 /** Where the README's environment tables differ from the variables, and defaults, that the image reads */

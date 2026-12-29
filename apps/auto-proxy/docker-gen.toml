@@ -1,0 +1,14 @@
+# One docker-gen run renders all three files from the same list of containers.
+# They are staged here; the orchestrator installs them.
+
+[[config]]
+template = "/app/hostnames.tmpl"
+dest = "/tmp/auto-proxy/hostnames"
+
+[[config]]
+template = "/app/nginx.tmpl"
+dest = "/tmp/auto-proxy/http.conf"
+
+[[config]]
+template = "/app/nginx-stream.tmpl"
+dest = "/tmp/auto-proxy/stream.conf"

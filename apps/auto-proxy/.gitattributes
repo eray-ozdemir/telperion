@@ -1,0 +1,6 @@
+# These files run or are read inside a Linux container: a carriage return in them breaks the image
+*.sh text eol=lf
+*.tmpl text eol=lf
+*.conf text eol=lf
+*.toml text eol=lf
+Dockerfile text eol=lf

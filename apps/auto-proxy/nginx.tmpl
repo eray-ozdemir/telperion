@@ -1,3 +1,24 @@
+{{- /* The `server` line of a container in an upstream: its address in a network that the proxy is in too,
+     else in the first one by name. docker-gen lists networks in random order. */ -}}
+{{- define "server" }}
+{{- $current := .current }}
+{{- $reachable := list }}
+{{- $others := list }}
+{{- range $network := sortObjectsByKeysAsc .container.Networks "Name" }}
+{{- $shared := false }}
+{{- if $current }}{{ range $current.Networks }}{{ if eq .Name $network.Name }}{{ $shared = true }}{{ end }}{{ end }}{{ end }}
+{{- if and $network.IP $shared }}{{ $reachable = append $reachable $network.IP }}{{ end }}
+{{- if and $network.IP (not $shared) }}{{ $others = append $others $network.IP }}{{ end }}
+{{- end }}
+{{- $addresses := concat $reachable $others }}
+    # {{ .container.Name }}
+{{- if $addresses }}
+    server {{ index $addresses 0 }}:{{ .port }};
+{{- else }}
+    # It has no address of its own
+    server 127.0.0.1:{{ .port }} down;
+{{- end }}
+{{- end }}
 # Telperion Auto Proxy Template
 # Based on nginx-proxy but enhanced for HOST_MAPPING environment variable support
 # Format: HOST_MAPPING=PROTOCOL:::HOSTNAME:::CONTAINER_PORT
@@ -76,9 +97,7 @@ upstream {{ $hostname }}-static-grpc {
 # HTTP upstream: {{ $hostname }} -> containers:{{ $port }}
 upstream {{ $hostname }} {
 {{ range $container := $containers }}
-    {{ $network := index $container.Networks 0 }}
-    # {{ $container.Name }}
-    server {{ $network.IP }}:{{ $port }};
+    {{- template "server" (dict "container" $container "current" $CurrentContainer "port" $port) }}
 {{ end }}
 }
 {{ end }}
@@ -87,9 +106,7 @@ upstream {{ $hostname }} {
 # gRPC upstream: {{ $hostname }} -> containers:{{ $port }}
 upstream {{ $hostname }}-grpc {
 {{ range $container := $containers }}
-    {{ $network := index $container.Networks 0 }}
-    # {{ $container.Name }}
-    server {{ $network.IP }}:{{ $port }};
+    {{- template "server" (dict "container" $container "current" $CurrentContainer "port" $port) }}
 {{ end }}
 }
 {{ end }}

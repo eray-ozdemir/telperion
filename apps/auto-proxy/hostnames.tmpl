@@ -1,0 +1,14 @@
+{{- /* The hostnames that need a certificate, one per line: those of every HOST_MAPPING and of STATIC_PROXIES */ -}}
+{{- $protocols := list "HTTP" "GRPC" "DATABASE" }}
+{{- range $mapping, $containers := groupByMulti $ "Env.HOST_MAPPING" "," }}
+{{- $parts := split $mapping ":::" }}
+{{- if and (eq (len $parts) 3) (has (index $parts 0) $protocols) }}
+{{ index $parts 1 }}
+{{- end }}
+{{- end }}
+{{- range $static_mapping := split (coalesce $.Env.STATIC_PROXIES "") "," }}
+{{- $parts := split (index (split $static_mapping "=>") 0) ":::" }}
+{{- if and (eq (len $parts) 3) (has (index $parts 0) $protocols) }}
+{{ index $parts 1 }}
+{{- end }}
+{{- end }}
