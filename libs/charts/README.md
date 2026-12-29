@@ -124,7 +124,7 @@ Attributes: `values`, `kind` (`line` · `columns`), `label`, `currency`, `unit`,
 One value against a range, with `role="meter"`:
 
 ```html
-<tpc-meter value="7200" max="10000" label="Storage used" unit="percent"></tpc-meter>
+<tpc-meter value="72" max="100" label="Storage used" unit="percent"></tpc-meter>
 ```
 
 Attributes: `value`, `min` (`0`), `max` (`1`), `label`, `currency`, `unit`, `locale`. Its fill is
@@ -186,7 +186,7 @@ and `pairs: 'all'` checks every pair instead of neighbours only.
 | `--tpc-baseline` | 40% of the text colour | The zero line |
 | `--tpc-text` | the text colour | Legend, tooltip values |
 | `--tpc-text-secondary` | 65% of the text colour | Axis labels |
-| `--tpc-surface` | `Canvas` | The 2px gaps between bars, the ring around dots |
+| `--tpc-surface` | `Canvas` | The ring around the dots of lines and areas; set it to the colour behind the chart |
 | `--tpc-tooltip-surface` | `Canvas` | Tooltip background |
 | `--tpc-tooltip-border` | `--tpc-grid` | Tooltip border |
 | `--tpc-tooltip-text` | `--tpc-text` | Tooltip text |
@@ -206,7 +206,8 @@ the system, and the dark steps are used.
   categories.
 - The tooltip opens on hover and on focus, shows the same values, and is `aria-hidden` because the focus label
   already says everything. It is a `<tp-popover>` from `@telperion/elements` in the top layer, so an
-  `overflow: hidden` card never clips it.
+  `overflow: hidden` card never clips it. It opens above the category, else below it, and always stays inside
+  the viewport.
 - Two or more series get a legend, so a series is never told apart by colour alone.
 - Labels and values wear text colours, never the series colour.
 

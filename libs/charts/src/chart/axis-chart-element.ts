@@ -10,7 +10,7 @@ import { signalProperty } from '@telperion/lit-kit/signal-property';
 import { html, nothing, svg, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
-import { from, switchMap } from 'rxjs';
+import { EMPTY, from, Subject, switchMap } from 'rxjs';
 
 import { CategoryElement } from '../data/category-element';
 import { SeriesElement } from '../data/series-element';
@@ -23,6 +23,7 @@ import { MarkRules, type Scene, type SceneSize } from '../scene/scene';
 import { ChartDefaults } from '../styles/chart-defaults';
 import { ResolvedColors } from '../utils/resolved-colors';
 import { chartStyles } from './chart-styles';
+import { type TooltipPoint, TooltipPosition } from './tooltip-position';
 
 /** A category for the JS API: `chart.categories = [...]` */
 export interface ChartCategoryInput {
@@ -76,10 +77,19 @@ export abstract class AxisChartElement extends SignalLitElement {
   readonly #focus = signal<number | null>(null);
   /** The category that holds the tab stop */
   readonly #roving = signal(0);
+  /** The focus target the tooltip belongs to, while it is open */
+  readonly #anchor = new Subject<Element | null>();
+  readonly #tooltipPoint = new ObserveController<TooltipPoint>(
+    this,
+    signal => this.#anchor.pipe(switchMap(anchor => (anchor ? TooltipPosition.follow(this.tooltip, anchor, { signal }) : EMPTY))),
+    { x: 0, y: 0 },
+  );
   #connection?: AbortController;
 
   /** The plot, measured for the scene */
   @query('.plot') private readonly plot!: HTMLElement;
+
+  @query('.tooltip') private readonly tooltip!: HTMLElement;
 
   /** The accessible name of the chart */
   @signalProperty()
@@ -173,6 +183,7 @@ export abstract class AxisChartElement extends SignalLitElement {
     this.#connection = new AbortController();
     this.#surface.set(Surfaces.create(this.engine, this.#id, this.#connection.signal));
     this.updateEffect(() => this.#surface.get()?.draw(this.#scene.get(), this.#colors.get()));
+    this.updateEffect(() => this.#anchor.next(this.renderRoot.querySelector(`[data-index="${this.#active.get()}"]`)));
   }
 
   override disconnectedCallback(): void {
@@ -185,6 +196,7 @@ export abstract class AxisChartElement extends SignalLitElement {
     const model = this.#model.get();
     const colors = this.#colors.get();
     const active = this.#active.get();
+    const { x, y } = this.#tooltipPoint.get();
 
     return html`
       <div
@@ -201,6 +213,7 @@ export abstract class AxisChartElement extends SignalLitElement {
         <div class="labels value-labels" aria-hidden="true">
           ${scene.ticks.map(({ position, label }) => html`<span style=${styleMap({ '--at': `${position}px` })}>${label}</span>`)}
         </div>
+        <div class="end-room" aria-hidden="true">${scene.ticks.at(-1)?.label}</div>
         <div class="plot">
           ${this.#surface.get()?.template(scene, colors) ?? nothing}
           ${this.#overlay(scene, colors, active)}
@@ -211,7 +224,15 @@ export abstract class AxisChartElement extends SignalLitElement {
             .filter(({ labelled }) => labelled)
             .map(({ center, label }) => html`<span style=${styleMap({ '--at': `${center}px` })}>${label}</span>`)}
         </div>
-        <tp-popover class="tooltip" mode="manual" trigger="manual" aria-hidden="true" target=${`[data-index="${active ?? 0}"]`} ?open=${active !== null}>
+        <tp-popover
+          class="tooltip"
+          mode="manual"
+          trigger="manual"
+          aria-hidden="true"
+          target=${active === null ? nothing : `[data-index="${active}"]`}
+          style=${styleMap({ left: `${x}px`, top: `${y}px` })}
+          ?open=${active !== null}
+        >
           ${active === null ? nothing : this.#tooltip(model, colors, active)}
         </tp-popover>
         <div class="data"><slot @slotchange=${this.#assign}></slot></div>

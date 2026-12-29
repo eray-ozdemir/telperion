@@ -25,11 +25,29 @@ export const chartStyles = css`
   }
 
   .chart.horizontal {
+    grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-rows: auto var(--tpc-plot-height, calc(var(--tpc-c-count, 4) * 2rem)) auto;
     grid-template-areas:
-      'legend legend'
-      'category plot'
-      '. value';
+      'legend legend legend'
+      'category plot end'
+      '. value end';
+  }
+
+  /*
+   * Room after the plot for the half of the last value label that lies past its last gridline: the same text at
+   * half the size is half as wide. The column gap is part of the room.
+   */
+  .end-room {
+    grid-area: end;
+    visibility: hidden;
+    block-size: 0;
+    margin-inline-start: -0.5rem;
+    font-size: 0.375em;
+    white-space: nowrap;
+  }
+
+  .vertical .end-room {
+    display: none;
   }
 
   .legend {
@@ -132,6 +150,12 @@ export const chartStyles = css`
     line-height: 1.4;
     box-shadow: 0 2px 8px color-mix(in oklab, CanvasText 12%, transparent);
     pointer-events: none;
+  }
+
+  /* TooltipPosition works out the place, in every engine: the popover's own anchor positioning is off */
+  tp-popover.tooltip[data-pi] {
+    inset: 0 auto auto 0;
+    translate: none;
   }
 
   .tooltip .heading {

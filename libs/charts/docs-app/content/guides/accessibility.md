@@ -47,7 +47,7 @@ Globex Corporation: Invoiced €3,100.00, Paid €2,500.00
 
 ## The tooltip
 
-It opens in the browser's top layer, so a card with `overflow: hidden` does not cut it off, and it does not close other popovers on the page. Nothing in it can be clicked or focused.
+It opens in the browser's top layer, so a card with `overflow: hidden` does not cut it off, and it does not close other popovers on the page. It opens above the category, or below it when there is no room, and stays inside the window. Nothing in it can be clicked or focused.
 
 ## What you still have to do
 
