@@ -403,7 +403,7 @@ provideSeo({ origin: 'https://example.com', siteName: 'Acme', titleTemplate: '%s
 
 **Import:** `@telperion/ng-pack/mfe`
 
-Micro frontends in Angular over `@telperion/mfe`. `createNgMfe` turns an Angular app into a remote that any shell can mount, and `<tng-mfe-outlet>` mounts a remote of any framework inside a template.
+Micro frontends in Angular over `@telperion/mfe`. `createNgMfe` turns an Angular app into a remote that any shell can mount, and `<tng-mfe-outlet>` mounts a remote of any framework inside a template. Shell and remotes share one address bar: the remote's router works on the shell's.
 
 ```typescript
 import { createNgMfe } from '@telperion/ng-pack/mfe';

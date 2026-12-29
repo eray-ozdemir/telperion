@@ -66,7 +66,7 @@ bootstrapApplication(Calendar, {
 
 Write the routes as if the app lived at `/`. `APP_BASE_HREF` alone does not do this: the router would still hear the Back that leaves `/app/calendar`, take `/app` for a page of its own and show its not-found route.
 
-An Angular [micro frontend](./micro-frontends) made with `createNgMfe()` has this already.
+An Angular [micro frontend](./micro-frontends) made with `createNgMfe()` has this already, and works on the address bar of its shell.
 
 ## Links in content from elsewhere
 

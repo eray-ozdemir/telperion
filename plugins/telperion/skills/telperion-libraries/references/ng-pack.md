@@ -165,8 +165,10 @@ README (read it before using this entry): https://github.com/telperiontech/telpe
 - `MfeErrorDirective` *class* — What `<tng-mfe-outlet>` shows when its remote failed to load or start:
 - `MfeLoadingDirective` *class* — What `<tng-mfe-outlet>` shows while its remote loads and starts:
 - `MfeOutletComponent` *class* — Mounts a remote inside an Angular template, for a shell written in Angular or a remote that holds other remotes. Needs `provideMfeOutlet()`.
+- `MfeOutletMount` *interface* — One mount of an outlet, for whoever makes its context
 - `MfeOutletOptions` *interface* — How `<tng-mfe-outlet>` gets its remotes, and what it hands to them
 - `NgMfeProps` *interface* — What the shell hands to an Angular remote, and the element it runs in
+- `provideMfe` *function* — Binds an Angular app to the shell around it: its router to the shell's address bar, below the remote's base path, and its `Title` to the shell's. `createNgMfe()` does it for a remote; provide it yourself in a test of the remote's pages:
 - `provideMfeOutlet` *function* — Tells every `<tng-mfe-outlet>` of the app how to load a remote and what to hand to it:
 
 ## `@telperion/ng-pack/notices`
