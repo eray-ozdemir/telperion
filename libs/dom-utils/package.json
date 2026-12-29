@@ -104,6 +104,7 @@
   "main": "./index.cjs",
   "typings": "./index.d.ts",
   "sideEffects": [
+    "**/event/*-events.ts",
     "**/event/*-events.js",
     "**/event/*-events.cjs"
   ],
