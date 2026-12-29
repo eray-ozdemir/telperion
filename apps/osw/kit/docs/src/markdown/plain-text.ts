@@ -1,10 +1,10 @@
-import { INLINE_TOKEN, LINK_TOKEN } from './inline-tokens';
+import { BOLD_TOKEN, INLINE_TOKEN, LINK_TOKEN } from './inline-tokens';
 
-/** The text a token shows: a link's label (inline markdown itself, ``[`name`](url)``), the content of code and bold */
+/** The text a token shows: the content of code, and of a link's label or bold, which are inline markdown themselves */
 const tokenText = (token: string) => {
-	const [, label] = token.match(LINK_TOKEN) ?? [];
+	const [, content] = token.match(LINK_TOKEN) ?? token.match(BOLD_TOKEN) ?? [];
 
-	return label === undefined ? token.replace(/^(`|\*\*|__)|(`|\*\*|__)$/g, '') : plainText(label);
+	return content === undefined ? token.slice(1, -1) : plainText(content);
 };
 
 /** Inline markdown as the plain text it shows, for places that cannot hold markup: links in a link, meta descriptions, search */

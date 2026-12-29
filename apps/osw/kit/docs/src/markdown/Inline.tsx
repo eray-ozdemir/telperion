@@ -1,14 +1,16 @@
 import { Fragment, type ReactNode } from 'react';
 import { Code, ExternalLink } from '@osw/react';
-import { INLINE_TOKEN, LINK_TOKEN } from './inline-tokens';
+import { BOLD_TOKEN, INLINE_TOKEN, LINK_TOKEN } from './inline-tokens';
 
 function renderToken(token: string, key: number): ReactNode {
 	if (token.startsWith('`')) {
 		return <Code key={key} code={token.slice(1, -1)} />;
 	}
 
-	if (token.startsWith('**') || token.startsWith('__')) {
-		return <strong key={key} className="font-semibold text-neutral-900">{token.slice(2, -2)}</strong>;
+	const [, bold] = token.match(BOLD_TOKEN) ?? [];
+
+	if (bold !== undefined) {
+		return <strong key={key} className="font-semibold text-neutral-900"><Inline text={bold} /></strong>;
 	}
 
 	const [, label, href] = token.match(LINK_TOKEN) ?? [];
@@ -26,7 +28,7 @@ function renderToken(token: string, key: number): ReactNode {
 	);
 }
 
-/** Inline markdown: code spans, bold and links, whose label is inline markdown too (``[`name`](url)``) */
+/** Inline markdown: code spans, bold and links; bold and link labels are inline markdown too (``**`name`**``, ``[`name`](url)``) */
 export function Inline({ text }: { text: string }) {
 	return (
 		<>
