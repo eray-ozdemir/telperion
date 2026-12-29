@@ -3,7 +3,7 @@ import { computed, DestroyRef, inject, Injector } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { action, type ActionState, isActionFailure } from '@telperion/app-kit/action';
 import type { FetcherSignal } from '@telperion/ng-pack/fetcher-signal';
-import { constructFetcher, describeHttpError, type FetcherError, HTTP_ERROR_MESSAGES, mergeHttpErrorMessages } from '@telperion/ng-pack/utils';
+import { constructFetcher, errorDescriber, type FetcherError } from '@telperion/ng-pack/utils';
 import { catchError, defer, forkJoin, from, type Observable, of } from 'rxjs';
 
 import type { ActionContext, ActionSignal, ActionSignalOptions, RejectTryCatchResult } from './action-signal.types';
@@ -72,9 +72,8 @@ export function actionSignal<Input = void, Result = unknown, E = FetcherError>(
   options: ActionSignalOptions<Input, Result, E> & RejectTryCatchResult<Result>,
   injector: Injector = inject(Injector),
 ): ActionSignal<Input, Result> {
-  const { request, strategy, reloads = [], runs, messages, codes, offline, fallback } = options;
-  // The app's defaults (provideHttpErrorMessages) under the action's own messages; none in an injector without root
-  const messageOptions = mergeHttpErrorMessages(injector.get(HTTP_ERROR_MESSAGES, {}), { codes, statuses: messages, offline, fallback });
+  const { request, strategy, reloads = [], runs, errors, fallback } = options;
+  const describe = errorDescriber({ errors, fallback }, injector);
   const core = action<Input, Result>(
     // Whatever it throws, e.g. a context read without a provider, fails that run
     (input, { signal }) => from(request(input, actionContext<E>(injector, signal))),
@@ -86,7 +85,6 @@ export function actionSignal<Input = void, Result = unknown, E = FetcherError>(
   // The core completes its state once it is disposed and its last run settled, so the signals follow
   // a run that outlives the injector to its end
   const state = toSignal(core.state, { requireSync: true, manualCleanup: true });
-  const describe = (error: unknown): string => describeHttpError(error, messageOptions);
 
   return Object.assign(computed(() => state().value), {
     run: core.run,

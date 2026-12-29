@@ -1,6 +1,6 @@
 ## A request as a signal
 
-`fetcherSignal()` sends a request with Angular's `HttpClient` and gives its response as a signal. `fallback` is the value until the first response, and the value after a failed one. `loading()` and `error()` say where the request stands.
+`fetcherSignal()` sends a request with Angular's `HttpClient` and gives its response as a signal. `fallback` is the value until the first response. `loading()` and `error()` say where the request stands.
 
 ```ts
 import { Component } from '@angular/core';
@@ -47,6 +47,34 @@ readonly members = fetcherSignal<Member[]>({
 <!-- demo: fetch -->
 
 A Service Worker plays the API in this demo. Typing in the search sends one request per pause; its log shows each request the list made. Adding a book is an [`actionSignal`](./actions) run with `reloads: [this.books]`: the button stays busy until the list has the new book. Add a title twice to see the server's error as `message()`.
+
+## What stays on screen
+
+`keep` says whether the last answer stays when a request starts and when it fails:
+
+| `keep` | A reload fails | The request changed, no answer yet | The changed request fails | For |
+| --- | --- | --- | --- | --- |
+| `'until-answered'` (default) | stays | stays | `fallback` | lists, pages, searches |
+| `'same-request'` | stays | `fallback` | `fallback` | the page of one item |
+| `'until-error'` | `fallback` | stays | `fallback` | data that must not outlive an error |
+
+```ts
+readonly item = fetcherSignal<Item | null>({
+  url: '/api/items/:id',
+  params: computed(() => ({ id: this.id() })),
+  fallback: null,
+  keep: 'same-request', // item 1 never shows under the address of item 2
+});
+```
+
+A function decides for itself. It gets the `value` on screen, what `changed` since the request that value answered (`url`, `method`, `headers`, `body`, `queryParams`, `params`, compared by content; empty for a reload) and the `error` (`null` while a request starts), and answers whether the value stays. The library knows no status codes; what they mean is up to the app:
+
+```ts
+// A 404 on a reload: the item is gone, so it does not stay
+keep: step => fetcherKeep['until-answered'](step) && !isGone(step.error)
+```
+
+`provideFetcherSignal({ keep })` sets the rule of the whole app or a route. `stale()` is `true` while the value shown is the answer to an earlier request, whether the latest one is still in flight or failed, e.g. to dim it.
 
 ## When to load again
 
