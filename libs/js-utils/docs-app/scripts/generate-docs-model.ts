@@ -26,7 +26,7 @@ generateApiModel({
 		'async-iterator': { title: 'Async Iterator', description: 'Async iterators over callback sources that end at once on an abort signal, break or return().' },
 		error: { title: 'Error', description: 'Turning thrown values into readable messages.' },
 		bytes: { title: 'Bytes', description: 'Base64, base64url and hex encoding, constant-time comparison and ordering of byte arrays, and streams read up to a limit.' },
-		crypto: { title: 'Crypto', description: 'Web Crypto access, HMAC-SHA256 and Ed25519 JWT chain verification for browsers, Node.js and workers.' },
+		crypto: { title: 'Crypto', description: 'Web Crypto access, random tokens and codes, PKCE challenges, HMAC-SHA256 and Ed25519 JWT chain verification for browsers, Node.js and workers.' },
 		url: { title: 'URL', description: 'Trailing slashes and open-redirect-safe relative paths.' },
 		graph: { title: 'Graph', description: 'Reachability and connectedness of nodes given by a neighbours function, in linear time.' },
 		grid: { title: 'Grid', description: 'An immutable map of values on a 2D grid: neighbours, steps, bounds, connectedness and { "x,y": value } JSON.' },
