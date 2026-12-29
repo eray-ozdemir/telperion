@@ -26,6 +26,11 @@ Keywords: session, authentication, access token, refresh token, token renewal, s
 - `sessionFetch` *function* — `fetch` with a session: it adds the access token, renews the session and sends the request once more when the server does not accept it, and tells the session which facet is missing. Without a session the request goes out without a token.
 - `SessionFetchOptions` *interface* — Options of {@link sessionFetch}
 
+## `@telperion/session/pending-sign-ins`
+
+- `PendingSignIns` *class* — The sign-ins under way in this browser, for an app that gets its session with a single-use code in its address.
+- `PendingSignInsOptions` *interface* — Options of {@link PendingSignIns}
+
 ## `@telperion/session/session-missing`
 
 - `SessionMissing` *class* — The error of `session.run()` when there is no session to run with, or it became another one before the work began
