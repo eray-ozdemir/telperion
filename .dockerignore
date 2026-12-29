@@ -10,3 +10,5 @@
 **/.angular
 **/coverage
 tmp
+# The switchyard test stage copies the runner-route action from here, without its docs site
+actions/runner-route/docs-app
