@@ -67,7 +67,7 @@ README (read it before using this entry): https://github.com/telperiontech/telpe
 
 README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/dialog/README.md
 
-- `DialogAction` *type* — What {@link dialogSignal} uses of an `actionSignal`: any action is one, whatever its input and result
+- `DialogAction` *type* — What `dialogSignal` uses of an `actionSignal`: any action is one, whatever its input and result
 - `DialogDirective` *class* — Shows an element as a modal while a {@link dialogSignal } has a target. The element is a native `<dialog>`, or any other with its interface: `showModal()`, `close()`, `open` and a `close` event.
 - `dialogSignal` *function* — Creates the state of a dialog that asks about something: which item it is about, or `null` while it is closed.
 - `DialogSignal` *type* — What a dialog is about, as a signal: its target while it is open, `null` while it is closed.
@@ -204,10 +204,16 @@ README (read it before using this entry): https://github.com/telperiontech/telpe
 
 - `MemoryLocationOptions` *interface* — Options of {@link provideMemoryLocation}.
 - `MemoryPlatformLocation` *class* — A `PlatformLocation` that keeps the router's history in memory: navigation never reads or changes the address bar, and `back()` / `forward()` move through the app's own history.
+- `navigateOn` *function* — Navigates to each target of a stream, e.g. to the new project once it is created.
+- `NavigationTarget` *type* — Where {@link navigateOn} goes: an address (`/members?tab=new`, or `../members` from the current route), the commands of a `routerLink` (`['..', id]`), a `UrlTree`, or one of them with options
+- `NavigationTargetOptions` *type* — A link with what the router takes along with it, e.g. `{ to: ['..', id], replaceUrl: true }`
 - `ParamSignalOptions` *interface* — Options of {@link routeParam } and {@link queryParam }
 - `provideBasePathRouting` *function* — Runs the app's router below `basePath` and keeps it away from every other URL, for a page that holds more than one router: an Angular app nested in another app, or in a site that changes pages without a reload.
 - `provideMemoryLocation` *function* — Keeps the router's history in memory instead of the address bar: a {@link MemoryPlatformLocation} as the app's `PlatformLocation`. Navigation, `routerLink`, guards and `Location.back()` work as usual; the URL the user sees never changes, and a reload starts again at `url`.
+- `queryDialog` *function* — A `dialogSignal` whose target is a query parameter of the page (`?item=42`), so the open dialog has an address: it can be linked to, survives a reload, and Back closes it. Bind it with `[tngDialog]` like any other.
+- `QueryDialogOptions` *interface* — Options of {@link queryDialog}
 - `queryParam` *function* — A query parameter of the current URL (`tab` of `?tab=members`) as a signal, `''` while the URL has none. A parameter given more than once reads as its first value.
+- `QueryParamSignal` *type* — A query parameter as a signal that can also be changed: see {@link queryParam}
 - `routeParam` *function* — A path parameter of the current route (`:id` of `meetings/:id`) as a signal, `''` while the route has none.
 - `routePattern` *function* — The pattern of the active route (`/meetings/:id`) as a signal: the `path`s of the primary routes from the root down to the leaf, joined; `'/'` before the first navigation and for the empty route.
 - `RoutePatternNode` *interface* — A route of the router's state, as far as {@link routePatternOf} reads it
@@ -334,6 +340,8 @@ README (read it before using this entry): https://github.com/telperiontech/telpe
 - `fromHostEvent` *function* — The DOM events of the host element (or of `target`) as an `Observable`, to declare an output for an event a template cannot bind, such as a custom element's `cevik:item-open` (Angular reads `(cevik:item-open)` as event `item-open` on a global target named `cevik`).
 - `HTTP_ERROR_MESSAGES` *const* — The app's default options of `describeHttpError` where it is injected: in `actionSignal`'s `message` and in the `describeHttpError` pipe. Set them with {@link provideHttpErrorMessages}; none by default.
 - `MaybeErrorCodeBody` *type* — A body that may name a reason in `code`: an {@link ErrorCodeBody}, one whose `code` is missing, `null` or not a string, or no body at all
+- `mediaQuerySignal` *function* — Whether a media query matches, as a signal: right from the start, and after each change of it or of the query.
+- `MediaQuerySignalOptions` *interface* — Options of {@link mediaQuerySignal}
 - `mergeHttpErrorMessages` *function* — Options of `describeHttpError` over defaults: `codes` and `statuses` entry by entry, the other options (when given) in place of the defaults'.
 - `observableSignalToSignal` *function* — Converts an Observable Signal into an Signal that updates with the latest emitted value.
 - `provideEventModifiersPlugin` *function* — Provides the Event Modifiers Plugin.
