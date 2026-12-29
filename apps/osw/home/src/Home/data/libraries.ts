@@ -271,6 +271,7 @@ export const libraries: Library[] = [
 		icon: 'router',
 		type: 'docker',
 		reference: 'ghcr.io/telperiontech/auto-proxy',
+		docsPath: '/auto-proxy',
 	},
 	{
 		name: '@telperion/docker-frp',
@@ -281,6 +282,7 @@ export const libraries: Library[] = [
 		icon: 'lan',
 		type: 'docker',
 		reference: 'ghcr.io/telperiontech/docker-frp',
+		docsPath: '/docker-frp',
 	},
 	{
 		name: '@telperion/frp-gate',

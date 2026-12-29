@@ -27,5 +27,7 @@
   { "name": "analytics" },
   { "name": "mfe" },
   { "name": "palette" },
-  { "name": "lit-kit" }
+  { "name": "lit-kit" },
+  { "name": "auto-proxy" },
+  { "name": "docker-frp" }
 ]

@@ -1,7 +1,7 @@
 name: OSW / Auto Proxy Docs / Publish
 
 # Deploys the auto-proxy docs remote (https://open-source.telperion.tr/auto-proxy).
-# - `workflow_call`: for auto-proxy.publish.yml, to deploy after every image release with that release's version.
+# - Called by auto-proxy.publish.yml after every image release, with that release's version.
 # - Pushing an `osw-auto-proxy-vX.Y.Z` tag redeploys UI-only changes; the version shown is
 #   then the latest `auto-proxy-v*` tag.
 
