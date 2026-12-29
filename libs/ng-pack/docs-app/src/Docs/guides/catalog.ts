@@ -5,6 +5,7 @@ export const GUIDE_CATALOG = [
 	{ id: 'actions', title: 'Actions', summary: 'actionSignal: mutations with pending, error and result state, no double submits, and reloads after success.' },
 	{ id: 'dialogs', title: 'Dialogs', summary: 'dialogSignal and [tngDialog]: what a dialog is about as a signal, closed by a success and kept open by a failure, with a live demo.' },
 	{ id: 'forms', title: 'Template-driven forms', summary: 'Valid submits, live values, resets, checkbox lists and rows, with the form logic in the template.' },
+	{ id: 'unsaved-changes', title: 'Unsaved changes', summary: '[tngDraft] and Drafts.guard: forms that know what is not saved, ask before it is lost, and can bring it back.' },
 	{ id: 'api', title: 'API services and tokens', summary: 'provideApi: @@service/path URLs, the bearer token and one shared refresh, for HttpClient and SSE streams.' },
 	{ id: 'session', title: 'Sign-in and session', summary: 'A session as a signal, route guards that wait until it is known, a safe way back after sign-in, and an interceptor that renews it.' },
 	{ id: 'storage', title: 'Storage signals', summary: 'localStorage, sessionStorage and cookie keys as writable signals that every component sees change, with a live demo.' },

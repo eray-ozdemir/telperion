@@ -5,6 +5,9 @@ import { GUIDE_CATALOG, type GuideId } from './catalog';
 import actionBrowserAndServer from './content/action-browser-and-server.md';
 import actionFollowingState from './content/action-following-state.md';
 import actionOverlappingStarts from './content/action-overlapping-starts.md';
+import draftKeeping from './content/draft-keeping.md';
+import draftLeaving from './content/draft-leaving.md';
+import draftUnsaved from './content/draft-unsaved.md';
 import sessionCreating from './content/session-creating.md';
 import sessionFacets from './content/session-facets.md';
 import sessionFetch from './content/session-fetch.md';
@@ -15,6 +18,9 @@ const CONTENT: Record<GuideId, { source: string; demos?: Record<string, ReactNod
 	'action-overlapping-starts': { source: actionOverlappingStarts, demos: { strategies: <LiveDemo demo="strategies" /> } },
 	'action-following-state': { source: actionFollowingState },
 	'action-browser-and-server': { source: actionBrowserAndServer },
+	'draft-unsaved': { source: draftUnsaved },
+	'draft-leaving': { source: draftLeaving },
+	'draft-keeping': { source: draftKeeping },
 	'session-creating': { source: sessionCreating },
 	'session-renewal': { source: sessionRenewal, demos: { renewal: <LiveDemo demo="renewal" /> } },
 	'session-sign-out': { source: sessionSignOut },

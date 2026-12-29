@@ -6,7 +6,7 @@ Collection of Angular utilities and libraries organized as secondary entry point
 
 Source and README: https://github.com/telperiontech/telperion/tree/main/libs/ng-pack
 
-Keywords: angular, angular-signals, analytics, consent, google-analytics, route-pattern, rxjs, sse, server-sent-events, eventsource, localstorage, sessionstorage, cookie, storage, signals, interceptors, event-modifiers, utilities, typescript, reactive, real-time, httpclient, secondary-entrypoint, angular-utilities, event-manager, promise, toSignal, forms, template-driven-forms, ngform, form-validation, form-reset, mutation, action, exhaustmap, http-interceptor, base-url, bearer-token, refresh-token, microservices, error-message, error-code, pagination, view-transition, view-transitions, paging, pager, nestjs, runtime-config, environment-json, resource, media-devices, getusermedia, getdisplaymedia, screen-sharing, camera, microphone, iframe, iframe-resize, auto-size, seo, meta-tags, open-graph, twitter-card, canonical-url, prerender, ssr, json-ld, structured-data, schema-org, chrome-storage, chrome-extension, router, memory-router, platform-location, micro-frontends, module-federation, native-federation
+Keywords: angular, angular-signals, analytics, consent, google-analytics, route-pattern, rxjs, sse, server-sent-events, eventsource, localstorage, sessionstorage, cookie, storage, signals, interceptors, event-modifiers, utilities, typescript, reactive, real-time, httpclient, secondary-entrypoint, angular-utilities, event-manager, promise, toSignal, forms, template-driven-forms, ngform, form-validation, form-reset, unsaved-changes, can-deactivate, mutation, action, exhaustmap, http-interceptor, base-url, bearer-token, refresh-token, microservices, error-message, error-code, pagination, view-transition, view-transitions, paging, pager, nestjs, runtime-config, environment-json, resource, media-devices, getusermedia, getdisplaymedia, screen-sharing, camera, microphone, iframe, iframe-resize, auto-size, seo, meta-tags, open-graph, twitter-card, canonical-url, prerender, ssr, json-ld, structured-data, schema-org, chrome-storage, chrome-extension, router, memory-router, platform-location, micro-frontends, module-federation, native-federation
 
 ## `@telperion/ng-pack`
 
@@ -72,6 +72,18 @@ README (read it before using this entry): https://github.com/telperiontech/telpe
 - `dialogSignal` *function* — Creates the state of a dialog that asks about something: which item it is about, or `null` while it is closed.
 - `DialogSignal` *type* — What a dialog is about, as a signal: its target while it is open, `null` while it is closed.
 - `NativeDialog` *type* — What `[tngDialog]` needs from its element: the interface of the native `<dialog>`, `close` event included
+
+## `@telperion/ng-pack/draft`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/ng-pack/draft/README.md
+
+- `DraftDirective` *class* — Keeps what is typed into a template-driven form from getting lost. Its value says what the form is, for the question.
+- `draftQuestion` *function* — Lets a component ask before typed text is lost, in place of the browser's `confirm`: put it once in the app's shell. It asks while the component is there. The question closes by itself when everything got saved in the meantime.
+- `DraftQuestion` *type* — The question whether what is unsaved may be lost: a `dialogSignal` whose target are the labels of what is unsaved.
+- `Drafts` *class* — What people typed on this page and did not save. A `<form tngDraft>` adds itself; a route with {@link guard} is left only once {@link leave} agrees, and closing the browser's tab makes the browser ask.
+- `DraftSignals` *interface* — Something that is no plain form and knows by itself whether it is saved, in signals
+- `DraftsOptions` *interface* — Options of {@link provideDrafts}
+- `provideDrafts` *function* — Provides {@link Drafts} with options: for the app, for a route, or in the `providers` of a component whose part of the page can be left on its own.
 
 ## `@telperion/ng-pack/fetcher-signal`
 

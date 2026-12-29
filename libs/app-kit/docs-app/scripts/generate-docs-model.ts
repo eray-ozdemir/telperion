@@ -18,6 +18,8 @@ generateApiModel({
 	out: 'libs/app-kit/docs-app/src/generated/docs-model.json',
 	categories: {
 		action: { title: 'Action', description: 'action() and its types, the error of a dropped call, and the predicates that tell results apart.' },
+		draft: { title: 'Draft', description: 'draft() and its types, the group that decides whether a place may be left, and the stores that keep typed text.' },
+		'draft/browser': { title: 'Draft in a browser', description: 'Asking before the tab closes, and saving when the page is hidden.' },
 		session: { title: 'Session', description: 'createSession() and its types, the two sources that come with it, and a value that runs out.' },
 		'session/http': { title: 'Session over HTTP', description: 'fetch with a session: the access token, one renewal and one repeat, and what a failed answer says about the session.' },
 	},
@@ -25,6 +27,9 @@ generateApiModel({
 	primaries: {
 		'action/action.types': 'Action',
 		'action/action-result': 'isActionSuccess',
+		'draft/draft.types': 'Draft',
+		'draft/draft-group.types': 'DraftGroup',
+		'draft/draft-store': 'DraftStore',
 		'session/session.types': 'Session',
 		'session/session-source': 'SessionSource',
 	},
@@ -35,6 +40,8 @@ generateApiModel({
 		'action/core/lane',
 		'action/core/lanes',
 		'action/core/run-call',
+		'draft/core/draft-model',
+		'draft/core/same',
 		'session/core/awake',
 		'session/core/exclusively',
 		'session/core/facet-events',
