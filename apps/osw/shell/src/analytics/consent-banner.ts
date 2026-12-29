@@ -2,11 +2,9 @@ import { saveConsent, storedConsent, type ConsentChoice } from './consent';
 
 /** Elements with this attribute (e.g. the footer's "Cookie settings") reopen the banner */
 const OPEN_ATTRIBUTE = 'data-osw-consent-open';
-
 const HOST_CLASSES = [
 	'fixed', 'inset-x-0', 'bottom-0', 'z-40', 'p-4', 'sm:p-6', 'pointer-events-none',
 ];
-
 const BUTTON_CLASSES = 'rounded-lg px-4 py-2 text-sm font-semibold transition-colors cursor-pointer';
 
 /**
@@ -41,6 +39,7 @@ export class OswConsentBanner extends HTMLElement {
 	open({ focus = false } = {}): void {
 		this.#render();
 		this.hidden = false;
+
 		if (focus) this.querySelector<HTMLButtonElement>('[data-choice="granted"]')?.focus({ preventScroll: true });
 	}
 
@@ -83,6 +82,7 @@ export class OswConsentBanner extends HTMLElement {
 		button.dataset['choice'] = choice;
 		button.textContent = label;
 		button.addEventListener('click', () => this.#choose(choice));
+
 		return button;
 	}
 }

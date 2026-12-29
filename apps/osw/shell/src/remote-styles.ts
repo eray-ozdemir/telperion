@@ -22,6 +22,7 @@ function remoteBaseUrl(remoteName: string): string | undefined {
 
 function remoteStylesheets(remoteName: string): HTMLLinkElement[] {
 	const base = remoteBaseUrl(remoteName);
+
 	if (!base) return [];
 
 	return Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).filter((link) => link.href.startsWith(base));

@@ -18,6 +18,7 @@ export class OswTreeMark extends HTMLElement {
 	connectedCallback(): void {
 		this.classList.add('inline-block', 'shrink-0');
 		this.setAttribute('aria-hidden', 'true');
+
 		if (!this.firstElementChild) this.innerHTML = TREE_SVG;
 	}
 }

@@ -24,14 +24,15 @@
 <body class="flex min-h-screen flex-col bg-white font-sans text-neutral-900">
   <header class="sticky top-0 z-30 border-b border-neutral-40 bg-white/80 backdrop-blur-md">
     <div aria-hidden="true" class="h-0.5 bg-linear-to-r from-primary-500 via-secondary-500 to-tertiary-500"></div>
-    <nav aria-label="Main" class="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 sm:px-6">
+    <nav aria-label="Main" class="group/nav mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 sm:px-6">
       <a href="/" class="flex shrink-0 items-center gap-2.5 rounded-md text-neutral-900" title="All libraries">
         <osw-tree-mark class="size-7 text-secondary-550"></osw-tree-mark>
-        <span class="font-semibold tracking-tight">Telperion</span>
+        <!-- Makes room on a narrow screen when a remote names its page next to the logo -->
+        <span class="font-semibold tracking-tight max-sm:group-has-[[name=osw-header-context][active]]/nav:hidden">Telperion</span>
       </a>
 
-      <!-- Right of the logo: what this page is about -->
-      <div class="mr-auto flex min-w-0 items-center gap-2">
+      <!-- Right of the logo: what this page is about. Gives way to the actions, never runs under them -->
+      <div class="mr-auto flex min-w-0 items-center gap-2 overflow-x-clip">
         <tp-portal-outlet name="osw-header-context">
           <tp-portal-outlet-fallback>
             <span class="hidden rounded-full border border-tertiary-160 bg-tertiary-70 px-2 py-0.5 text-xs font-medium text-tertiary-700 sm:inline">
@@ -42,23 +43,25 @@
       </div>
 
       <!-- Right side: links and registry icons chosen by the remote -->
-      <tp-portal-outlet name="osw-header-actions">
-        <tp-portal-outlet-fallback>
-          <a href="https://telperion.tr/en/" target="_blank" rel="noopener noreferrer" class="hidden items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-medium text-neutral-660 transition-colors hover:bg-neutral-20 hover:text-neutral-900 sm:flex">
-            telperion.tr
-            <tp-icon aria-hidden="true" style="font-size: 16px">arrow_outward</tp-icon>
-          </a>
-          <a href="https://github.com/telperiontech/telperion" target="_blank" rel="noopener noreferrer" class="grid size-9 place-items-center rounded-lg text-neutral-660 transition-colors hover:bg-neutral-20 hover:text-neutral-900" aria-label="GitHub repository" title="GitHub">
-            <tp-icon family="simple-icons" slug="github" aria-hidden="true" style="font-size: 18px"></tp-icon>
-          </a>
-          <a href="https://www.npmjs.com/org/telperion" target="_blank" rel="noopener noreferrer" class="grid size-9 place-items-center rounded-lg text-neutral-660 transition-colors hover:bg-neutral-20 hover:text-neutral-900" aria-label="npm organization" title="npm">
-            <tp-icon family="simple-icons" slug="npm" aria-hidden="true" style="font-size: 18px"></tp-icon>
-          </a>
-        </tp-portal-outlet-fallback>
-      </tp-portal-outlet>
+      <div class="flex shrink-0 items-center gap-2">
+        <tp-portal-outlet name="osw-header-actions">
+          <tp-portal-outlet-fallback>
+            <a href="https://telperion.tr/en/" target="_blank" rel="noopener noreferrer" class="hidden items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-medium text-neutral-660 transition-colors hover:bg-neutral-20 hover:text-neutral-900 sm:flex">
+              telperion.tr
+              <tp-icon aria-hidden="true" style="font-size: 16px">arrow_outward</tp-icon>
+            </a>
+            <a href="https://github.com/telperiontech/telperion" target="_blank" rel="noopener noreferrer" class="grid size-9 place-items-center rounded-lg text-neutral-660 transition-colors hover:bg-neutral-20 hover:text-neutral-900" aria-label="GitHub repository" title="GitHub">
+              <tp-icon family="simple-icons" slug="github" aria-hidden="true" style="font-size: 18px"></tp-icon>
+            </a>
+            <a href="https://www.npmjs.com/org/telperion" target="_blank" rel="noopener noreferrer" class="grid size-9 place-items-center rounded-lg text-neutral-660 transition-colors hover:bg-neutral-20 hover:text-neutral-900" aria-label="npm organization" title="npm">
+              <tp-icon family="simple-icons" slug="npm" aria-hidden="true" style="font-size: 18px"></tp-icon>
+            </a>
+          </tp-portal-outlet-fallback>
+        </tp-portal-outlet>
+      </div>
 
       <!-- Rightmost on every page, whatever the remote projects into the actions -->
-      <a href="/ai" class="ml-1 flex items-center gap-1.5 rounded-lg border border-secondary-150 bg-secondary-70 px-2 py-1.5 text-sm font-medium text-secondary-710 transition-colors hover:border-secondary-240 sm:px-3" aria-label="Use with AI agents" title="Use with AI agents">
+      <a href="/ai" class="ml-1 flex shrink-0 items-center gap-1.5 rounded-lg border border-secondary-150 bg-secondary-70 px-2 py-1.5 text-sm font-medium text-secondary-710 transition-colors hover:border-secondary-240 sm:px-3" aria-label="Use with AI agents" title="Use with AI agents">
         <tp-icon aria-hidden="true" style="font-size: 18px">smart_toy</tp-icon>
         <span class="hidden sm:inline">AI agents</span>
       </a>

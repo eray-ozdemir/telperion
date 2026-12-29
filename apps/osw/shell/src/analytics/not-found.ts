@@ -15,5 +15,6 @@ export function trackShellNotFound(): () => void {
 	};
 
 	document.addEventListener(ROUTE_LOAD_EVENT, onRouteLoad);
+
 	return () => document.removeEventListener(ROUTE_LOAD_EVENT, onRouteLoad);
 }

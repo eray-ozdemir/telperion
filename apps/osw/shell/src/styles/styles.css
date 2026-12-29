@@ -2,6 +2,13 @@
 @import './code.css';
 @import './mermaid.css';
 
+@layer base {
+  /* Sections open below the sticky header; `scroll-mt-*` on an element still wins */
+  :where([id]) {
+    scroll-margin-top: --spacing(20);
+  }
+}
+
 @source "..";
 @source "../../../home/src";
 /* Custom elements shared by the remotes (<osw-copy-button>, <osw-tree-mark>, …) */

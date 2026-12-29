@@ -4,7 +4,6 @@ const HOST_CLASSES = [
 	'grid', 'place-items-center', 'size-7', 'rounded-md', 'text-neutral-550',
 	'hover:text-neutral-900', 'hover:bg-neutral-20', 'transition-colors',
 ];
-
 const RESET_DELAY = 1500;
 
 /**
@@ -34,6 +33,7 @@ export class OswCopyButton extends HTMLElement {
 
 	connectedCallback(): void {
 		this.classList.add(...HOST_CLASSES);
+
 		if (!this.#button) this.#render();
 		this.#sync();
 	}
@@ -65,8 +65,10 @@ export class OswCopyButton extends HTMLElement {
 		const icon = document.createElement('tp-icon');
 		icon.setAttribute('aria-hidden', 'true');
 		icon.style.fontSize = '16px';
+
 		if (className) icon.setAttribute('class', className);
 		icon.textContent = glyph;
+
 		return icon;
 	}
 

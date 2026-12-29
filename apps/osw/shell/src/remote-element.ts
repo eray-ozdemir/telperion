@@ -27,6 +27,7 @@ export function defineRemoteElement(tagName: string, remoteModule: string): void
 			loadRemote<OswRemote>(remoteModule)
 				.then(async (module) => {
 					await remoteStylesReady(remoteName);
+
 					return isCurrent() ? module?.bootstrap(this) : undefined;
 				})
 				.then((unmount) => {

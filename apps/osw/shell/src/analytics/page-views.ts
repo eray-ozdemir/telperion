@@ -10,7 +10,6 @@ interface PendingView {
 
 /** First path segment, i.e. the remote that renders the page (`/js-utils/array/compact` → `js-utils`) */
 const remoteOf = (pathname: string): string => pathname.split('/').find(Boolean) ?? 'home';
-
 /** Path and query; hash changes stay on the same page */
 const pageKey = (url: URL): string => url.pathname + url.search;
 
@@ -23,7 +22,6 @@ export function trackPageViews(): () => void {
 	let lastKey: string | undefined;
 	let lastLocation = document.referrer;
 	let pending: PendingView | undefined;
-
 	const schedule = () => {
 		const url = new URL(window.location.href);
 		const key = pageKey(url);
@@ -40,13 +38,13 @@ export function trackPageViews(): () => void {
 		const titleObserver = new MutationObserver(() => document.title !== previousTitle && send());
 		const timer = setTimeout(() => send(), TITLE_TIMEOUT);
 		let sent = false;
-
 		const send = () => {
 			if (sent) return;
 
 			sent = true;
 			clearTimeout(timer);
 			titleObserver.disconnect();
+
 			if (pending?.location === location) pending = undefined;
 
 			window.gtag?.('event', 'page_view', {
