@@ -2,7 +2,7 @@
 
 # @telperion/dom-utils
 
-DOM utility functions for web development: async iterators over events, media devices, audio levels and element sizes, an IndexedDB manager with promises, batched async iteration, migrations and cross-tab change events, storage quota and persistence over navigator.storage, whether the connection is metered, Web Locks held while subscribed, with a fake for tests, iframe auto-sizing, anchor positioning for engines without CSS anchor positioning, adopting constructed stylesheets into the document or a shadow root, the resolved values of CSS custom properties as they change (for canvas colours), saving a Blob as a download, sharing a file through the share sheet or else downloading it, wrapping text at the largest font size that fits a box (for a canvas, SVG or PDF), rendering a canvas to an image file with its web fonts and the letters of its language, loading a script once on demand, and expiring cookies across parent domains
+DOM utility functions for web development: async iterators over events, a context menu event that also comes from a long press on iOS, media devices, audio levels and element sizes, an IndexedDB manager with promises, batched async iteration, migrations and cross-tab change events, storage quota and persistence over navigator.storage, whether the connection is metered, Web Locks held while subscribed, with a fake for tests, iframe auto-sizing, anchor positioning for engines without CSS anchor positioning, adopting constructed stylesheets into the document or a shadow root, the resolved values of CSS custom properties as they change (for canvas colours), saving a Blob as a download, sharing a file through the share sheet or else downloading it, wrapping text at the largest font size that fits a box (for a canvas, SVG or PDF), rendering a canvas to an image file with its web fonts and the letters of its language, loading a script once on demand, and expiring cookies across parent domains
 
 Source and README: https://github.com/telperiontech/telperion/tree/main/libs/dom-utils
 
@@ -42,7 +42,9 @@ Keywords: dom, utilities, utils, parents, web, html, elements, manipulation, sel
 - `FOCUSABLE_SELECTOR` *const* — A CSS selector of the elements that can take the focus by themselves: links, buttons, form fields, `<iframe>`, `<summary>`, editable content and elements with a `tabindex`. A match may still be disabled, hidden or taken out with `tabindex="-1"`: check that where it matters.
 - `getParents` *function* — Lazily yields each ancestor of `node`, from its parent up to the root element.
 - `placeAnchored` *function* — Places a floating element next to its anchor, the way CSS anchor positioning with `position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline` does: the placement as given if it fits in the viewport, otherwise the first flipped one that fits, otherwise the one given.
+- `PlaceAnchoredOptions` *interface* — Options of {@link placeAnchored}
 - `TEXT_FIELD_SELECTOR` *const* — A CSS selector of the elements the keyboard types text into: text-like `<input>`s, `<textarea>` and editable content. Characters, `Space` and `Home` / `End` are theirs, so a shortcut on an element around one leaves those keys to it.
+- `VirtualAnchor` *interface* — An anchor that is no element, e.g. the point of a right click: a place in the viewport. It is read again on every change of the floating element, scroll and resize.
 
 ## `@telperion/dom-utils/event`
 
