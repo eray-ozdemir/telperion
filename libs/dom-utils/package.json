@@ -196,6 +196,7 @@
     "style/adopt-document-styles",
     "style/adopt-styles",
     "style/color-scheme",
-    "style/css-values"
+    "style/css-values",
+    "style/media-matches"
   ]
 }

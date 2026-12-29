@@ -17,3 +17,4 @@ export * from './signalize';
 export * from './to-observable';
 export * from './to-signal';
 export { fromHostEvent } from './from-host-event';
+export { mediaQuerySignal, type MediaQuerySignalOptions } from './media-query-signal';

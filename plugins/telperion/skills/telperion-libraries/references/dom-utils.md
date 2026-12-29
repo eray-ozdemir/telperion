@@ -167,3 +167,4 @@ Keywords: dom, utilities, utils, parents, web, html, elements, manipulation, sel
 - `cssValues` *function* — Iterates the computed values of custom properties with `for await`, as an element sees them: the first value at once, then again whenever any of them changes (a theme switch by an attribute or class, a `prefers-color-scheme` change, a `color-scheme` that flips `light-dark()`, a stylesheet that is added). Use it to give a canvas the colours of the page's CSS, which a canvas cannot read itself.
 - `CssValues` *type* — The computed values of the observed custom properties, by name
 - `CssValuesOptions` *interface* — Options of {@link cssValues}
+- `mediaMatches` *function* — Whether a media query matches: the answer now, then each change of it, until unsubscribed.

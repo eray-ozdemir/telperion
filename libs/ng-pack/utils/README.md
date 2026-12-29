@@ -420,6 +420,21 @@ providers: [
   own)` merges as described, e.g. for a plain `describeHttpError` call:
   `describeHttpError(error, mergeHttpErrorMessages(inject(HTTP_ERROR_MESSAGES), { statuses }))`.
 
+### mediaQuerySignal
+
+Whether a media query matches, as a signal: right from the start, and after each change of it or of the query.
+
+```typescript
+import { mediaQuerySignal } from '@telperion/ng-pack/utils';
+
+readonly wide = mediaQuerySignal('(min-width: 64rem)');
+// @if (wide()) { <app-details [id]="id()" /> }
+```
+
+The query may be a signal. On a server it answers `fallback` (`false`). Where only the look changes, use `@media` in the CSS: it needs no script and is right in server-rendered HTML too.
+
+`mediaQuerySignal(query: string | Signal<string>, options?: { fallback?: boolean; injector?: Injector }): Signal<boolean>`
+
 ### fromHostEvent
 
 The DOM events of the host element (or of a given target) as an `Observable`. Hand it to
