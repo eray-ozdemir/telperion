@@ -12,10 +12,16 @@ export interface Page extends PageHead {
 
 const WORKSPACE_ROOT = join(__dirname, '../../../../..');
 const remotes: { name: string }[] = JSON.parse(readFileSync(join(__dirname, '../../config/remotes.json'), 'utf8'));
-/** Where a remote's project can be: a library's or an app's docs, or an osw app (home) */
-const projectRoots = (name: string): string[] => [`libs/${name}/docs-app`, `apps/${name}/docs-app`, `apps/osw/${name}`];
+/** Where a remote's project can be: the docs of a library, an app or a GitHub Action, or an osw app (home) */
+const projectRoots = (name: string): string[] => [
+	`libs/${name}/docs-app`,
+	`apps/${name}/docs-app`,
+	`actions/${name}/docs-app`,
+	`apps/osw/${name}`,
+];
 
-function sitemapFile(name: string): string {
+/** The `sitemap.ts` of a remote's project */
+export function sitemapFile(name: string): string {
 	const file = projectRoots(name)
 		.map((root) => join(WORKSPACE_ROOT, root, 'sitemap.ts'))
 		.find((path) => existsSync(path));

@@ -3,7 +3,7 @@ name: Runner Route / Publish
 # Runs when a tag like runner-route-v1.2.3 is pushed (Beacon creates it with a GitHub
 # release). The tag is the release: workflows use the action as
 # telperiontech/telperion/actions/runner-route@runner-route-v1.2.3. This workflow only
-# checks that the tagged action works.
+# checks that the tagged action works, then deploys its docs with that version.
 on:
   push:
     tags:
@@ -15,3 +15,23 @@ permissions:
 jobs:
   check:
     uses: ./.github/workflows/runner-route.check.yml
+
+  version:
+    needs: check
+    runs-on: ubuntu-latest
+    outputs:
+      package-version: ${{ steps.version.outputs.package-version }}
+    steps:
+      - name: Read the version from the tag
+        id: version
+        run: echo "package-version=${GITHUB_REF_NAME#runner-route-v}" >> "$GITHUB_OUTPUT"
+
+  deploy-docs:
+    needs: version
+    uses: ./.github/workflows/osw-runner-route.publish.yml
+    permissions:
+      contents: read
+      deployments: write
+    with:
+      package-version: ${{ needs.version.outputs.package-version }}
+    secrets: inherit

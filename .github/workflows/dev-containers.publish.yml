@@ -15,10 +15,15 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      package-version: ${{ steps.version.outputs.package-version }}
 
     steps:
       - name: Set package version env variable
-        run: echo "PACKAGE_VERSION=${GITHUB_REF_NAME#dev-containers-v}" >> $GITHUB_ENV
+        id: version
+        run: |
+          echo "PACKAGE_VERSION=${GITHUB_REF_NAME#dev-containers-v}" >> "$GITHUB_ENV"
+          echo "package-version=${GITHUB_REF_NAME#dev-containers-v}" >> "$GITHUB_OUTPUT"
 
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -93,3 +98,13 @@ jobs:
             echo "const IMAGE = '${REGISTRY}/${IMAGE_NAME}:${PACKAGE_VERSION}@${{ steps.push.outputs.digest }}';"
             echo '```'
           } >> $GITHUB_STEP_SUMMARY
+
+  deploy-docs:
+    needs: build-and-publish
+    uses: ./.github/workflows/osw-dev-containers.publish.yml
+    permissions:
+      contents: read
+      deployments: write
+    with:
+      package-version: ${{ needs.build-and-publish.outputs.package-version }}
+    secrets: inherit
