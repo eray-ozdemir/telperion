@@ -38,7 +38,7 @@ pnpm add @telperion/dom-utils
 - 🍪 **`expireCookies`** — Expire cookies by name on the host and every parent domain, e.g. an analytics tag's after consent is taken back
 - 🗄️ **`IndexedDb`** — IndexedDB with promises, batched `for await` iterations, migrations as an append-only list and changes from every tab; runs in workers too
 - 🔁 **Async iterators** — `events`, `mediaDevices`, `userMediaTrack`, `displayMediaTracks`, `audioLevel`, `elementSize`, `anchorPosition` and `meteredConnection` for `for await` loops, ended by an `AbortSignal`, `break` or `return()`
-- 🛎️ **Custom events** — `defineEvent` makes events that work like native ones, running their source only while listened; ready ones for scrolling, size changes, pointer drags and close requests, along logical axes (`block`/`inline`, `start`/`end`)
+- 🛎️ **Custom events** — `defineEvent` makes events that work like native ones, running their source only while listened; ready ones for scrolling, size changes, pointer drags, close requests and context menus (with a long press on iOS), along logical axes (`block`/`inline`, `start`/`end`)
 - ⚓ **`anchorPosition`** — Place a floating element next to its anchor where CSS anchor positioning is missing, with flipping
 - 🗄️ **Storage quota and persistence** — `storageUsage`, `storageUsages`, `persistStorage` and `storagePersisted` over `navigator.storage`, in windows, workers and Service Workers
 - 🔒 **`WebLock`** — A lock shared by every tab and worker of the origin, held while you are subscribed or while a piece of work runs, e.g. to elect a leader or refresh a session once; with `FakeLocks` for tests
@@ -56,7 +56,7 @@ Every folder is an entry point that exports its files, and every file is one too
 | `@telperion/dom-utils/element` | `getParents`, `DomClone`, `elementSize`, `anchorPosition`, `placeAnchored`, `documentOrder`, `FOCUSABLE_SELECTOR`, `TEXT_FIELD_SELECTOR` | `element/get-parents`, `element/dom-clone`, `element/element-size`, `element/anchor-position` (`/anchor-position`, `/anchor-placement`), `element/document-order`, `element/focusable`, `element/text-field` |
 | `@telperion/dom-utils/canvas` | `fitText`, `canvasTextMeasure`, `renderImage` | `canvas/fit-text`, `canvas/canvas-text-measure`, `canvas/render-image` |
 | `@telperion/dom-utils/cookie` | `expireCookies` | `cookie/expire-cookies` |
-| `@telperion/dom-utils/event` | `events`, `pressesOutside`, `defineEvent`, `LogicalAxes` | `event/event-iterator`, `event/presses-outside`, `event/define-event`, `event/logical-axes`; the events, each imported for its side effect: `event/scroll-events`, `event/size-events`, `event/pointer-drag-events`, `event/close-request-events` |
+| `@telperion/dom-utils/event` | `events`, `pressesOutside`, `defineEvent`, `LogicalAxes` | `event/event-iterator`, `event/presses-outside`, `event/define-event`, `event/logical-axes`; the events, each imported for its side effect: `event/scroll-events`, `event/size-events`, `event/pointer-drag-events`, `event/close-request-events`, `event/context-menu-events` |
 | `@telperion/dom-utils/file` | `downloadBlob`, `fileDelivery` | `file/download-blob`, `file/file-delivery` |
 | `@telperion/dom-utils/indexed-db` | `IndexedDb`, `KeyRange`, `IndexedDbStore`, `IndexedDbIndex`, `IndexedDbTransaction`, `IndexedDbMigration`, the errors | `indexed-db/indexed-db`, `indexed-db/store`, `indexed-db/store-index`, `indexed-db/migration`, `indexed-db/key-range`, `indexed-db/errors`, … |
 | `@telperion/dom-utils/lock` | `WebLock`, `WebLocksUnavailableError` | `lock/web-lock`, `lock/errors` |
@@ -662,6 +662,7 @@ same way.
 | `event/size-events` (elements) | `tpinlinegrow`, `tpinlineshrink`, `tpblockgrow`, `tpblockshrink`: the border-box size along that axis changed | `{ inline, block, previous: { inline, block } }` |
 | `event/pointer-drag-events` (elements) | `tppointerdragstart` (past 4px), `tppointerdragmove` (once per frame), `tppointerdragend`, `tppointerdragcancel` | `{ phase, event, x, y, block, inline }`: the distance from where the pointer went down |
 | `event/close-request-events` (documents, windows) | `tpcloserequest`: Esc or the Android back gesture, when nothing opened after listening took it | the `close` or `keydown` event |
+| `event/context-menu-events` (elements, documents, windows) | `tpcontextmenu`: a right click, the menu key or Shift+F10, or a long press | `{ event, source, path, x, y, prevent() }`: `source` is `pointer`, `touch` or `keyboard`; `path` is what it was on and everything around it; `x` / `y` is where a menu goes, for the keyboard below the focused element |
 
 - A window or a document scrolls its `document.scrollingElement`. Scroll positions count from the start of
   each axis, so `rtl` and vertical pages read the same as `ltr` ones.
@@ -670,6 +671,11 @@ same way.
 - Pointer drags follow the primary pointer pressed with the main button, on its window, so it can leave the
   element; no pointer capture is taken. For touch, give the element `touch-action: none` (or `pan-y`, …), or
   the browser scrolls and the drag ends in `tppointerdragcancel`.
+- `tpcontextmenu` comes with the browser's own `contextmenu` event. Safari on iOS has none, so there a
+  finger that rests for half a second without moving makes it. Call `detail.prevent()` when you show a menu
+  of your own: it keeps the browser's menu away and, after a long press, the click that lifting the finger
+  would make. To keep the link preview and the text selection of iOS away too, give the element
+  `-webkit-touch-callout: none` and `-webkit-user-select: none`.
 - `tpcloserequest` uses a `CloseWatcher` of its own where the browser has one, in the platform's close
   stack: dialogs, popovers and watchers opened after it close first. Listen early (at startup), so what opens
   later stays above it. Without `CloseWatcher`, it is an Escape `keydown` on the target that no listener
@@ -826,7 +832,7 @@ for await (const { width, height } of elementSize(panel, { signal, box: 'content
 
 #### `anchorPosition`
 
-Places a floating element next to its anchor, for engines without CSS anchor positioning (Safari before 26, Firefox before 147): the current position first, then a new one whenever either element is resized, anything scrolls or the window is resized. Positions are `left` / `top` values for `position: fixed` (e.g. a popover in the top layer). The element's own margins still apply and push it away from the anchor edge they face, as with CSS insets.
+Places a floating element next to its anchor, for engines without CSS anchor positioning (Safari before 26, Firefox before 147): the current position first, then a new one whenever either element is resized, anything scrolls or the window is resized. Positions are `left` / `top` values for `position: fixed` (e.g. a popover in the top layer). With `shift: true` the element also stays inside the viewport where neither side has room for it. The anchor may be a place without an element, e.g. the point of a right click: anything with a `getBoundingClientRect()`. The element's own margins still apply and push it away from the anchor edge they face, as with CSS insets.
 
 ```typescript
 import { anchorPosition } from '@telperion/dom-utils/element/anchor-position';
