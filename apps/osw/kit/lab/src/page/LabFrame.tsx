@@ -16,7 +16,8 @@ interface LabFrameProps {
 
 /**
  * A lab frame at the bottom of a panel: the remote's lab page on the remote's own origin, sized
- * to its content. The docs page draws the border; the frame draws inside it.
+ * to its content. The docs page draws the border; the frame draws inside it. `box-content`: the reported
+ * height is the content's, so the border comes on top of it.
  */
 export function LabFrame({ link, params, title, initialHeight = 64, allow, className = '' }: LabFrameProps) {
 	const height = useObservable(link.client.height$, initialHeight);
@@ -28,7 +29,7 @@ export function LabFrame({ link, params, title, initialHeight = 64, allow, class
 			allow={allow}
 			onLoad={(event) => link.loaded(event.currentTarget)}
 			style={{ height }}
-			className={`block w-full rounded-b-xl border-0 border-t border-dashed border-neutral-110 transition-[height] duration-150 ${className}`}
+			className={`box-content block w-full rounded-b-xl border-0 border-t border-dashed border-neutral-110 transition-[height] duration-150 ${className}`}
 		/>
 	);
 }

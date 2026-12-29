@@ -15,8 +15,7 @@ await Promise.all(['profile', 'orders', 'messages', 'invoices'].map(path => api(
 
 /**
  * Requests that share one renewal: a real session in a lab frame on the remote's own origin, whose
- * localStorage and Web Lock it uses, sized to its content, under the code it runs. `box-content`: the
- * frame's top border is not taken from the content's height.
+ * localStorage and Web Lock it uses, sized to its content, under the code it runs.
  */
 export function LiveDemo() {
 	const lab = useLabLink((frame) => new LabClient(LAB_CHANNEL, frame));
@@ -25,7 +24,7 @@ export function LiveDemo() {
 		<div className="mt-6">
 			<Panel id="demo-renewal" icon="play_circle" title="Four refused requests, one renewal">
 				<CodeBlock code={code} copyable={false} className="m-4" />
-				<LabFrame link={lab} title="Four refused requests, one renewal: live demo" initialHeight={345} className="box-content" />
+				<LabFrame link={lab} title="Four refused requests, one renewal: live demo" initialHeight={345} />
 			</Panel>
 		</div>
 	);

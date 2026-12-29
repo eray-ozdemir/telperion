@@ -12,7 +12,7 @@ button.addEventListener('click', () => calls.forEach(({ call }) => call(nextId()
 
 /**
  * The strategies side by side: real actions in a lab frame on the remote's own origin, sized to its
- * content, under the code it runs. `box-content`: the frame's top border is not taken from the content's height.
+ * content, under the code it runs.
  */
 export function LiveDemo() {
 	const lab = useLabLink((frame) => new LabClient(LAB_CHANNEL, frame));
@@ -21,7 +21,7 @@ export function LiveDemo() {
 		<div className="mt-6">
 			<Panel id="demo-strategies" icon="play_circle" title="Press during a run">
 				<CodeBlock code={code} copyable={false} className="m-4" />
-				<LabFrame link={lab} title="Press during a run: live demo" initialHeight={504} className="box-content" />
+				<LabFrame link={lab} title="Press during a run: live demo" initialHeight={504} />
 			</Panel>
 		</div>
 	);
