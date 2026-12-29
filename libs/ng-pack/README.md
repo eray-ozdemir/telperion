@@ -493,6 +493,23 @@ readonly removing = dialogSignal<Member>(this.remove);
 
 ---
 
+### Draft
+
+**Import:** `@telperion/ng-pack/draft`
+
+Typed text that does not get lost. `[tngDraft]` knows what the person typed into a template-driven form and has not saved, a route guard and the browser's tab ask before it is gone, and a store can bring it back. The question is a `dialogSignal` for your own window, or the browser's `confirm`.
+
+#### Quick Start
+
+```typescript
+{ path: 'profile', ...Drafts.guard(), component: ProfilePage }
+// <form tngDraft="Profile" [savedBy]="save" (tngValidSubmit)="save.run($event)">
+```
+
+[Full documentation →](./draft/README.md)
+
+---
+
 ### Session
 
 **Import:** `@telperion/ng-pack/session`

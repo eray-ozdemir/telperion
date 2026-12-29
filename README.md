@@ -132,9 +132,10 @@ RxJS-based reactive wrapper for browser storage APIs (localStorage and sessionSt
 Behaviours that apps on any platform share, without a framework and without a look, one import path each:
 
 - [`app-kit/action`](libs/app-kit/src/action): work that can be started from several places, with one rule for overlapping starts (ignore, replace, queue, run in parallel, share the run, or run once more with the newest input) and a state anyone can follow. For the browser and the server.
+- [`app-kit/draft`](libs/app-kit/src/draft): what somebody typed and has not saved, field by field: whether a page, a panel or the browser's tab may be left, and stores that bring the text back.
 - [`app-kit/session`](libs/app-kit/src/session): the session of an app, wherever it comes from: whose it is and why it ended, one renewal at a time across tabs, and work that is repeated once after a renewal. With a `fetch` layer.
 
-ng-pack and react-utils have the bindings. `@telperion/action` and `@telperion/session` are the old names of the two.
+ng-pack and react-utils have the bindings. `@telperion/action` and `@telperion/session` are the old names of those two.
 
 **Highlights**: Overlap strategies, Cancellation with AbortSignal, Cross-tab renewal and sign-out, RxJS
 
@@ -349,7 +350,7 @@ npm install @telperion/extra-ts-types
 # RxJS utilities
 npm install @telperion/rx-utils
 
-# What apps share: actions and the session
+# What apps share: actions, drafts and the session
 npm install @telperion/app-kit
 
 # Nx utilities (dev dependency)

@@ -2,11 +2,11 @@
 
 # @telperion/app-kit
 
-Behaviours that apps on any platform share (web, mobile, desktop, games), without a framework and without a look: actions, which are work with one rule for overlapping starts and a state anyone can follow, and the session of an app, with one renewal at a time across tabs. Built on RxJS, one import path per behaviour
+Behaviours that apps on any platform share (web, mobile, desktop, games), without a framework and without a look: actions, which are work with one rule for overlapping starts and a state anyone can follow, drafts, which are what somebody typed and has not saved, and the session of an app, with one renewal at a time across tabs. Built on RxJS, one import path per behaviour
 
 Source and README: https://github.com/telperiontech/telperion/tree/main/libs/app-kit
 
-Keywords: app, behaviour, headless, framework-agnostic, rxjs, state, action, async, mutation, concurrency, single flight, queue, cancel, abort signal, session, authentication, access token, refresh token, token renewal, sign-in, cross-tab, fetch
+Keywords: app, behaviour, headless, framework-agnostic, rxjs, state, action, async, mutation, concurrency, single flight, queue, cancel, abort signal, draft, unsaved changes, autosave, beforeunload, session, authentication, access token, refresh token, token renewal, sign-in, cross-tab, fetch
 
 ## `@telperion/app-kit/action`
 
@@ -27,6 +27,35 @@ README (read it before using this entry): https://github.com/telperiontech/telpe
 - `ActionWork` *type* — The work of an action: does one run. A rejection, an Observable error or a synchronous throw fails the run. The last value of an Observable is the result (`undefined` when it completes without one).
 - `isActionFailure` *function* — Whether a run failed: narrows an {@link ActionResult} to its {@link ActionFailure}. Works as a `filter` predicate on `settled`.
 - `isActionSuccess` *function* — Whether a run succeeded: narrows an {@link ActionResult} to its {@link ActionSuccess}, also for a `void` action whose value is `undefined`. Works as a `filter` predicate on `settled`.
+
+## `@telperion/app-kit/draft`
+
+README (read it before using this entry): https://github.com/telperiontech/telperion/blob/main/libs/app-kit/src/draft/README.md
+
+- `AskAboutDrafts` *type* — Asks whether what is unsaved may be lost, given what it is: `true` to leave, `false` to go on typing
+- `createDrafts` *function* — Creates a group: the drafts of one place, and the question whether that place may be left. It knows no router and no window: whoever leaves the place asks `leave()` first.
+- `draft` *function* — Creates a draft: what somebody typed over a saved copy and has not saved yet. It draws nothing, saves nothing and knows no form; it only keeps the two copies and tells their difference.
+- `Draft` *interface* — What somebody typed and has not saved: the difference between a saved copy and the working copy, field by field. Its methods work when passed around detached.
+- `DraftAction` *type* — What a draft follows of the action that saves it: an `action`, an `actionSignal`, anything with these two
+- `DraftEntry` *interface* — A draft of a group, as it is now
+- `DraftEntryOptions` *interface* — What a group is told about a draft
+- `DraftField` *type* — The name of a field of the draft
+- `DraftGroup` *interface* — The drafts of one place that can be left as a whole: an app, a page, a panel
+- `DraftGroupOptions` *type* — Options of `createDrafts`
+- `DraftKept` *type* — How long a draft is kept outside the page it is typed in: not at all, until the tab or app closes (`session`), or also after that (`permanent`)
+- `DraftOptions` *interface* — Options of `draft`
+- `DraftSource` *interface* — What a group needs of a draft. A `draft()` is one, and so is anything else that knows whether it is saved.
+- `DraftState` *interface* — The state of a draft
+- `DraftStore` *interface* — Where typed text is kept outside the page: the browser's storage, a phone's, a server. Write your own for any other place; `keyValueDrafts` and `reactiveDrafts` are ready.
+- `DraftStoreOptions` *interface* — Options of the ready stores
+- `keyValueDrafts` *function* — Keeps drafts in a storage of text by key.
+- `KeyValueStorage` *interface* — `localStorage`, `sessionStorage`, React Native's `AsyncStorage` and whatever else has these three methods
+- `reactiveDrafts` *function* — Keeps drafts in a storage of `@telperion/reactive-storage`: IndexedDB, the storage of a browser extension and so on. Each draft is a store of its own.
+- `storedDraft` *function* — Keeps a draft in a store while it is typed, and puts it back when it is created again under the same key. It is a draft like the one it is given: use it in its place.
+- `StoredDraft` *interface* — What a store keeps of a draft: JSON
+- `StoredDraftOptions` *interface* — Options of `storedDraft`
+- `TypedField` *interface* — A field that holds what the person typed
+- `TypedFields` *type* — The typed fields by name: what a store keeps of a draft
 
 ## `@telperion/app-kit/session`
 

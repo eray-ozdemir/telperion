@@ -39,6 +39,31 @@ remove.state.subscribe(({ pending, inputs, error }) => render({ pending, inputs,
 		],
 	},
 	{
+		id: 'draft',
+		title: 'Draft: typed text that does not get lost',
+		text: 'The saved copy, the copy somebody is working on, and their difference, field by field. On top of it: whether a page, a panel or the tab may be left, and a store that brings the text back. On the web, on a phone and in a desktop app.',
+		usage: `import { createDrafts, draft } from '@telperion/app-kit/draft';
+
+const title = draft({ saved$: item$, savedBy: save }); // save is an action
+const drafts = createDrafts({ ask: labels => showAlert(labels) });
+
+drafts.add(title, { label: 'Title' });
+title.edit({ title: 'New' });
+
+drafts.leave().subscribe(leaves => leaves && goBack());`,
+		parts: [
+			{ need: 'Is anything unsaved, and what?', here: 'unsaved and changes, field by field' },
+			{ need: 'It was saved while somebody went on typing', here: 'Only what was sent is saved' },
+			{ need: 'A colleague changed the same record', here: 'Typed text stays, and the field is in conflicts' },
+			{ need: 'The page is left during a save', here: 'leave() waits for it, then asks if it has to' },
+			{ need: 'The browser tab closes', here: 'holdTab(): the browser asks, only while something would be lost' },
+			{ need: 'The text should be there tomorrow', here: 'storedDraft(), with any store' },
+		],
+		layers: [
+			{ framework: 'Angular', name: 'ng-pack/draft', path: '/ng-pack/guides/unsaved-changes' },
+		],
+	},
+	{
 		id: 'session',
 		title: 'Session: one place that knows who is signed in',
 		text: 'Whether there is a session, whose it is, why it ended, and one renewal for everybody who needs it. It can come from a cookie, a store, the main process of a desktop app or a plain function. HTTP is a layer of its own.',

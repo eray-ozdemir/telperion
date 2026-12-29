@@ -106,6 +106,7 @@
       "@telperion/ng-pack/runtime-config": ["libs/ng-pack/runtime-config/src/index.ts"],
       "@telperion/ng-pack/dialog": ["libs/ng-pack/dialog/src/index.ts"],
       "@telperion/ng-pack/session": ["libs/ng-pack/session/src/index.ts"],
+      "@telperion/ng-pack/draft": ["libs/ng-pack/draft/src/index.ts"],
       "@telperion/ng-pack/media": ["libs/ng-pack/media/src/index.ts"],
       "@telperion/ng-pack/iframe-auto-size": ["libs/ng-pack/iframe-auto-size/src/index.ts"],
       "@telperion/ng-pack/seo": ["libs/ng-pack/seo/src/index.ts"],

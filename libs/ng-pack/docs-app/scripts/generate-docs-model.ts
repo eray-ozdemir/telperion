@@ -44,6 +44,7 @@ generateApiModel({
 		analytics: { title: 'Analytics', description: 'Analytics that loads after consent, sends every navigation as its route pattern and checks events at compile time.' },
 		mfe: { title: 'Micro frontends', description: 'An Angular app as a remote, and an outlet that mounts remotes of any framework in an Angular template.' },
 		dialog: { title: 'Dialog', description: 'What a dialog is about as a signal: it closes after a success, stays open after a failure and works with any dialog element.' },
+		draft: { title: 'Draft', description: 'Forms that know what is typed and not saved, a guard and a question before it gets lost, and a store that brings it back.' },
 		media: { title: 'Media', description: 'Media devices and camera or microphone tracks as signals that stop with their injection context.' },
 		'iframe-auto-size': { title: 'Iframe auto size', description: 'Directives that size an iframe to the page inside it, on both ends of the frame.' },
 	},

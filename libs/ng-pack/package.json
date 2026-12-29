@@ -35,6 +35,8 @@
     "ngform",
     "form-validation",
     "form-reset",
+    "unsaved-changes",
+    "can-deactivate",
     "mutation",
     "action",
     "exhaustmap",

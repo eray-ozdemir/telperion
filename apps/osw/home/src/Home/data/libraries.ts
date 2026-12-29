@@ -75,7 +75,7 @@ export const libraries: Library[] = [
 		name: '@telperion/app-kit',
 		packageName: 'app-kit',
 		tagline: 'Behaviours every app shares',
-		description: 'Actions with one rule for overlapping starts, and the session of an app with one renewal across tabs. For web, mobile, desktop and server, without a look or a framework.',
+		description: 'Actions with one rule for overlapping starts, drafts that keep typed text from getting lost, and the session of an app with one renewal across tabs. For web, mobile, desktop and server, without a look or a framework.',
 		ecosystem: 'core',
 		icon: 'apps',
 		type: 'npm',
