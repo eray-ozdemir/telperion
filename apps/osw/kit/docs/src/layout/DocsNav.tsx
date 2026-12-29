@@ -18,7 +18,7 @@ export interface DocsNavProps {
 	links?: ReactNode;
 }
 
-const iconLink = 'grid place-items-center size-9 rounded-lg text-neutral-660 hover:text-neutral-900 hover:bg-neutral-20 transition-colors';
+const iconLink = 'grid shrink-0 place-items-center size-9 rounded-lg text-neutral-660 hover:text-neutral-900 hover:bg-neutral-20 transition-colors';
 
 /** Text link styling for the `links` slot */
 export const navLinkClass =
@@ -33,8 +33,9 @@ export function DocsNav({ name, version, homeHref, sourceUrl, packageName, image
 		<>
 			<ShellSlot name={OSW_SLOTS.headerContext}>
 				<span aria-hidden="true" className="text-neutral-80">/</span>
-				<a href={homeHref} className="flex min-w-0 items-center gap-2 font-mono text-sm font-semibold text-neutral-900">
-					{name}
+				{/* One line high: on a narrow screen the version wraps out of sight when it does not fit next to the name */}
+				<a href={homeHref} className="flex h-6 min-w-0 flex-wrap items-center gap-x-2 overflow-hidden font-mono text-sm font-semibold text-neutral-900">
+					<span className="max-w-full truncate leading-6">{name}</span>
 					<span className="rounded-full border border-primary-150 bg-primary-70 px-2 py-0.5 font-sans text-xs font-medium text-primary-710">
 						v{version}
 					</span>
