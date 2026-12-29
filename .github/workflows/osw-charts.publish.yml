@@ -1,8 +1,7 @@
 name: OSW / Charts Docs / Publish
 
 # Deploys the charts docs remote (https://open-source.telperion.tr/charts).
-# - Meant to be called by charts.publish.yml after every npm release, with that release's version
-#   (connect it once the hosting site exists).
+# - Called by charts.publish.yml after every npm release, with that release's version.
 # - Pushing an `osw-charts-vX.Y.Z` tag redeploys UI-only changes; the version shown is
 #   then the latest `charts-v*` tag.
 

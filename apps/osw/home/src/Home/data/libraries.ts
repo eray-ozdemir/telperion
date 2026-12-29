@@ -79,6 +79,7 @@ export const libraries: Library[] = [
 		ecosystem: 'core',
 		icon: 'bolt',
 		type: 'npm',
+		docsPath: '/action',
 	},
 	{
 		name: '@telperion/session',
@@ -88,6 +89,7 @@ export const libraries: Library[] = [
 		ecosystem: 'core',
 		icon: 'badge',
 		type: 'npm',
+		docsPath: '/session',
 	},
 	{
 		name: '@telperion/elements',
@@ -107,6 +109,7 @@ export const libraries: Library[] = [
 		ecosystem: 'browser',
 		icon: 'bar_chart',
 		type: 'npm',
+		docsPath: '/charts',
 	},
 	{
 		name: '@telperion/palette',
@@ -116,6 +119,7 @@ export const libraries: Library[] = [
 		ecosystem: 'browser',
 		icon: 'palette',
 		type: 'npm',
+		docsPath: '/palette',
 	},
 	{
 		name: '@telperion/dom-utils',
@@ -155,6 +159,7 @@ export const libraries: Library[] = [
 		ecosystem: 'browser',
 		icon: 'monitoring',
 		type: 'npm',
+		docsPath: '/analytics',
 	},
 	{
 		name: '@telperion/paintlet',
@@ -214,6 +219,7 @@ export const libraries: Library[] = [
 		ecosystem: 'frameworks',
 		icon: 'local_fire_department',
 		type: 'npm',
+		docsPath: '/lit-kit',
 	},
 	{
 		name: '@telperion/mfe',
@@ -223,6 +229,7 @@ export const libraries: Library[] = [
 		ecosystem: 'frameworks',
 		icon: 'extension',
 		type: 'npm',
+		docsPath: '/mfe',
 	},
 	{
 		name: '@telperion/node-utils',
@@ -253,6 +260,7 @@ export const libraries: Library[] = [
 		icon: 'alt_route',
 		type: 'action',
 		reference: 'telperiontech/telperion/actions/runner-route@runner-route-v1.5.0',
+		docsPath: '/runner-route',
 	},
 	{
 		name: '@telperion/auto-proxy',
@@ -263,6 +271,7 @@ export const libraries: Library[] = [
 		icon: 'router',
 		type: 'docker',
 		reference: 'ghcr.io/telperiontech/auto-proxy',
+		docsPath: '/auto-proxy',
 	},
 	{
 		name: '@telperion/docker-frp',
@@ -273,6 +282,7 @@ export const libraries: Library[] = [
 		icon: 'lan',
 		type: 'docker',
 		reference: 'ghcr.io/telperiontech/docker-frp',
+		docsPath: '/docker-frp',
 	},
 	{
 		name: '@telperion/frp-gate',
@@ -305,6 +315,7 @@ export const libraries: Library[] = [
 		icon: 'train',
 		type: 'docker',
 		reference: 'ghcr.io/telperiontech/switchyard',
+		docsPath: '/switchyard',
 	},
 	{
 		name: '@telperion/dev-containers',
@@ -315,5 +326,6 @@ export const libraries: Library[] = [
 		icon: 'deployed_code',
 		type: 'docker',
 		reference: 'ghcr.io/telperiontech/dev-containers',
+		docsPath: '/dev-containers',
 	},
 ];

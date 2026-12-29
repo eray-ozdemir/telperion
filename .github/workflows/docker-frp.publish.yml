@@ -15,11 +15,15 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      package-version: ${{ steps.version.outputs.package-version }}
 
     steps:
       - name: Set package version env variable
+        id: version
         run: |
           echo "PACKAGE_VERSION=${GITHUB_REF_NAME#docker-frp-v}" >> $GITHUB_ENV
+          echo "package-version=${GITHUB_REF_NAME#docker-frp-v}" >> $GITHUB_OUTPUT
           echo "BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> $GITHUB_ENV
 
       - name: Checkout repository
@@ -238,3 +242,13 @@ jobs:
           echo "Full documentation available at: [apps/docker-frp/README.md](https://github.com/telperiontech/telperion/tree/main/apps/docker-frp)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "All Docker images have been successfully published to GitHub Container Registry! 🎉" >> $GITHUB_STEP_SUMMARY
+
+  deploy-docs:
+    needs: build-and-publish
+    uses: ./.github/workflows/osw-docker-frp.publish.yml
+    permissions:
+      contents: read
+      deployments: write
+    with:
+      package-version: ${{ needs.build-and-publish.outputs.package-version }}
+    secrets: inherit

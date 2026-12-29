@@ -1,7 +1,7 @@
 name: OSW / Docker FRP Docs / Publish
 
 # Deploys the docker-frp docs remote (https://open-source.telperion.tr/docker-frp).
-# - `workflow_call`: for docker-frp.publish.yml, to deploy after every image release with that release's version.
+# - Called by docker-frp.publish.yml after every image release, with that release's version.
 # - Pushing an `osw-docker-frp-vX.Y.Z` tag redeploys UI-only changes; the version shown is
 #   then the latest `docker-frp-v*` tag.
 

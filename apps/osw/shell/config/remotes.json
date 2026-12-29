@@ -17,5 +17,17 @@
   { "name": "ng-ui" },
   { "name": "nest-pack" },
   { "name": "node-utils" },
-  { "name": "nx-utils" }
+  { "name": "nx-utils" },
+  { "name": "charts" },
+  { "name": "switchyard" },
+  { "name": "runner-route" },
+  { "name": "dev-containers" },
+  { "name": "action" },
+  { "name": "session" },
+  { "name": "analytics" },
+  { "name": "mfe" },
+  { "name": "palette" },
+  { "name": "lit-kit" },
+  { "name": "auto-proxy" },
+  { "name": "docker-frp" }
 ]

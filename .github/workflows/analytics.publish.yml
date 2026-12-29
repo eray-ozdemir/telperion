@@ -53,3 +53,13 @@ jobs:
 
       - name: Publish
         run: pnpm nx run analytics:publish
+
+  deploy-docs:
+    needs: publish
+    uses: ./.github/workflows/osw-analytics.publish.yml
+    permissions:
+      contents: read
+      deployments: write
+    with:
+      package-version: ${{ needs.publish.outputs.package-version }}
+    secrets: inherit

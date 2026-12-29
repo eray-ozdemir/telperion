@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SITE_DESCRIPTION } from '../../../kit/docs/src/meta/page-title';
-import { libraryDescription, toPages } from './pages';
+import { libraryDescription, sitemapFile, toPages } from './pages';
 
 const remotes: { name: string }[] = JSON.parse(readFileSync(join(__dirname, '../../config/remotes.json'), 'utf8'));
 
@@ -21,6 +21,25 @@ describe('toPages', () => {
 		const pages = toPages([{ path: '/a', title: 'Entry' }, { path: '/b', title: 'B' }, { path: '/a', title: 'Category' }], '');
 
 		expect(pages.map((page) => page.title).sort()).toEqual(['B', 'Entry']);
+	});
+});
+
+describe('sitemapFile', () => {
+	it.each(remotes.map(({ name }) => name))('finds the pages of %s', (name) => {
+		expect(sitemapFile(name)).toMatch(/sitemap\.ts$/);
+	});
+
+	it.each([
+		['js-utils', 'libs/js-utils/docs-app'],
+		['beacon', 'apps/beacon/docs-app'],
+		['runner-route', 'actions/runner-route/docs-app'],
+		['home', 'apps/osw/home'],
+	])('finds %s in %s', (name, root) => {
+		expect(sitemapFile(name).split(sep).join('/')).toContain(`/${root}/sitemap.ts`);
+	});
+
+	it('names the places it looked in for a remote without a sitemap', () => {
+		expect(() => sitemapFile('nothing')).toThrow('actions/nothing/docs-app');
 	});
 });
 
